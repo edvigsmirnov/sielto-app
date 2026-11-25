@@ -43,6 +43,24 @@ class PlainMarkdown extends StatelessWidget {
   final bool keepTitle;
 
   @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: scrollPadding(context, const EdgeInsets.all(SageSpace.gutter)),
+    child: Readable(
+      child: SelectionArea(
+        child: MarkdownColumn(markdown, keepTitle: keepTitle),
+      ),
+    ),
+  );
+}
+
+/// The blocks of [markdown], one under another.
+class MarkdownColumn extends StatelessWidget {
+  const MarkdownColumn(this.markdown, {super.key, this.keepTitle = false});
+
+  final String markdown;
+  final bool keepTitle;
+
+  @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final TextTheme text = Theme.of(context).textTheme;
@@ -75,22 +93,12 @@ class PlainMarkdown extends StatelessWidget {
       ),
     };
 
-    return SingleChildScrollView(
-      padding: scrollPadding(context, const EdgeInsets.all(SageSpace.gutter)),
-      child: Readable(
-        child: SelectionArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              for (final Block b in markdownBlocks(
-                markdown,
-                keepTitle: keepTitle,
-              ))
-                block(b),
-            ],
-          ),
-        ),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final Block b in markdownBlocks(markdown, keepTitle: keepTitle))
+          block(b),
+      ],
     );
   }
 }

@@ -12,6 +12,7 @@ import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/dashboard/budget_settings.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/overdue/overdue.dart';
 import 'package:sielto/features/space/budget_ledger.dart';
 
@@ -202,6 +203,7 @@ class _FundCard extends ConsumerWidget {
             labelTrailing: InfoButton(
               dense: true,
               FigureInfo(
+                topic: HelpTopic.figures,
                 title: tr('budget.fund'),
                 what: tr('info.fund'),
                 sum: <SumLine>[

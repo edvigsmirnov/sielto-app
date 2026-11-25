@@ -35,6 +35,7 @@ import 'package:sielto/features/categories/category_form_page.dart';
 import 'package:sielto/features/dashboard/dashboard_page.dart';
 import 'package:sielto/features/devices/join_page.dart';
 import 'package:sielto/features/feed/feed_page.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/incomes/income_rule_form_page.dart';
 import 'package:sielto/features/incomes/income_rules_page.dart';
@@ -289,6 +290,11 @@ void main() {
     'holidays': (page: () => const HolidaysPage(), before: null, then: null),
     'about': (page: () => const AboutPage(), before: null, then: null),
     'privacy': (page: () => const PrivacyPage(), before: null, then: null),
+    'help': (
+      page: () => const HelpPage(topic: HelpTopic.figures),
+      before: null,
+      then: null,
+    ),
     'whats new': (
       page: () => WhatsNewPage(
         release: (

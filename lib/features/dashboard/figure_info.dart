@@ -7,6 +7,7 @@ import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/ledger/ledger_walker.dart';
+import 'package:sielto/features/help/help_page.dart';
 
 /// One line of a worked sum: `+ $300.00 more coming in`.
 class SumLine {
@@ -22,6 +23,7 @@ class FigureInfo {
   const FigureInfo({
     required this.title,
     required this.what,
+    required this.topic,
     this.sum = const <SumLine>[],
     this.note,
     this.advice,
@@ -29,6 +31,9 @@ class FigureInfo {
 
   final String title;
   final String what;
+
+  /// Where Help says more.
+  final HelpTopic topic;
 
   /// The last line is the result.
   final List<SumLine> sum;
@@ -77,7 +82,7 @@ class InfoButton extends StatelessWidget {
       onTap: () => isWide(context)
           ? showPopover<void>(
               context,
-              builder: (BuildContext _) => _InfoBody(info),
+              builder: (BuildContext _) => _InfoBody(info, origin: context),
             )
           : showModalBottomSheet<void>(
               context: context,
@@ -91,7 +96,7 @@ class InfoButton extends StatelessWidget {
                     SageSpace.gutter,
                     SageSpace.lg,
                   ),
-                  child: _InfoBody(info),
+                  child: _InfoBody(info, origin: context),
                 ),
               ),
             ),
@@ -107,9 +112,10 @@ class InfoButton extends StatelessWidget {
 }
 
 class _InfoBody extends StatelessWidget {
-  const _InfoBody(this.info);
+  const _InfoBody(this.info, {required this.origin});
 
   final FigureInfo info;
+  final BuildContext origin;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +159,8 @@ class _InfoBody extends StatelessWidget {
             style: text.bodySmall?.copyWith(color: sage.warning),
           ),
         ],
+        const SizedBox(height: SageSpace.sm),
+        MoreInHelp(info.topic, origin: origin),
       ],
     );
   }

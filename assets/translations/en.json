@@ -1048,5 +1048,45 @@
     "downloading": "Downloading… {}%",
     "openPage": "Open the download page",
     "downloadFailed": "The download didn't finish. Try again, or get it from the download page."
+  },
+  "help": {
+    "title": "Help",
+    "more": "More in Help",
+    "spaceTypes": {
+      "title": "Space types",
+      "body": "A Space is one budget: home, a trip, freelance work. Its type is chosen when you create it and decides how money is worked out, so it can't be changed later. A different need gets a Space of its own.\n\n- Regular income: for a household or personal budget with a salary or another regular income. Time is split into periods from one payday to the next, and the Dashboard shows what's left in the current one.\n- Flow: for irregular income, or living on savings. You set how much money you have now; everything planned ahead comes out of it, and the Dashboard shows how far it goes.\n- Budget: for a trip, a renovation or another goal. Set how much you plan to spend, a date, or both. Top-ups add to the budget, and the Dashboard shows what you can still spend."
+    },
+    "periods": {
+      "title": "Periods and the anchor income",
+      "body": "In a Regular income Space, money is planned in periods, usually from one payday to the next.\n\nThe income that starts a period is the anchor, most often your salary. A period starts with the anchor's amount, everything due before the next anchor comes out of it, and the Dashboard shows what's left.\n\nOther regular incomes are additional: they add to the period they land in but don't start a new one. One-off incomes add to their period too.\n\nTo change which income is the anchor, use the pin on the Incomes screen. At least one regular income always stays the anchor.\n\nA payday that falls on a weekend or a holiday is expected on the nearest working day after it, or before it if that would be next month. When an income may arrive on any of several days, plans use the latest one, so you never count on money that hasn't arrived."
+    },
+    "closedPeriods": {
+      "title": "Closed periods",
+      "body": "In a Regular income Space, a period closes 15 days after it ends. From then on its amounts, dates and paid marks stay as they are, so past periods add up the same way for everyone in the Space.\n\nShortly before that, the Dashboard says the period closes soon: a good moment to check the numbers.\n\nIn a closed period you can still change categories and add to notes.\n\nIf something really needs fixing, the Space's creator can reopen a closed period for 48 hours. A short reason is required, and everyone in the Space sees it."
+    },
+    "figures": {
+      "title": "Left to spend and other figures",
+      "body": "Left to spend is the money that remains once everything you've planned is paid: for the current period in a Regular income Space, and for everything planned ahead in Flow. The dot beside it shows how things stand:\n\n- Green: covered, with room to spare.\n- Orange: covered, but only just.\n- Red: there isn't enough for everything planned.\n\nThe same dot shows next to each Space in the Space list.\n\nWhen the money runs short, the figure shows the day it lasts until instead. Move a payment to a later day, cut something, or add the income you're expecting.\n\nAfter bills only shows what's left if you pay only the mandatory expenses, like rent and loans. When even they don't fit, start with them.\n\nIn Flow, Balance is the money you said you have. Change it whenever your money does; expenses you'd already paid by then aren't subtracted again.\n\nIn a Budget Space, the fund is the budget you set plus every top-up, and Spent counts planned payments once you mark them paid.\n\nThe (i) beside a figure shows its sum in your own numbers."
+    },
+    "feed": {
+      "title": "The Feed",
+      "body": "The Feed lists your expenses and incomes by date, both paid and still to come. When you pay an expense or get an income, mark it with the circle on its left.\n\nAn amount in red is an expense the money doesn't cover yet, or one past its date and still unpaid. Unpaid ones from past days also gather on the Dashboard under \"Missed payments\".\n\nWhen planned spending outgrows your money, a red line says \"Money runs out here\". Expenses below it aren't covered. Move a payment to a later day, lower an amount or add the income you're expecting, and the line moves down or goes away."
+    },
+    "calendar": {
+      "title": "Calendar, weekends and holidays",
+      "body": "The Calendar shows each day's spending in red and income in green. Month cells show whole amounts without the currency sign. The (i) in the Calendar's header explains every mark.\n\nWeekends, public holidays and your own non-working days are marked too. They decide when income is expected: a payday that falls on one moves to the nearest working day after it, or before it if that would be next month. Nothing else moves.\n\nChoose the country for public holidays and add your own non-working days in Settings › Weekends and holidays."
+    },
+    "categories": {
+      "title": "Categories",
+      "body": "A new Space starts with a few categories: Rent, Loans, Utilities, Internet and Flexible spending. They follow the app's language until you rename them. Add, change or delete categories in Settings › Categories.\n\nEach category gives new expenses a type:\n\n- Mandatory: bills you can't skip, like rent and loans. After bills only on the Dashboard counts these.\n- Variable: everything else, like food or going out.\n\nA single expense can have its own type, set in its form.\n\nOnce payments are filed under a category, its name is fixed; its colour and type stay editable. A deleted category stays on the payments already filed under it."
+    },
+    "sharing": {
+      "title": "Sharing and devices",
+      "body": "Each Space is stored one of two ways, set in its Space settings:\n\n- Local: on this device only. Fully private and works without a network, but it can't be shared or reach your other devices.\n- Cloud: synced across your devices, with a copy kept on the server. The privacy policy in About says who can read it.\n\nTo share a cloud Space, its creator opens Members in the Space settings and invites someone. The other person gets a code and enters it in Sielto under \"Join with a code\". The creator can also set how many people the Space holds.\n\nTo use Sielto on another device, open Settings › Your devices › Add a device. On the new device, choose \"I already use Sielto\" and enter the code. It gets every cloud Space and your Recovery Key. A lost or sold device can be unlinked from the same list."
+    },
+    "backups": {
+      "title": "Backups and the Recovery Key",
+      "body": "The Recovery Key is a password only you know. It protects your backups and gets you back in if this device loses its encryption key. All your devices share one. Keep it somewhere safe, like a password manager or on paper: without it, nobody can recover your data.\n\nIn Settings › Backup:\n\n- Save a backup: an encrypted file to keep on this device or send anywhere.\n- Back up to Google Drive: once a day, an encrypted copy goes to a private folder in your Google Drive. The last 7 copies are kept.\n- Restore from a backup: from a file or from Google Drive, with the Recovery Key the backup was made with.\n\nAfter you change the Recovery Key, backups made before open only with the old one."
+    }
   }
 }

@@ -9,6 +9,7 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/calendar/calendar_cell.dart';
 import 'package:sielto/features/calendar/day_marks.dart';
+import 'package:sielto/features/help/help_page.dart';
 
 /// Explains the cell decorations using [CellDecoration] itself.
 Future<void> showCalendarLegend(
@@ -17,8 +18,13 @@ Future<void> showCalendarLegend(
   required MoneyFormat money,
   required Decimal? loadThreshold,
 }) {
-  Widget legend(BuildContext sheet) =>
-      _legend(sheet, mode: mode, money: money, loadThreshold: loadThreshold);
+  Widget legend(BuildContext sheet) => _legend(
+    sheet,
+    origin: context,
+    mode: mode,
+    money: money,
+    loadThreshold: loadThreshold,
+  );
   if (isWide(context)) {
     return showPopover<void>(context, builder: legend, width: 400);
   }
@@ -43,6 +49,7 @@ Future<void> showCalendarLegend(
 
 Widget _legend(
   BuildContext sheet, {
+  required BuildContext origin,
   required BudgetMode mode,
   required MoneyFormat money,
   required Decimal? loadThreshold,
@@ -117,6 +124,8 @@ Widget _legend(
           label: tr('calendar.legend.softDeadline'),
         ),
       ],
+      const SizedBox(height: SageSpace.sm),
+      MoreInHelp(HelpTopic.calendar, origin: origin),
     ],
   );
 }

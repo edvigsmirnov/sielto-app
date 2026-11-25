@@ -15,6 +15,7 @@ import 'package:sielto/features/dashboard/balance_sheet.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/dashboard/projection_chart.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/overdue/overdue.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
@@ -100,6 +101,7 @@ class _Body extends ConsumerWidget {
                     money: money,
                   ),
                   info: FigureInfo(
+                    topic: HelpTopic.figures,
                     title: tr('dashboard.currentMoney'),
                     what: tr(
                       desktopInput ? 'info.balanceDesktop' : 'info.balance',
@@ -119,6 +121,7 @@ class _Body extends ConsumerWidget {
                   placeholder: tr('dashboard.perDayEmpty'),
                   label: tr('dashboard.perDay'),
                   info: FigureInfo(
+                    topic: HelpTopic.figures,
                     title: tr('dashboard.perDay'),
                     what: tr('info.perDay'),
                     sum: <SumLine>[

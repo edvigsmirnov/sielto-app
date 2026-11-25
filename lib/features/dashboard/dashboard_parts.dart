@@ -12,6 +12,7 @@ import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/analytics/analytics_page.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/dashboard/rolling_amount.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
@@ -69,6 +70,7 @@ class MainFigure extends StatelessWidget {
     final bool shortToday = runsOut && lastDay.isBefore(today);
 
     final FigureInfo info = FigureInfo(
+      topic: HelpTopic.figures,
       title: shortToday
           ? tr('info.shortNow')
           : runsOut
@@ -210,7 +212,11 @@ class SpentFigure extends StatelessWidget {
                 style: text.bodyMedium?.copyWith(color: context.sage.inkLabel),
               ),
               InfoButton(
-                FigureInfo(title: tr('budget.spent'), what: tr('info.spent')),
+                FigureInfo(
+                  topic: HelpTopic.figures,
+                  title: tr('budget.spent'),
+                  what: tr('info.spent'),
+                ),
               ),
             ],
           ),
@@ -343,6 +349,7 @@ class TotalsCard extends StatelessWidget {
             labelTrailing: InfoButton(
               dense: true,
               FigureInfo(
+                topic: HelpTopic.figures,
                 title: tr('dashboard.planned'),
                 what: tr('info.totals'),
                 sum: <SumLine>[

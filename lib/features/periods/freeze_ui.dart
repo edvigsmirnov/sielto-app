@@ -14,6 +14,7 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/periods/freeze_providers.dart';
 
 /// Runs [write] and reports a freeze or deadline refusal as a message.
@@ -112,6 +113,7 @@ class FreezeBanner extends ConsumerWidget {
             ),
             InfoButton(
               FigureInfo(
+                topic: HelpTopic.closedPeriods,
                 title: tr('freeze.infoTitle'),
                 what: tr('freeze.infoWhat'),
                 note: tr('freeze.infoNote'),

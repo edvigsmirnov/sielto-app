@@ -8,6 +8,7 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/ledger/daily_projection.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/help_page.dart';
 
 /// Next ten days as columns.
 class ProjectionCard extends StatelessWidget {
@@ -38,6 +39,7 @@ class ProjectionCard extends StatelessWidget {
               ),
               InfoButton(
                 FigureInfo(
+                  topic: HelpTopic.figures,
                   title: plural(
                     'dashboard.projection',
                     DailyProjection.horizonDays,

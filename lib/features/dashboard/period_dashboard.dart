@@ -13,6 +13,7 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/dashboard/period_selector.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/incomes/anchor_help.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/incomes/income_rules_page.dart';
@@ -137,6 +138,7 @@ class _PeriodBody extends ConsumerWidget {
             baseCoverage: ledger.baseCoverage,
             money: money,
             info: FigureInfo(
+              topic: HelpTopic.figures,
               title: tr('dashboard.afterBills'),
               what: tr('info.afterBills'),
               sum: runSum(

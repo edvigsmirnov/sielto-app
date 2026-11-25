@@ -4,31 +4,44 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/popover.dart';
+import 'package:sielto/features/help/help_page.dart';
 
 /// Explains the anchor income.
-Future<void> showAnchorHelp(BuildContext context) => isWide(context)
-    ? showPopover<void>(
-        context,
-        builder: (BuildContext context) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              tr('income.anchorHelpTitle'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: SageSpace.sm),
-            Text(
-              tr('income.anchorHelpBody'),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ],
-        ),
-      )
-    : infoDialog(
-        context,
-        title: tr('income.anchorHelpTitle'),
-        body: tr('income.anchorHelpBody'),
-      );
+Future<void> showAnchorHelp(BuildContext context) async {
+  if (isWide(context)) {
+    return showPopover<void>(
+      context,
+      builder: (BuildContext popover) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            tr('income.anchorHelpTitle'),
+            style: Theme.of(popover).textTheme.titleMedium,
+          ),
+          const SizedBox(height: SageSpace.sm),
+          Text(
+            tr('income.anchorHelpBody'),
+            style: Theme.of(popover).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: SageSpace.sm),
+          MoreInHelp(HelpTopic.periods, origin: context),
+        ],
+      ),
+    );
+  }
+  final bool? more = await choiceDialog<bool>(
+    context,
+    title: tr('income.anchorHelpTitle'),
+    body: tr('income.anchorHelpBody'),
+    choices: <(String, bool)>[
+      (tr('help.more'), true),
+      (tr('common.close'), false),
+    ],
+  );
+  if ((more ?? false) && context.mounted) {
+    await openHelp(context, topic: HelpTopic.periods);
+  }
+}
 
 class AnchorHelpButton extends StatelessWidget {
   const AnchorHelpButton({super.key});
