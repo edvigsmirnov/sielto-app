@@ -9,6 +9,7 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/categories_page.dart';
@@ -109,6 +110,13 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
     if (deleted && mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _delete(Category category) async {
+    final bool deleted = await deleteCategories(context, ref, <Category>[
+      category,
+    ]);
+    if (deleted && mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _pickCustomIcon() async {
     final String? cleaned = sanitiseCategoryIcon(await pickEmoji(context));
     if (cleaned != null) setState(() => _icon = cleaned);
@@ -121,14 +129,24 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
     final Category? existing = widget.category;
     final bool renameAllowed = _canRename ?? false;
     final String? custom = categoryIconChoices.contains(_icon) ? null : _icon;
+    final bool wide = isWide(context);
 
     return Scaffold(
       backgroundColor: sage.surface,
       appBar: sageAppBar(
         context,
         title: Text(existing?.shownTitle ?? tr('category.add')),
+        actions: <Widget>[
+          if (existing != null && !wide)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: tr('common.delete'),
+              onPressed: () => _delete(existing),
+            ),
+        ],
       ),
       bottomNavigationBar: FormActionBar(
+        onDelete: existing != null && wide ? () => _delete(existing) : null,
         child: FilledButton(
           onPressed: _title.text.trim().isEmpty ? null : _save,
           child: Text(tr('common.save')),

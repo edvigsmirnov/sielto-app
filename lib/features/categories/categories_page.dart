@@ -19,7 +19,8 @@ import 'package:sielto/features/categories/category_title.dart';
 import 'package:sielto/features/payments/category_picker.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
-/// Categories: add, reorder, edit, soft-delete with undo. Long-press selects.
+/// Categories: add, reorder, edit, soft-delete with undo. Select or a long
+/// press selects.
 class CategoriesPage extends ConsumerStatefulWidget {
   const CategoriesPage({super.key});
 
@@ -30,19 +31,29 @@ class CategoriesPage extends ConsumerStatefulWidget {
 class _CategoriesPageState extends ConsumerState<CategoriesPage> {
   Set<String> _selected = const <String>{};
 
+  /// On with nothing selected after the Select button.
+  bool _selecting = false;
+
+  /// Deselecting the last category ends selection.
   void _toggle(String id) => setState(() {
     _selected = _selected.contains(id)
         ? (Set<String>.of(_selected)..remove(id))
         : <String>{..._selected, id};
+    _selecting = _selected.isNotEmpty;
   });
 
-  void _clear() => setState(() => _selected = const <String>{});
+  void _start() => setState(() => _selecting = true);
+
+  void _clear() => setState(() {
+    _selected = const <String>{};
+    _selecting = false;
+  });
 
   @override
   Widget build(BuildContext context) {
     final List<Category> categories =
         ref.watch(spaceCategoriesProvider).value ?? const <Category>[];
-    final bool selecting = _selected.isNotEmpty;
+    final bool selecting = _selecting;
 
     return PopScope(
       canPop: !selecting,
@@ -50,7 +61,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
         if (!didPop) _clear();
       },
       child: Scaffold(
-        floatingActionButton: selecting
+        floatingActionButton: _selected.isNotEmpty
             ? BulkActionsButton(
                 tooltip: tr('feed.bulk.title'),
                 onPressed: () => _bulkActions(<Category>[
@@ -60,7 +71,24 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
               )
             : null,
         backgroundColor: context.sage.surface,
-        appBar: sageAppBar(context, title: Text(tr('category.title'))),
+        appBar: sageAppBar(
+          context,
+          title: Text(tr('category.title')),
+          actions: <Widget>[
+            if (selecting)
+              IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: tr('common.cancel'),
+                onPressed: _clear,
+              )
+            else if (categories.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.checklist),
+                tooltip: tr('common.select'),
+                onPressed: _start,
+              ),
+          ],
+        ),
         body: Column(
           children: <Widget>[
             Expanded(

@@ -17,7 +17,9 @@
     "clear": "Clear",
     "show": "Show",
     "hide": "Hide",
-    "ok": "OK"
+    "ok": "OK",
+    "more": "More",
+    "select": "Select"
   },
   "theme": {
     "system": "System",
@@ -212,6 +214,7 @@
       },
       "title": "Actions",
       "selected": "Selected: {count}",
+      "selectHint": "Tap entries to select them",
       "done": "Mark as done",
       "notDone": "Mark as not done",
       "category": "Change category",
@@ -260,7 +263,8 @@
       "hint": "Space marks paid · Delete removes · Right-click for more · Ctrl-click selects · drag a row to change its order within a day",
       "kind": "Type",
       "left": "Left after",
-      "reset": "Reset columns"
+      "reset": "Reset columns",
+      "columns": "Columns"
     }
   },
   "payment": {

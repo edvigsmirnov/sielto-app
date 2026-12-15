@@ -384,8 +384,8 @@ abstract final class FeedColumns {
   static const double trail = SageSpace.xs + 48;
 }
 
-/// Column headings above the table. Their edges drag to resize; a right-click
-/// hides or shows columns.
+/// Column headings above the table. Their edges drag to resize; the columns
+/// button at the end, or a right-click, hides or shows columns.
 class FeedTableHeader extends ConsumerWidget {
   const FeedTableHeader({this.fitWidth, super.key});
 
@@ -446,29 +446,51 @@ class FeedTableHeader extends ConsumerWidget {
       );
     }
 
-    return ExcludeSemantics(
-      child: GestureDetector(
-        onSecondaryTapUp: (TapUpDetails d) =>
-            _menu(context, d.globalPosition, layout, columns),
-        child: Container(
-          height: 32,
-          padding: const EdgeInsets.only(
-            left: FeedColumns.lead,
-            right: FeedColumns.trail,
-          ),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: sage.hairline)),
-          ),
-          child: LayoutBuilder(
-            builder: (BuildContext _, BoxConstraints box) {
-              final List<FeedColumn> shown = layout.shownIn(box.maxWidth);
-              return _TableLine(
-                columns: shown,
-                cell: (FeedColumn c) => cell(c, box.maxWidth),
-                title: label('title'),
-              );
-            },
-          ),
+    // Sits above the rows' drag grips.
+    final Widget columnsButton = Builder(
+      builder: (BuildContext button) => IconButton(
+        icon: const Icon(Icons.view_column_outlined, size: 18),
+        tooltip: tr('feed.table.columns'),
+        padding: EdgeInsets.zero,
+        onPressed: () {
+          final RenderBox box = button.findRenderObject()! as RenderBox;
+          _menu(
+            context,
+            box.localToGlobal(box.size.bottomCenter(Offset.zero)),
+            layout,
+            columns,
+          );
+        },
+      ),
+    );
+
+    return GestureDetector(
+      onSecondaryTapUp: (TapUpDetails d) =>
+          _menu(context, d.globalPosition, layout, columns),
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.only(left: FeedColumns.lead),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: sage.hairline)),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: ExcludeSemantics(
+                child: LayoutBuilder(
+                  builder: (BuildContext _, BoxConstraints box) {
+                    final List<FeedColumn> shown = layout.shownIn(box.maxWidth);
+                    return _TableLine(
+                      columns: shown,
+                      cell: (FeedColumn c) => cell(c, box.maxWidth),
+                      title: label('title'),
+                    );
+                  },
+                ),
+              ),
+            ),
+            SizedBox(width: FeedColumns.trail, child: columnsButton),
+          ],
         ),
       ),
     );

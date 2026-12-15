@@ -14,25 +14,43 @@ import 'package:sielto/features/payments/category_picker.dart';
 import 'package:sielto/features/periods/freeze_providers.dart';
 import 'package:sielto/features/space/budget_ledger.dart';
 
-/// Selected Feed record ids. Cleared when the Space changes.
-class FeedSelectionController extends Notifier<Set<String>> {
-  @override
-  Set<String> build() {
-    ref.watch(currentSpaceIdProvider);
-    return const <String>{};
-  }
+/// The Feed's selection mode and its selected record ids. The mode can be
+/// on with nothing selected yet, after the Select button.
+@immutable
+class FeedSelection {
+  const FeedSelection({this.ids = const <String>{}, this.isActive = false});
 
-  void toggle(String id) => state = state.contains(id)
-      ? (Set<String>.of(state)..remove(id))
-      : <String>{...state, id};
-
-  void clear() => state = const <String>{};
+  final Set<String> ids;
+  final bool isActive;
 }
 
-final NotifierProvider<FeedSelectionController, Set<String>>
-feedSelectionProvider = NotifierProvider<FeedSelectionController, Set<String>>(
-  FeedSelectionController.new,
-);
+/// Cleared when the Space changes.
+class FeedSelectionController extends Notifier<FeedSelection> {
+  @override
+  FeedSelection build() {
+    ref.watch(currentSpaceIdProvider);
+    return const FeedSelection();
+  }
+
+  /// Turns the mode on with nothing selected.
+  void start() => state = const FeedSelection(isActive: true);
+
+  /// Deselecting the last record ends the mode.
+  void toggle(String id) {
+    final Set<String> ids = state.ids.contains(id)
+        ? (Set<String>.of(state.ids)..remove(id))
+        : <String>{...state.ids, id};
+    state = FeedSelection(ids: ids, isActive: ids.isNotEmpty);
+  }
+
+  void clear() => state = const FeedSelection();
+}
+
+final NotifierProvider<FeedSelectionController, FeedSelection>
+feedSelectionProvider =
+    NotifierProvider<FeedSelectionController, FeedSelection>(
+      FeedSelectionController.new,
+    );
 
 enum _Bulk { done, notDone, category, delete }
 

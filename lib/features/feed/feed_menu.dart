@@ -12,6 +12,7 @@ import 'package:sielto/features/feed/feed_selection.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
 import 'package:sielto/features/settings/holidays_page.dart';
+import 'package:sielto/features/space/budget_ledger.dart';
 
 enum _QuickAdd { payment, income, nonWorkingDay }
 
@@ -131,6 +132,24 @@ Future<void> showRecordMenu(
   WidgetRef ref, {
   required FeedRecord record,
 }) => showBulkActions(context, ref, records: <FeedRecord>[record]);
+
+/// An edit form's More menu: add or duplicate on a neighbouring day.
+Future<void> showRecordMoreMenu(
+  BuildContext context,
+  WidgetRef ref, {
+  required FeedRecord record,
+}) async {
+  final Object? choice = await showActionSheet<Object>(
+    context,
+    title: record.title,
+    groups: <List<SheetAction<Object>>>[
+      recordActions(record, lastDate: ref.read(hardDeadlineProvider)),
+    ],
+  );
+  if (choice is RecordAction && context.mounted) {
+    await runRecordAction(context, ref, record, choice);
+  }
+}
 
 /// Empty form on the neighbouring day.
 Future<void> _addOn(

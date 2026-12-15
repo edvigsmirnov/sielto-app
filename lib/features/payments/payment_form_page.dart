@@ -21,6 +21,8 @@ import 'package:sielto/domain/ledger/ledger_walker.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/feed/feed_menu.dart';
+import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/feed/record_writes.dart';
 import 'package:sielto/features/payments/category_picker.dart';
 import 'package:sielto/features/payments/recurrence.dart';
@@ -527,6 +529,16 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
             _existing == null ? tr('payment.add') : tr('payment.edit'),
           ),
           actions: <Widget>[
+            if (_existing case final Payment existing)
+              IconButton(
+                icon: const Icon(Icons.more_horiz),
+                tooltip: tr('common.more'),
+                onPressed: () => showRecordMoreMenu(
+                  context,
+                  ref,
+                  record: FeedRecord.fromPayment(existing),
+                ),
+              ),
             // No delete in a frozen period.
             if (canDelete && !wide)
               IconButton(

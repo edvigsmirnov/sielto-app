@@ -291,7 +291,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     final FeedSelectionController selection = ref.read(
       feedSelectionProvider.notifier,
     );
-    if (ref.read(feedSelectionProvider).isNotEmpty) {
+    if (ref.read(feedSelectionProvider).isActive) {
       selection.clear();
       return;
     }
@@ -361,7 +361,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       }
     });
     final int index = ref.watch(shellTabProvider);
-    final bool selecting = ref.watch(feedSelectionProvider).isNotEmpty;
+    final bool selecting = ref.watch(feedSelectionProvider).isActive;
     final bool wide = isWide(context);
     final ShellMode mode = !wide
         ? ShellMode.phone

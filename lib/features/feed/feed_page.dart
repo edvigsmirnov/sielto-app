@@ -216,7 +216,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     }
 
     final FeedFilter filter = ref.watch(feedFilterProvider);
-    final Set<String> selection = ref.watch(feedSelectionProvider);
+    final FeedSelection selection = ref.watch(feedSelectionProvider);
     _records = _withDropped(source.records);
     _items = buildFeedItems(
       records: filter.isActive
@@ -287,6 +287,16 @@ class _FeedPageState extends ConsumerState<FeedPage> {
         trailing: table
             ? null
             : <Widget>[
+                if (!selection.isActive && items.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(right: SageSpace.sm),
+                    child: SoftIconButton(
+                      size: 44,
+                      icon: Icons.checklist,
+                      tooltip: tr('common.select'),
+                      onTap: ref.read(feedSelectionProvider.notifier).start,
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(right: SageSpace.sm),
                   child: Badge(
@@ -327,13 +337,16 @@ class _FeedPageState extends ConsumerState<FeedPage> {
       bottomNavigationBar: source.byPeriod && atBottom
           ? SafeArea(top: false, child: selector)
           : null,
-      floatingActionButton: selection.isNotEmpty
+      floatingActionButton: selection.ids.isNotEmpty
           ? BulkActionsButton(
               tooltip: tr('feed.bulk.title'),
-              onPressed: () =>
-                  showBulkActions(context, ref, records: _selected(selection)),
+              onPressed: () => showBulkActions(
+                context,
+                ref,
+                records: _selected(selection.ids),
+              ),
             )
-          : table
+          : selection.isActive || table
           ? null
           : FloatingActionButton(
               tooltip: tr('common.add'),
@@ -381,12 +394,12 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                     title: tr('feed.today'),
                   ),
                 ),
-              if (selection.isNotEmpty)
+              if (selection.isActive)
                 Semantics(
                   container: true,
                   liveRegion: true,
                   child: _SelectionBar(
-                    count: selection.length,
+                    count: selection.ids.length,
                     onClose: ref.read(feedSelectionProvider.notifier).clear,
                   ),
                 ),
@@ -419,7 +432,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 ),
               if (!table &&
                   !ref.watch(tickHintSeenProvider) &&
-                  selection.isEmpty &&
+                  !selection.isActive &&
                   items.any((FeedItem i) => i is FeedRow))
                 Semantics(
                   container: true,
@@ -479,7 +492,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                                         beyondDeadline: source.beyondDeadline,
                                         canReorder:
                                             !filter.isActive &&
-                                            selection.isEmpty,
+                                            !selection.isActive,
                                         selection: selection,
                                         leftAfter: table
                                             ? source.leftAfter
@@ -622,9 +635,9 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   }
 
   /// The selected records, in list order.
-  List<FeedRecord> _selected(Set<String> selection) => <FeedRecord>[
+  List<FeedRecord> _selected(Set<String> ids) => <FeedRecord>[
     for (final FeedRecord r in _records)
-      if (selection.contains(r.id)) r,
+      if (ids.contains(r.id)) r,
   ];
 
   /// Selects the period of the top visible day.
@@ -710,7 +723,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     required FreezeLookup freeze,
     required Set<String> beyondDeadline,
     required bool canReorder,
-    required Set<String> selection,
+    required FeedSelection selection,
     required Map<String, Decimal>? leftAfter,
   }) {
     switch (item) {
@@ -745,19 +758,19 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           category: categories[record.categoryId],
           // Ctrl-click selects, as a long press does.
           onTap: () =>
-              selection.isEmpty && !HardwareKeyboard.instance.isControlPressed
+              !selection.isActive && !HardwareKeyboard.instance.isControlPressed
               ? editRecord(context, record)
               : ref.read(feedSelectionProvider.notifier).toggle(record.id),
           onSecondaryTap: () => showBulkActions(
             context,
             ref,
-            records: selection.contains(record.id)
-                ? _selected(selection)
+            records: selection.ids.contains(record.id)
+                ? _selected(selection.ids)
                 : <FeedRecord>[record],
           ),
-          selecting: selection.isNotEmpty,
+          selecting: selection.isActive,
           isSelected:
-              selection.contains(record.id) ||
+              selection.ids.contains(record.id) ||
               record.id == DetailHost.openOf(context),
           onTogglePaid: () => togglePaid(context, ref, record),
           onDelete: () => deleteRecord(context, ref, record),
@@ -1159,10 +1172,12 @@ class _SelectionBar extends StatelessWidget {
       children: <Widget>[
         Expanded(
           child: Text(
-            tr(
-              'feed.bulk.selected',
-              namedArgs: <String, String>{'count': '$count'},
-            ),
+            count == 0
+                ? tr('feed.bulk.selectHint')
+                : tr(
+                    'feed.bulk.selected',
+                    namedArgs: <String, String>{'count': '$count'},
+                  ),
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),

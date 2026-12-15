@@ -21,6 +21,8 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/feed/feed_menu.dart';
+import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/feed/record_writes.dart';
 import 'package:sielto/features/incomes/anchor_help.dart';
 import 'package:sielto/features/incomes/income_rule_form_page.dart';
@@ -499,6 +501,16 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
                       : tr('income.add')),
           ),
           actions: <Widget>[
+            if (_existing case final Income existing)
+              IconButton(
+                icon: const Icon(Icons.more_horiz),
+                tooltip: tr('common.more'),
+                onPressed: () => showRecordMoreMenu(
+                  context,
+                  ref,
+                  record: FeedRecord.fromIncome(existing),
+                ),
+              ),
             // No delete in a frozen period or for an anchor occurrence; the rule is
             // deleted from the regular income list.
             if (canDelete && !wide)
