@@ -223,6 +223,11 @@ jobs:
           channel: stable
           cache: true
 
+      # The container runs as root, and the unpacked SDK belongs to another
+      # user. git refuses such a folder, and flutter calls git.
+      - name: Let git read the Flutter SDK
+        run: git config --global --add safe.directory "$FLUTTER_ROOT"
+
       - run: flutter pub get
       - run: |
           flutter build linux --release \
