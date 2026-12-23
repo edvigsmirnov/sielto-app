@@ -250,6 +250,31 @@ void main() {
     });
   }
 
+  testWidgets('the Feed buttons keep their words whole beside a panel', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openShell(
+      tester,
+      const Size(1000, 900),
+    );
+    container.read(shellTabProvider.notifier).show(ShellTabController.feed);
+    await settle(tester);
+    await tester.tap(find.byType(SettingsButton).first);
+    await settle(tester);
+
+    final Finder add = find
+        .descendant(of: find.byType(FeedPage), matching: find.text('Add'))
+        .hitTestable();
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(add, findsOneWidget);
+    final double fontSize = Theme.of(tester.element(add))
+        .textTheme
+        .labelLarge!
+        .fontSize!;
+    expect(tester.getSize(add).height, lessThan(2 * fontSize));
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('the Feed names its keys for search and a new expense', (
     WidgetTester tester,
   ) async {

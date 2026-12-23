@@ -1502,94 +1502,106 @@ class _TableToolbar extends StatelessWidget {
             label: Text(tr('common.select')),
           );
 
-    if (!figures) {
-      final double labelsFit = MediaQuery.textScalerOf(context).scale(360);
-      return Padding(
-        padding: const EdgeInsets.all(SageSpace.md),
-        child: LayoutBuilder(
-          builder: (BuildContext _, BoxConstraints box) => Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    Widget buttons({required bool labelled}) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (onSelect != null && !labelled)
+          Tooltip(
+            message: tr('common.select'),
+            child: OutlinedButton(
+              onPressed: onSelect,
+              child: const Icon(Icons.checklist, size: 18),
+            ),
+          )
+        else
+          select,
+        const SizedBox(width: SageSpace.sm),
+        Expanded(child: side),
+      ],
+    );
+
+    final Widget totals = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: SageSpace.sm,
+      runSpacing: SageSpace.xs,
+      children: <Widget>[
+        figure(
+          tr(source.availableLabel),
+          source.availableText(money),
+          highlighted: true,
+          onTap: onBalanceTap,
+        ),
+        figure(tr('dashboard.paid'), money.format(source.paid)),
+        figure(tr('dashboard.leftToPay'), money.format(source.remaining)),
+        figure(
+          tr(source.freeLabel),
+          source.freeText(money),
+          color: source.runsShort || (free ?? Decimal.zero) < Decimal.zero
+              ? sage.danger
+              : sage.accentStrong,
+        ),
+      ],
+    );
+
+    // An invisible copy of the right buttons under Select keeps the figures
+    // in the middle, under the title.
+    final Widget figuresBetweenButtons = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        Flexible(
+          flex: 2,
+          child: Stack(
             children: <Widget>[
-              if (onSelect != null && box.maxWidth < labelsFit)
-                Tooltip(
-                  message: tr('common.select'),
-                  child: OutlinedButton(
-                    onPressed: onSelect,
-                    child: const Icon(Icons.checklist, size: 18),
-                  ),
-                )
-              else
-                select,
-              const SizedBox(width: SageSpace.sm),
-              Expanded(child: side),
+              ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: IgnorePointer(child: Opacity(opacity: 0, child: side)),
+                ),
+              ),
+              Positioned.fill(
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: select,
+                ),
+              ),
             ],
           ),
         ),
-      );
-    }
+        const SizedBox(width: SageSpace.md),
+        Expanded(flex: 3, child: totals),
+        const SizedBox(width: SageSpace.md),
+        Flexible(flex: 2, child: side),
+      ],
+    );
+
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
     return Padding(
       padding: const EdgeInsets.all(SageSpace.md),
-      // An invisible copy of the right buttons under Select keeps the figures
-      // in the middle, under the title.
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Flexible(
-            flex: 2,
-            child: Stack(
-              children: <Widget>[
-                ExcludeFocus(
-                  child: ExcludeSemantics(
-                    child: IgnorePointer(
-                      child: Opacity(opacity: 0, child: side),
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: select,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: SageSpace.md),
-          Expanded(
-            flex: 3,
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: SageSpace.sm,
-              runSpacing: SageSpace.xs,
-              children: <Widget>[
-                figure(
-                  tr(source.availableLabel),
-                  source.availableText(money),
-                  highlighted: true,
-                  onTap: onBalanceTap,
-                ),
-                figure(tr('dashboard.paid'), money.format(source.paid)),
-                figure(
-                  tr('dashboard.leftToPay'),
-                  money.format(source.remaining),
-                ),
-                figure(
-                  tr(source.freeLabel),
-                  source.freeText(money),
-                  color:
-                      source.runsShort || (free ?? Decimal.zero) < Decimal.zero
-                      ? sage.danger
-                      : sage.accentStrong,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: SageSpace.md),
-          Flexible(flex: 2, child: side),
-        ],
+      child: LayoutBuilder(
+        builder: (BuildContext _, BoxConstraints box) {
+          if (figures && box.maxWidth >= scaler.scale(_oneRowWidth)) {
+            return figuresBetweenButtons;
+          }
+          final Widget row = buttons(
+            labelled: box.maxWidth >= scaler.scale(_labelledWidth),
+          );
+          if (!figures) return row;
+          return Column(
+            children: <Widget>[
+              row,
+              const SizedBox(height: SageSpace.sm),
+              totals,
+            ],
+          );
+        },
       ),
     );
   }
+
+  /// From here the figures fit between the buttons without breaking a label.
+  static const double _oneRowWidth = 660;
+
+  /// From here Select has room for its label beside Search.
+  static const double _labelledWidth = 360;
 }
 
 /// Grows and shrinks with its child; at once under reduced motion, where a
