@@ -296,10 +296,12 @@ Future<T?> _openMenu<T>(
                   color: action.destructive ? sage.danger : sage.accentStrong,
                 ),
                 const SizedBox(width: SageSpace.md),
-                Text(
-                  action.label,
-                  style: text.bodyMedium?.copyWith(
-                    color: action.destructive ? sage.danger : sage.ink,
+                Flexible(
+                  child: Text(
+                    action.label,
+                    style: text.bodyMedium?.copyWith(
+                      color: action.destructive ? sage.danger : sage.ink,
+                    ),
                   ),
                 ),
               ],

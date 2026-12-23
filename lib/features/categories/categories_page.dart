@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback, LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show HapticFeedback, HardwareKeyboard, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
@@ -19,8 +20,8 @@ import 'package:sielto/features/categories/category_title.dart';
 import 'package:sielto/features/payments/category_picker.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
-/// Categories: add, reorder, edit, soft-delete with undo. Select or a long
-/// press selects.
+/// Categories: add, reorder, edit, soft-delete with undo. Select, a long press
+/// or a Ctrl-click selects.
 class CategoriesPage extends ConsumerStatefulWidget {
   const CategoriesPage({super.key});
 
@@ -77,6 +78,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
           context,
           title: Text(tr('category.title')),
           actions: <Widget>[
+            if (chosen.length == 1) _moveButtons(categories, chosen.single),
             if (selecting)
               IconButton(
                 icon: const Icon(Icons.close),
@@ -110,9 +112,16 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                               categories[index].id,
                             ),
                             onLongPress: () => _toggle(categories[index].id),
-                            onEdit: selecting
-                                ? () => _toggle(categories[index].id)
-                                : () => openCategoryForm(
+                            onSecondaryTap: () => _bulkActions(
+                              _selected.contains(categories[index].id)
+                                  ? chosen
+                                  : <Category>[categories[index]],
+                            ),
+                            onTap: () =>
+                                selecting ||
+                                    HardwareKeyboard.instance.isControlPressed
+                                ? _toggle(categories[index].id)
+                                : openCategoryForm(
                                     context,
                                     category: categories[index],
                                   ),
@@ -146,6 +155,16 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
     );
   }
 
+  Widget _moveButtons(List<Category> categories, Category chosen) {
+    final int index = categories.indexOf(chosen);
+    return MoveButtons(
+      onUp: index > 0 ? () => _reorder(categories, index, index - 1) : null,
+      onDown: index < categories.length - 1
+          ? () => _reorder(categories, index, index + 1)
+          : null,
+    );
+  }
+
   /// [newIndex] is already corrected for the removal.
   void _reorder(List<Category> categories, int oldIndex, int newIndex) {
     final List<Category> ordered = List<Category>.of(categories);
@@ -156,10 +175,12 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
   Future<void> _bulkActions(List<Category> chosen) async {
     final bool? move = await showActionSheet<bool>(
       context,
-      title: tr(
-        'feed.bulk.selected',
-        namedArgs: <String, String>{'count': '${chosen.length}'},
-      ),
+      title: chosen.length == 1
+          ? chosen.single.shownTitle
+          : tr(
+              'feed.bulk.selected',
+              namedArgs: <String, String>{'count': '${chosen.length}'},
+            ),
       groups: <List<SheetAction<bool>>>[
         <SheetAction<bool>>[
           SheetAction<bool>(
@@ -303,9 +324,10 @@ class _CategoryTile extends StatelessWidget {
   const _CategoryTile({
     required this.index,
     required this.category,
-    required this.onEdit,
+    required this.onTap,
     required this.onDelete,
     required this.onLongPress,
+    required this.onSecondaryTap,
     required this.selecting,
     required this.isSelected,
     super.key,
@@ -313,9 +335,10 @@ class _CategoryTile extends StatelessWidget {
 
   final int index;
   final Category category;
-  final VoidCallback onEdit;
+  final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback onLongPress;
+  final VoidCallback onSecondaryTap;
   final bool selecting;
   final bool isSelected;
 
@@ -346,8 +369,8 @@ class _CategoryTile extends StatelessWidget {
             const SingleActivator(LogicalKeyboardKey.delete): onDelete,
         },
         child: InkWell(
-          onTap: onEdit,
-          onSecondaryTap: onLongPress,
+          onTap: onTap,
+          onSecondaryTap: onSecondaryTap,
           onLongPress: () {
             HapticFeedback.mediumImpact();
             onLongPress();

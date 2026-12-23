@@ -23,7 +23,9 @@
     "hide": "Hide",
     "ok": "OK",
     "more": "More",
-    "select": "Select"
+    "select": "Select",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   },
   "theme": {
     "system": "System",

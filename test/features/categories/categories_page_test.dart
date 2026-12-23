@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +17,7 @@ import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/core/ui/bulk_button.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/categories_page.dart';
 
@@ -146,4 +149,75 @@ void main() {
     expect(find.byTooltip('Actions'), findsNothing);
     await unmount(tester);
   });
+
+  bool canPress(WidgetTester tester, String tooltip) =>
+      tester
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip(tooltip),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed !=
+      null;
+
+  bool foodIsFirst(WidgetTester tester) =>
+      tester.getTopLeft(find.text('Food')).dy <
+      tester.getTopLeft(find.text('Fun')).dy;
+
+  testWidgets('the arrows move the selected category and stop at the ends', (
+    WidgetTester tester,
+  ) async {
+    await selectFood(tester);
+    expect(foodIsFirst(tester), isTrue);
+    expect(canPress(tester, 'Move up'), isFalse);
+
+    await tester.tap(find.byTooltip('Move down'));
+    await settle(tester);
+
+    expect(foodIsFirst(tester), isFalse);
+    expect(canPress(tester, 'Move down'), isFalse);
+    expect(canPress(tester, 'Move up'), isTrue);
+    await unmount(tester);
+  });
+
+  testWidgets('two selected categories have no arrows', (
+    WidgetTester tester,
+  ) async {
+    await selectFood(tester);
+    expect(find.byType(MoveButtons), findsOneWidget);
+
+    await tester.tap(find.text('Fun'));
+    await settle(tester);
+
+    expect(find.byType(MoveButtons), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+    'a right-click opens the menu of that category without selecting it',
+    (WidgetTester tester) async {
+      await settle(tester, pumpWidget: true);
+
+      await tester.tap(find.text('Food'), buttons: kSecondaryButton);
+      await settle(tester);
+
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.byType(MoveButtons), findsNothing);
+      await unmount(tester);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
+  testWidgets('a Ctrl-click selects a category', (WidgetTester tester) async {
+    await settle(tester, pumpWidget: true);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('Food'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+
+    expect(find.byType(MoveButtons), findsOneWidget);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

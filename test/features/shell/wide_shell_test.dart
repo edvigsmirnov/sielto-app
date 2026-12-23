@@ -29,6 +29,7 @@ import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/shell/app_header.dart';
 import 'package:sielto/features/shell/main_shell.dart';
+import 'package:sielto/features/shell/shell_tab.dart';
 import 'package:sielto/features/sync/activity.dart';
 
 class _FileAssetLoader extends AssetLoader {
@@ -208,6 +209,44 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.linux),
     );
+  }
+
+  for (final (String layout, Size size) in <(String, Size)>[
+    ('one column', oneColumn),
+    ('three columns', threeColumns),
+  ]) {
+    testWidgets('$layout: Select and an arrow reorder the Feed table', (
+      WidgetTester tester,
+    ) async {
+      await repos.payments.create(
+        spaceId: space.id,
+        title: 'Bakery',
+        amount: Decimal.fromInt(3),
+        dueDate: today,
+        expenseType: ExpenseType.variable,
+      );
+      final ProviderContainer container = await openShell(tester, size);
+      container.read(shellTabProvider.notifier).show(ShellTabController.feed);
+      await settle(tester);
+      Finder inFeed(Finder f) =>
+          find.descendant(of: find.byType(FeedPage), matching: f);
+      bool cinemaIsFirst() =>
+          tester.getTopLeft(inFeed(find.text('Cinema'))).dy <
+          tester.getTopLeft(inFeed(find.text('Bakery'))).dy;
+      expect(cinemaIsFirst(), isTrue);
+
+      await tester.tap(inFeed(find.text('Select')));
+      await settle(tester);
+      expect(inFeed(find.text('Select')), findsNothing);
+      await tester.tap(inFeed(find.text('Cinema')));
+      await settle(tester);
+      await tester.tap(inFeed(find.byTooltip('Move down')));
+      await settle(tester);
+
+      expect(cinemaIsFirst(), isFalse);
+      expect(inFeed(find.text('Selected: 1')), findsOneWidget);
+      await unmount(tester);
+    });
   }
 
   testWidgets('system Back closes the panel and keeps the app open', (

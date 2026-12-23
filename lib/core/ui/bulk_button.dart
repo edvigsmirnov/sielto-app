@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 
@@ -68,6 +69,31 @@ class _BulkActionsButtonState extends State<BulkActionsButton>
       ),
     );
   }
+}
+
+/// Moves the one selected item up or down its list; null turns an arrow off.
+class MoveButtons extends StatelessWidget {
+  const MoveButtons({required this.onUp, required this.onDown, super.key});
+
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      IconButton(
+        icon: const Icon(Icons.arrow_upward),
+        tooltip: tr('common.moveUp'),
+        onPressed: onUp,
+      ),
+      IconButton(
+        icon: const Icon(Icons.arrow_downward),
+        tooltip: tr('common.moveDown'),
+        onPressed: onDown,
+      ),
+    ],
+  );
 }
 
 /// Two rings expanding from the button edge, half a cycle apart.

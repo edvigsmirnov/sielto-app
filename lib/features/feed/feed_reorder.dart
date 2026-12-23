@@ -73,6 +73,32 @@ ReorderOutcome resolveReorder({
   return ReorderWithinDay(ordered);
 }
 
+/// The day's order once [recordId] trades places with the row above it
+/// ([step] -1) or below it ([step] 1). Null when the day, or the type block in
+/// `grouped` mode, has no such row.
+ReorderWithinDay? moveWithinDay({
+  required List<FeedItem> items,
+  required String recordId,
+  required int step,
+  required FeedOrderMode orderMode,
+}) {
+  final int from = items.indexWhere(
+    (FeedItem i) => i is FeedRow && i.record.id == recordId,
+  );
+  if (from < 0) return null;
+  final FeedRow? neighbour = _nearestRow(items, from + step, step: step);
+  if (neighbour == null) return null;
+  // Removing the row shifts a neighbour below it up by one, so its old index
+  // is the place after it.
+  final ReorderOutcome outcome = resolveReorder(
+    items: items,
+    oldIndex: from,
+    insertAt: items.indexOf(neighbour),
+    orderMode: orderMode,
+  );
+  return outcome is ReorderWithinDay ? outcome : null;
+}
+
 /// Null above the first header.
 CalendarDate? _dayAt(List<FeedItem> items, int insertAt) {
   for (int i = insertAt - 1; i >= 0; i--) {

@@ -494,6 +494,9 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                   figures:
                       ShellLayout.of(context) != ShellMode.columns ||
                       ref.watch(columnsLayoutProvider).dashboardCollapsed,
+                  onSelect: selection.isActive || items.isEmpty
+                      ? null
+                      : ref.read(feedSelectionProvider.notifier).start,
                   onSearch: () => ref
                       .read(feedFilterOpenProvider.notifier)
                       .set(open: !ref.read(feedFilterOpenProvider)),
@@ -510,6 +513,9 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                   liveRegion: true,
                   child: _SelectionBar(
                     count: chosen.length,
+                    move: chosen.length == 1 && !filter.isActive
+                        ? _moveButtons(chosen.single, space.feedOrderMode)
+                        : null,
                     onClose: ref.read(feedSelectionProvider.notifier).clear,
                   ),
                 ),
@@ -619,11 +625,14 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                                         HapticFeedback.mediumImpact(),
                                     onReorderItem:
                                         (int oldIndex, int newIndex) =>
-                                            _onReorder(
-                                              items: items,
-                                              oldIndex: oldIndex,
-                                              insertAt: newIndex,
-                                              orderMode: space.feedOrderMode,
+                                            _applyReorder(
+                                              items,
+                                              resolveReorder(
+                                                items: items,
+                                                oldIndex: oldIndex,
+                                                insertAt: newIndex,
+                                                orderMode: space.feedOrderMode,
+                                              ),
                                             ),
                                   ),
                                 ),
@@ -943,18 +952,25 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     }
   }
 
-  Future<void> _onReorder({
-    required List<FeedItem> items,
-    required int oldIndex,
-    required int insertAt,
-    required FeedOrderMode orderMode,
-  }) async {
-    final ReorderOutcome outcome = resolveReorder(
+  /// Moves [record] past its neighbour in the day, without dragging.
+  Widget _moveButtons(FeedRecord record, FeedOrderMode orderMode) {
+    final List<FeedItem> items = _items;
+    VoidCallback? move(int step) => switch (moveWithinDay(
       items: items,
-      oldIndex: oldIndex,
-      insertAt: insertAt,
+      recordId: record.id,
+      step: step,
       orderMode: orderMode,
-    );
+    )) {
+      final ReorderWithinDay outcome => () => _applyReorder(items, outcome),
+      null => null,
+    };
+    return MoveButtons(onUp: move(-1), onDown: move(1));
+  }
+
+  Future<void> _applyReorder(
+    List<FeedItem> items,
+    ReorderOutcome outcome,
+  ) async {
     final Repositories repos = ref.read(repositoriesProvider);
 
     switch (outcome) {
@@ -1326,9 +1342,12 @@ class _CutoffLine extends StatelessWidget {
 }
 
 class _SelectionBar extends StatelessWidget {
-  const _SelectionBar({required this.count, required this.onClose});
+  const _SelectionBar({required this.count, required this.onClose, this.move});
 
   final int count;
+
+  /// Arrows that reorder a single selected entry.
+  final Widget? move;
   final VoidCallback onClose;
 
   @override
@@ -1348,6 +1367,7 @@ class _SelectionBar extends StatelessWidget {
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
+        ?move,
         IconButton(
           icon: const Icon(Icons.close),
           tooltip: tr('common.close'),
@@ -1358,7 +1378,7 @@ class _SelectionBar extends StatelessWidget {
   );
 }
 
-/// Above the table: the title, the period's figures, search and add.
+/// Above the table: select, the period's figures, search and add.
 class _TableToolbar extends StatelessWidget {
   const _TableToolbar({
     required this.source,
@@ -1366,6 +1386,7 @@ class _TableToolbar extends StatelessWidget {
     required this.filtered,
     required this.onAdd,
     required this.onSearch,
+    required this.onSelect,
     required this.figures,
     this.onBalanceTap,
   });
@@ -1374,6 +1395,9 @@ class _TableToolbar extends StatelessWidget {
   final bool figures;
 
   final VoidCallback onSearch;
+
+  /// Null while selecting and with nothing to select.
+  final VoidCallback? onSelect;
 
   final FeedSource source;
   final MoneyFormat money;
@@ -1458,22 +1482,64 @@ class _TableToolbar extends StatelessWidget {
       ),
     );
 
+    final Widget select = onSelect == null
+        ? const SizedBox.shrink()
+        : OutlinedButton.icon(
+            onPressed: onSelect,
+            icon: const Icon(Icons.checklist, size: 18),
+            label: Text(tr('common.select')),
+          );
+
     if (!figures) {
-      return Padding(padding: const EdgeInsets.all(SageSpace.md), child: side);
+      final double labelsFit = MediaQuery.textScalerOf(context).scale(360);
+      return Padding(
+        padding: const EdgeInsets.all(SageSpace.md),
+        child: LayoutBuilder(
+          builder: (BuildContext _, BoxConstraints box) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              if (onSelect != null && box.maxWidth < labelsFit)
+                Tooltip(
+                  message: tr('common.select'),
+                  child: OutlinedButton(
+                    onPressed: onSelect,
+                    child: const Icon(Icons.checklist, size: 18),
+                  ),
+                )
+              else
+                select,
+              const SizedBox(width: SageSpace.sm),
+              Expanded(child: side),
+            ],
+          ),
+        ),
+      );
     }
     return Padding(
       padding: const EdgeInsets.all(SageSpace.md),
-      // An invisible copy of the buttons on the left keeps the figures in the
-      // middle, under the title.
+      // An invisible copy of the right buttons under Select keeps the figures
+      // in the middle, under the title.
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           Flexible(
             flex: 2,
-            child: ExcludeFocus(
-              child: ExcludeSemantics(
-                child: IgnorePointer(child: Opacity(opacity: 0, child: side)),
-              ),
+            child: Stack(
+              children: <Widget>[
+                ExcludeFocus(
+                  child: ExcludeSemantics(
+                    child: IgnorePointer(
+                      child: Opacity(opacity: 0, child: side),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: select,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: SageSpace.md),

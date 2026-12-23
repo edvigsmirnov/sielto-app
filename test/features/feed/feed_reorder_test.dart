@@ -109,6 +109,51 @@ void main() {
     });
   });
 
+  group('moving by one place', () {
+    final List<FeedRecord> records = <FeedRecord>[
+      expense('rent', '2026-03-15', sortOrder: 0),
+      expense('loan', '2026-03-15', sortOrder: 1024),
+      expense('gym', '2026-03-15', type: ExpenseType.variable, sortOrder: 2048),
+      expense('later', '2026-03-16'),
+    ];
+
+    for (final (String id, int step, FeedOrderMode mode, List<String>? order)
+        in <(String, int, FeedOrderMode, List<String>?)>[
+          ('loan', -1, FeedOrderMode.free, <String>['loan', 'rent', 'gym']),
+          ('loan', 1, FeedOrderMode.free, <String>['rent', 'gym', 'loan']),
+          ('rent', 1, FeedOrderMode.grouped, <String>['loan', 'rent', 'gym']),
+          ('rent', -1, FeedOrderMode.free, null),
+          ('gym', 1, FeedOrderMode.free, null),
+          ('loan', 1, FeedOrderMode.grouped, null),
+          ('gym', -1, FeedOrderMode.grouped, null),
+          ('gone', 1, FeedOrderMode.free, null),
+        ]) {
+      test('$id by $step in ${mode.name} order gives $order', () {
+        final ReorderWithinDay? moved = moveWithinDay(
+          items: feed(records, mode),
+          recordId: id,
+          step: step,
+          orderMode: mode,
+        );
+        expect(moved?.orderedIds, order);
+      });
+    }
+
+    test('the line where money runs out is stepped over', () {
+      final List<FeedItem> items = feed(records, FeedOrderMode.free);
+      // [header, rent, line, loan, gym, …]
+      items.insert(2, FeedCutoff(d('2026-03-15'), 'loan'));
+      ReorderWithinDay? move(String id, int step) => moveWithinDay(
+        items: items,
+        recordId: id,
+        step: step,
+        orderMode: FeedOrderMode.free,
+      );
+      expect(move('rent', 1)?.orderedIds, <String>['loan', 'rent', 'gym']);
+      expect(move('loan', -1)?.orderedIds, <String>['loan', 'rent', 'gym']);
+    });
+  });
+
   group('past the day boundary', () {
     final List<FeedRecord> twoDays = <FeedRecord>[
       expense('a', '2026-03-15'),
