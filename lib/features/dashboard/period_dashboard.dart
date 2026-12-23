@@ -201,7 +201,7 @@ class _PeriodBody extends ConsumerWidget {
           top: false,
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: SageSpace.gutter),
-            child: PeriodSelector(swipe: false),
+            child: PeriodSelector(),
           ),
         ),
       ],

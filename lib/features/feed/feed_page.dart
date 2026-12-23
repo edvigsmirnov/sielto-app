@@ -395,7 +395,6 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     final bool atBottom = controlsAtBottom(context, ref, ControlsScreen.feed);
     final Widget selector = PeriodSelector(
       onJump: (BudgetPeriod p) => _scrollToPeriod(p),
-      swipe: !atBottom,
     );
     final _FeedTotals? totals = table
         ? null

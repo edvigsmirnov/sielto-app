@@ -13,13 +13,10 @@ import 'package:sielto/features/space/period_ledger.dart';
 /// Previous and next period arrows with the cycle's dates. Moves only between
 /// existing periods.
 class PeriodSelector extends ConsumerWidget {
-  const PeriodSelector({this.onJump, this.swipe = true, super.key});
+  const PeriodSelector({this.onJump, super.key});
 
   /// Set by the Feed, which scrolls to the period.
   final void Function(BudgetPeriod period)? onJump;
-
-  /// False at the bottom of the screen, where swipes switch tabs.
-  final bool swipe;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,19 +44,16 @@ class PeriodSelector extends ConsumerWidget {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       // Swipe does what the arrows do.
-      onHorizontalDragEnd: !swipe
-          ? null
-          : (DragEndDetails details) {
-              final double? velocity = details.primaryVelocity;
-              if (velocity == null ||
-                  velocity.abs() < _swipeVelocityThreshold) {
-                return;
-              }
-              final BudgetPeriod? target = velocity > 0 ? previous : next;
-              if (target == null) return;
-              HapticFeedback.lightImpact();
-              _go(ref, target);
-            },
+      onHorizontalDragEnd: (DragEndDetails details) {
+        final double? velocity = details.primaryVelocity;
+        if (velocity == null || velocity.abs() < _swipeVelocityThreshold) {
+          return;
+        }
+        final BudgetPeriod? target = velocity > 0 ? previous : next;
+        if (target == null) return;
+        HapticFeedback.lightImpact();
+        _go(ref, target);
+      },
       child: Row(
         children: <Widget>[
           IconButton(

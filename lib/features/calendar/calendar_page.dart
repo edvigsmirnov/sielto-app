@@ -180,7 +180,7 @@ class CalendarPage extends ConsumerWidget {
                         enabled: wide,
                         child: _Swipe(
                           view: view,
-                          enabled: !atBottom && !desktopInput,
+                          enabled: !desktopInput,
                           child: _Body(
                             view: view,
                             selected: selected,
@@ -208,8 +208,8 @@ class CalendarPage extends ConsumerWidget {
   static const double _sideBySideWidth = 600;
 }
 
-/// A horizontal swipe steps the view, like the arrows. Off in the Day view and
-/// with the controls at the bottom.
+/// A horizontal swipe steps the view, like the arrows. Off in the Day view,
+/// whose rows swipe themselves.
 class _Swipe extends ConsumerWidget {
   const _Swipe({
     required this.view,

@@ -84,10 +84,7 @@ class ColumnsBar extends ConsumerWidget {
               Expanded(
                 child: space.budgetMode == BudgetMode.incomeDriven
                     ? const Center(
-                        child: SizedBox(
-                          width: 420,
-                          child: PeriodSelector(swipe: false),
-                        ),
+                        child: SizedBox(width: 420, child: PeriodSelector()),
                       )
                     : const SizedBox.shrink(),
               ),

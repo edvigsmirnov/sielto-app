@@ -13,6 +13,7 @@ import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/dashboard_page.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
+import 'package:sielto/features/dashboard/period_selector.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
@@ -193,5 +194,51 @@ void main() {
         schedule: FixedDateSchedule(20),
       ),
     );
+  });
+
+  testWidgets('a swipe on the dates at the bottom goes to the next period', (
+    WidgetTester tester,
+  ) async {
+    addTearDown(() => unmount(tester));
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    late BudgetPeriod before;
+    late BudgetPeriod after;
+    await tester.runAsync(() async {
+      await settings.setControlsAtBottom(<ControlsScreen>{
+        ControlsScreen.dashboard,
+      });
+      await anchor(
+        Repositories(
+          db: db,
+          clock: SpaceClock(timezone: 'UTC'),
+          userId: 'user-1',
+        ),
+      );
+      await tester.pumpWidget(harness());
+      await pumpUntil(
+        tester,
+        () => find.byTooltip('Next period').evaluate().isNotEmpty,
+        awaited: 'the period arrows',
+      );
+      await pumpUntilIdle(tester);
+      final ProviderContainer container = ProviderScope.containerOf(
+        tester.element(find.byType(DashboardPage)),
+      );
+      before = container.read(selectedPeriodProvider)!;
+      await tester.fling(
+        find.byType(PeriodSelector),
+        const Offset(-200, 0),
+        1000,
+      );
+      await pumpUntilIdle(tester);
+      after = container.read(selectedPeriodProvider)!;
+    });
+
+    expect(tester.getRect(find.byType(PeriodSelector)).bottom, 800);
+    expect(after.startDate, before.endDate!.addDays(1));
+    await unmount(tester);
   });
 }
