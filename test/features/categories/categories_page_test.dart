@@ -97,13 +97,21 @@ void main() {
     ),
   );
 
-  Future<void> settle(WidgetTester tester, {bool pumpWidget = false}) =>
-      tester.runAsync(() async {
-        if (pumpWidget) await tester.pumpWidget(harness());
-        for (int i = 0; i < 12; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
-      });
+  Future<void> unmount(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+  }
+
+  Future<void> settle(WidgetTester tester, {bool pumpWidget = false}) {
+    // After a failed expectation too, else closing the database hangs.
+    if (pumpWidget) addTearDown(() => unmount(tester));
+    return tester.runAsync(() async {
+      if (pumpWidget) await tester.pumpWidget(harness());
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    });
+  }
 
   Future<void> selectFood(WidgetTester tester) async {
     await settle(tester, pumpWidget: true);
@@ -111,11 +119,6 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Food'));
     await settle(tester);
-  }
-
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
   }
 
   testWidgets('a screen reader hears which categories are selected', (
@@ -208,6 +211,21 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
+
+  testWidgets('the Menu key opens the menu of the focused category', (
+    WidgetTester tester,
+  ) async {
+    await settle(tester, pumpWidget: true);
+    Focus.of(tester.element(find.text('Food'))).requestFocus();
+    await settle(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await settle(tester);
+
+    expect(find.text('Move entries to…'), findsOneWidget);
+    expect(find.text('Food'), findsNWidgets(2), reason: 'the row and title');
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('a Ctrl-click selects a category', (WidgetTester tester) async {
     await settle(tester, pumpWidget: true);

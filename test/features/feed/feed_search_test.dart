@@ -159,6 +159,29 @@ void main() {
     });
   }
 
+  testWidgets('a filter hides the arrows, since it hides neighbours', (
+    WidgetTester tester,
+  ) async {
+    await open(tester, <String, CalendarDate>{'Food': today, 'Rent': today});
+    await waitFor(tester, find.text('Food'));
+    containerOf(tester).read(feedSelectionProvider.notifier).start();
+    await waitFor(tester, find.text('Tap entries to select them'));
+    await tester.tap(find.text('Food'));
+    await waitFor(tester, find.byType(MoveButtons));
+    expect(find.byType(MoveButtons), findsOneWidget);
+
+    containerOf(tester)
+        .read(feedFilterProvider.notifier)
+        .set(const FeedFilter(query: 'food'));
+    await waitFor(tester, find.text('Selected: 1'));
+    await tester.pump();
+
+    expect(find.text('Rent'), findsNothing);
+    expect(find.text('Selected: 1'), findsOneWidget);
+    expect(find.byType(MoveButtons), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('an entry deleted elsewhere leaves the selection', (
     WidgetTester tester,
   ) async {

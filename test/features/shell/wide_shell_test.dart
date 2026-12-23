@@ -18,6 +18,7 @@ import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/sync/sync_worker.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/calendar/calendar_page.dart';
@@ -29,8 +30,10 @@ import 'package:sielto/features/payments/payment_form_page.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/shell/app_header.dart';
+import 'package:sielto/features/shell/columns_bar.dart';
 import 'package:sielto/features/shell/main_shell.dart';
 import 'package:sielto/features/shell/shell_tab.dart';
+import 'package:sielto/features/space/period_ledger.dart';
 import 'package:sielto/features/sync/activity.dart';
 
 class _FileAssetLoader extends AssetLoader {
@@ -398,6 +401,43 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(FeedPage)).width, 300);
     expect(tester.getRect(find.byType(CalendarPage)).right, 1280);
+    await unmount(tester);
+  });
+
+  testWidgets('the arrow above three columns goes to the next period', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      final Space salaried = await repos.spaces.create(
+        title: 'Household',
+        spaceType: SpaceType.family,
+        budgetMode: BudgetMode.incomeDriven,
+        ownerId: 'user-1',
+        timezone: 'UTC',
+        currencyCode: 'EUR',
+      );
+      await repos.incomeRules.createFirstAsAnchor(
+        spaceId: salaried.id,
+        mode: BudgetMode.incomeDriven,
+        title: 'Salary',
+        amount: Decimal.fromInt(1000),
+        schedule: FixedDateSchedule(5),
+      );
+      await settings.setCurrentSpaceId(salaried.id);
+    });
+    final ProviderContainer container = await openShell(tester, threeColumns);
+    final BudgetPeriod before = container.read(selectedPeriodProvider)!;
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ColumnsBar),
+        matching: find.byTooltip('Next period'),
+      ),
+    );
+    await settle(tester);
+
+    final BudgetPeriod after = container.read(selectedPeriodProvider)!;
+    expect(after.startDate, before.endDate!.addDays(1));
     await unmount(tester);
   });
 }
