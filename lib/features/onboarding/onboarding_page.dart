@@ -20,7 +20,6 @@ import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
 import 'package:sielto/features/onboarding/welcome_page.dart';
 import 'package:sielto/features/security/app_lock.dart';
 import 'package:sielto/features/security/recovery_key.dart';
-import 'package:sielto/features/security/security_page.dart';
 import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/spaces/space_form_page.dart';
 import 'package:sielto/features/update/update_controller.dart';

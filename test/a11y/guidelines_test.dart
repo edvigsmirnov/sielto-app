@@ -315,6 +315,28 @@ void main() {
       before: lockWithPin,
       then: enterWrongPin,
     ),
+    'app lock, forgotten PIN': (
+      page: () => const AppLockGate(child: SizedBox.shrink()),
+      before: lockWithPin,
+      then: (WidgetTester t) async {
+        await waitFor(t, 'Forgot PIN?');
+        await tap('Forgot PIN?')(t);
+        await waitFor(t, 'Enter Recovery Key');
+      },
+    ),
+    'new PIN': (
+      page: () => Builder(
+        builder: (BuildContext context) => TextButton(
+          onPressed: () => choosePin(context),
+          child: const Text('Open'),
+        ),
+      ),
+      before: null,
+      then: (WidgetTester t) async {
+        await tap('Open')(t);
+        await waitFor(t, 'Choose a PIN, 4 to 6 digits');
+      },
+    ),
     'security': (page: () => const SecurityPage(), before: null, then: null),
     'recovery key': (
       page: () => const RecoveryKeyPage(),

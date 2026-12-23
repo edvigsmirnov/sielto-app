@@ -10,7 +10,9 @@ import 'package:local_auth/local_auth.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
+import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/features/security/pin_store.dart';
+import 'package:sielto/features/security/recovery_key.dart';
 
 const int pinMinLength = 4;
 const int pinMaxLength = 6;
@@ -117,6 +119,10 @@ Future<BiometricResult> authenticateBiometric({int retries = 0}) async {
   }
 }
 
+/// The lock screen covers the app's own navigator, so the Recovery Key prompt
+/// and the page for a new PIN open in this one.
+final GlobalKey<NavigatorState> _lockNavigator = GlobalKey<NavigatorState>();
+
 /// True while the lock screen is up. Locked at a cold start, and again after
 /// [lockGrace] in the background.
 class AppLockController extends Notifier<bool> with WidgetsBindingObserver {
@@ -147,12 +153,17 @@ class AppLockController extends Notifier<bool> with WidgetsBindingObserver {
     }
   }
 
-  /// Back leaves the app while locked, and never closes a page under the
-  /// lock screen.
+  /// Back closes what the lock screen opened, else leaves the app. It never
+  /// closes a page under the lock screen.
   @override
   Future<bool> didPopRoute() async {
     if (!state) return false;
-    unawaited(SystemNavigator.pop());
+    final NavigatorState? navigator = _lockNavigator.currentState;
+    if (navigator != null && navigator.canPop()) {
+      await navigator.maybePop();
+    } else {
+      unawaited(SystemNavigator.pop());
+    }
     return true;
   }
 
@@ -289,17 +300,119 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
   @override
   Widget build(BuildContext context) => Material(
     color: context.sage.surface,
-    child: SafeArea(
-      child: FocusScope(
-        node: _focus,
-        child: PinEntry(
-          title: tr('lock.enterPin'),
-          check: (String pin) =>
-              ref.read(pinStoreProvider).check(pin, DateTime.now()),
-          onAccepted: (_) => ref.read(appLockProvider.notifier).unlock(),
-          onBiometric: ref.watch(biometricUnlockProvider) ? _biometric : null,
+    child: FocusScope(
+      node: _focus,
+      child: HeroControllerScope.none(
+        child: Navigator(
+          key: _lockNavigator,
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => _UnlockPage(onBiometric: _biometric),
+          ),
         ),
       ),
+    ),
+  );
+}
+
+/// Asks for the PIN. Without it, the Recovery Key allows a new one.
+class _UnlockPage extends ConsumerStatefulWidget {
+  const _UnlockPage({required this.onBiometric});
+
+  final Future<BiometricResult> Function() onBiometric;
+
+  @override
+  ConsumerState<_UnlockPage> createState() => _UnlockPageState();
+}
+
+class _UnlockPageState extends ConsumerState<_UnlockPage> {
+  String? _error;
+
+  Future<void> _replaceForgottenPin() async {
+    setState(() => _error = null);
+    bool confirmed = false;
+    await showRecoveryKeyPrompt(
+      context,
+      onSubmit: (String recoveryKey) async => confirmed = await ref
+          .read(keyManagerProvider)
+          .checkRecoveryKey(recoveryKey),
+    );
+    if (!confirmed || !mounted) return;
+    final String? pin = await choosePin(context);
+    if (pin == null || !mounted) return;
+    try {
+      await ref.read(pinStoreProvider).set(pin);
+    } on Exception {
+      if (mounted) setState(() => _error = tr('common.saveFailed'));
+      return;
+    }
+    if (!mounted) return;
+    ref.read(appLockProvider.notifier).unlock();
+    ScaffoldMessenger.of(context).say(tr('lock.pinChanged'));
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: PinEntry(
+      title: tr('lock.enterPin'),
+      error: _error,
+      check: (String pin) =>
+          ref.read(pinStoreProvider).check(pin, DateTime.now()),
+      onAccepted: (_) => ref.read(appLockProvider.notifier).unlock(),
+      onBiometric: ref.watch(biometricUnlockProvider)
+          ? widget.onBiometric
+          : null,
+      onForgotten: ref.watch(recoveryKeySetProvider)
+          ? _replaceForgottenPin
+          : null,
+    ),
+  );
+}
+
+/// A new PIN typed twice. Null when abandoned.
+Future<String?> choosePin(BuildContext context) => Navigator.of(context)
+    .push<String>(
+      MaterialPageRoute<String>(
+        builder: (BuildContext _) => const _ChoosePin(),
+      ),
+    );
+
+class _ChoosePin extends StatefulWidget {
+  const _ChoosePin();
+
+  @override
+  State<_ChoosePin> createState() => _ChoosePinState();
+}
+
+class _ChoosePinState extends State<_ChoosePin> {
+  String? _first;
+  String? _error;
+
+  void _accept(String pin) {
+    final String? first = _first;
+    if (first == null) {
+      setState(() {
+        _first = pin;
+        _error = null;
+      });
+    } else if (first == pin) {
+      Navigator.of(context).pop(pin);
+    } else {
+      setState(() {
+        _first = null;
+        _error = tr('lock.pinsDiffer');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.sage.surface,
+    appBar: AppBar(),
+    body: PinEntry(
+      key: ValueKey<bool>(_first == null),
+      title: tr(_first == null ? 'lock.choosePin' : 'lock.repeatPin'),
+      error: _error,
+      onAccepted: _accept,
     ),
   );
 }
@@ -312,6 +425,7 @@ class PinEntry extends StatefulWidget {
     required this.onAccepted,
     this.check,
     this.onBiometric,
+    this.onForgotten,
     this.error,
     super.key,
   });
@@ -320,6 +434,9 @@ class PinEntry extends StatefulWidget {
   final Future<DateTime?> Function(String pin)? check;
   final ValueChanged<String> onAccepted;
   final Future<BiometricResult> Function()? onBiometric;
+
+  /// Offered as "Forgot PIN?"; no button without it.
+  final VoidCallback? onForgotten;
 
   /// Shown until the next digit.
   final String? error;
@@ -437,17 +554,20 @@ class _PinEntryState extends State<PinEntry>
     }
   }
 
-  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
     final String? char = event.character;
     if (char != null && RegExp(r'^\d$').hasMatch(char)) {
+      // Enter then confirms the PIN instead of pressing a focused key.
+      node.requestFocus();
       _type(char);
     } else if (event.logicalKey == LogicalKeyboardKey.backspace) {
       _erase();
-    } else if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+    } else if (node.hasPrimaryFocus &&
+        (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
       unawaited(_submit());
     } else {
       return KeyEventResult.ignored;
@@ -484,6 +604,8 @@ class _PinEntryState extends State<PinEntry>
     return ErasesOnBackspace(
       child: Focus(
         autofocus: true,
+        // Listens for keys only, so the page gets no focus ring.
+        skipTraversal: true,
         onKeyEvent: _onKey,
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) => Center(
@@ -549,6 +671,13 @@ class _PinEntryState extends State<PinEntry>
                       onPressed: _useBiometric,
                       icon: const Icon(Icons.fingerprint),
                       label: Text(tr('lock.useBiometric')),
+                    ),
+                  ],
+                  if (widget.onForgotten != null) ...<Widget>[
+                    const SizedBox(height: SageSpace.md),
+                    TextButton(
+                      onPressed: widget.onForgotten,
+                      child: Text(tr('lock.forgotPin')),
                     ),
                   ],
                 ],
@@ -620,33 +749,27 @@ class _Keypad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
-    // No tooltips: the lock screen sits above the Navigator's Overlay.
     Widget key(
       Widget label,
       VoidCallback? onTap, {
       String? tooltip,
       bool filled = false,
-    }) => Semantics(
-      label: tooltip,
-      button: tooltip != null,
-      onTap: tooltip == null ? null : onTap,
-      excludeSemantics: tooltip != null,
-      child: Padding(
-        padding: const EdgeInsets.all(gap),
-        child: SizedBox.square(
-          dimension: keySize,
-          child: IconButton(
-            style: IconButton.styleFrom(
-              backgroundColor: filled ? sage.card : Colors.transparent,
-            ),
-            onPressed: onTap == null
-                ? null
-                : () {
-                    unawaited(HapticFeedback.lightImpact());
-                    onTap();
-                  },
-            icon: label,
+    }) => Padding(
+      padding: const EdgeInsets.all(gap),
+      child: SizedBox.square(
+        dimension: keySize,
+        child: IconButton(
+          tooltip: tooltip,
+          style: IconButton.styleFrom(
+            backgroundColor: filled ? sage.card : Colors.transparent,
           ),
+          onPressed: onTap == null
+              ? null
+              : () {
+                  unawaited(HapticFeedback.lightImpact());
+                  onTap();
+                },
+          icon: label,
         ),
       ),
     );

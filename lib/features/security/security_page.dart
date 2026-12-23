@@ -41,14 +41,6 @@ blockScreenshotsProvider = NotifierProvider<BlockScreenshotsController, bool>(
   BlockScreenshotsController.new,
 );
 
-/// A new PIN typed twice. Null when abandoned.
-Future<String?> choosePin(BuildContext context) => Navigator.of(context)
-    .push<String>(
-      MaterialPageRoute<String>(
-        builder: (BuildContext _) => const _ChoosePin(),
-      ),
-    );
-
 /// True once the current PIN is entered.
 Future<bool> confirmPin(BuildContext context, WidgetRef ref) =>
     _askPin(context, ref, tr('lock.enterCurrentPin'), biometric: false);
@@ -96,47 +88,6 @@ Future<bool> _askPin(
       ),
     ) ??
     false;
-
-class _ChoosePin extends StatefulWidget {
-  const _ChoosePin();
-
-  @override
-  State<_ChoosePin> createState() => _ChoosePinState();
-}
-
-class _ChoosePinState extends State<_ChoosePin> {
-  String? _first;
-  String? _error;
-
-  void _accept(String pin) {
-    final String? first = _first;
-    if (first == null) {
-      setState(() {
-        _first = pin;
-        _error = null;
-      });
-    } else if (first == pin) {
-      Navigator.of(context).pop(pin);
-    } else {
-      setState(() {
-        _first = null;
-        _error = tr('lock.pinsDiffer');
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.sage.surface,
-    appBar: AppBar(),
-    body: PinEntry(
-      key: ValueKey<bool>(_first == null),
-      title: tr(_first == null ? 'lock.choosePin' : 'lock.repeatPin'),
-      error: _error,
-      onAccepted: _accept,
-    ),
-  );
-}
 
 /// App lock and screenshot protection.
 class SecurityPage extends ConsumerWidget {

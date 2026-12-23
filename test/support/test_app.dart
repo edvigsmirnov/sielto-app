@@ -43,6 +43,7 @@ Future<LocalSettings> freshSettings() {
 
 /// [home] inside the app's translations, providers and theme. With
 /// [disableAnimations] the loader stands still, so `pumpAndSettle` can settle.
+/// [above] wraps the navigator, as the lock screen does in the app.
 Widget testApp({
   required Widget home,
   List<Override> overrides = const <Override>[],
@@ -52,6 +53,7 @@ Widget testApp({
   ThemeMode themeMode = ThemeMode.light,
   double textScale = 1,
   bool disableAnimations = false,
+  Widget Function(Widget navigator)? above,
 }) => EasyLocalization(
   supportedLocales: AppLocales.supported,
   path: AppLocales.path,
@@ -75,7 +77,7 @@ Widget testApp({
             textScaler: TextScaler.linear(textScale),
             disableAnimations: disableAnimations,
           ),
-          child: child!,
+          child: above == null ? child! : above(child!),
         ),
         home: home,
       ),

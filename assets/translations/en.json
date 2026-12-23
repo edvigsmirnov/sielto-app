@@ -832,6 +832,7 @@
     "repeatPin": "Repeat the PIN",
     "pinsDiffer": "Those didn't match. Try again.",
     "wrongPin": "Wrong PIN",
+    "forgotPin": "Forgot PIN?",
     "checkFailed": "Couldn't check the PIN. Try again.",
     "retryIn": {
       "one": "Try again in {} second",
@@ -1161,7 +1162,7 @@
     },
     "backups": {
       "title": "Backups and the Recovery Key",
-      "body": "The Recovery Key is a password only you know. It protects your backups and gets you back in if this device loses its encryption key. All your devices share one. Keep it somewhere safe, like a password manager or on paper: without it, nobody can recover your data.\n\nIn Settings › Backup:\n\n- Save a backup: an encrypted file to keep on this device or send anywhere.\n- Back up to Google Drive: once a day, an encrypted copy goes to a private folder in your Google Drive. The last 7 copies from each device are kept.\n- Restore from a backup: from a file or from Google Drive, with the Recovery Key the backup was made with.\n\nAfter you change the Recovery Key, backups made before open only with the old one."
+      "body": "The Recovery Key is a password only you know. It protects your backups and gets you back in if this device loses its encryption key. If you forget the PIN, it lets you choose a new one on the lock screen. All your devices share one. Keep it somewhere safe, like a password manager or on paper: without it, nobody can recover your data.\n\nIn Settings › Backup:\n\n- Save a backup: an encrypted file to keep on this device or send anywhere.\n- Back up to Google Drive: once a day, an encrypted copy goes to a private folder in your Google Drive. The last 7 copies from each device are kept.\n- Restore from a backup: from a file or from Google Drive, with the Recovery Key the backup was made with.\n\nAfter you change the Recovery Key, backups made before open only with the old one."
     }
   }
 }
