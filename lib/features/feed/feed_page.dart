@@ -103,7 +103,10 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   /// Widens the window at either end and, while the user scrolls, syncs the
   /// selected period.
   void _extendOnEdge() {
-    if (!_scroll.hasClients) return;
+    if (!_scroll.hasClients) {
+      _extendWhenEmpty();
+      return;
+    }
     if (_scroll.position.userScrollDirection != ScrollDirection.idle) {
       _syncPeriodToScroll();
     }
@@ -123,6 +126,28 @@ class _FeedPageState extends ConsumerState<FeedPage> {
         ref.read(feedWindowProvider.notifier).extendForwards();
       }
       reachPast(ref, window.to);
+    }
+  }
+
+  /// An empty list has no edge to scroll to, so it widens by itself while
+  /// entries lie outside the window.
+  void _extendWhenEmpty() {
+    if (_extending || _items.isNotEmpty) return;
+    final FeedWindow window = ref.read(feedWindowProvider);
+    final bool earlier = _anyRecord(
+      (CalendarDate d) => d.isBefore(window.from),
+    );
+    if (!earlier && !_anyRecord((CalendarDate d) => d.isAfter(window.to))) {
+      return;
+    }
+    _extending = true;
+    final FeedWindowController controller = ref.read(
+      feedWindowProvider.notifier,
+    );
+    if (earlier) {
+      controller.extendBackwards();
+    } else {
+      controller.extendForwards();
     }
   }
 
@@ -160,7 +185,11 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     return i < 0 ? null : _starts[i];
   }
 
-  void _measure(List<FeedItem> items, double rowHeight, double grow) {
+  void _measure(
+    List<FeedItem> items,
+    double Function(FeedRecord) rowHeight,
+    double grow,
+  ) {
     final List<double> starts = <double>[0];
     final List<CalendarDate?> headers = <CalendarDate?>[];
     CalendarDate? header;
@@ -173,12 +202,15 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     _headers = headers;
   }
 
-  static double _extentOf(FeedItem item, double rowHeight, double grow) =>
-      switch (item) {
-        FeedHeader() => _headerExtent * grow,
-        FeedCutoff() => _cutoffExtent * grow,
-        FeedRow() => rowHeight,
-      };
+  static double _extentOf(
+    FeedItem item,
+    double Function(FeedRecord) rowHeight,
+    double grow,
+  ) => switch (item) {
+    FeedHeader() => _headerExtent * grow,
+    FeedCutoff() => _cutoffExtent * grow,
+    FeedRow(:final FeedRecord record) => rowHeight(record),
+  };
 
   /// Room under the last row so the last period can reach the top.
   double _bottomSlack(double viewport, bool byPeriod) {
@@ -218,6 +250,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     final FeedFilter filter = ref.watch(feedFilterProvider);
     final FeedSelection selection = ref.watch(feedSelectionProvider);
     _records = _withDropped(source.records);
+    final List<FeedRecord> chosen = _selected(selection.ids);
     _items = buildFeedItems(
       records: filter.isActive
           ? _records.where(filter.matches).toList()
@@ -232,10 +265,11 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     );
     final List<FeedItem> items = _items;
     final double grow = feedGrowth(context);
+    final double border = hasRowBorder(density, table: table) ? rowBorder : 0;
     _measure(
       items,
-      rowHeightFor(context, density) +
-          (hasRowBorder(density, table: table) ? rowBorder : 0),
+      (FeedRecord r) =>
+          rowHeightFor(context, density, hasNote: r.note != null) + border,
       grow,
     );
     // Every extent scales by the same factor, so the same day stays on top.
@@ -337,14 +371,10 @@ class _FeedPageState extends ConsumerState<FeedPage> {
       bottomNavigationBar: source.byPeriod && atBottom
           ? SafeArea(top: false, child: selector)
           : null,
-      floatingActionButton: selection.ids.isNotEmpty
+      floatingActionButton: chosen.isNotEmpty
           ? BulkActionsButton(
               tooltip: tr('feed.bulk.title'),
-              onPressed: () => showBulkActions(
-                context,
-                ref,
-                records: _selected(selection.ids),
-              ),
+              onPressed: () => showBulkActions(context, ref, records: chosen),
             )
           : selection.isActive || table
           ? null
@@ -399,7 +429,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                   container: true,
                   liveRegion: true,
                   child: _SelectionBar(
-                    count: selection.ids.length,
+                    count: chosen.length,
                     onClose: ref.read(feedSelectionProvider.notifier).clear,
                   ),
                 ),
@@ -428,16 +458,11 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                   child: FeedFilterBar(
                     shown: feedMatches(ref, filter),
                     money: money,
-                  ),
-                ),
-              if (!table &&
-                  !ref.watch(tickHintSeenProvider) &&
-                  !selection.isActive &&
-                  items.any((FeedItem i) => i is FeedRow))
-                Semantics(
-                  container: true,
-                  child: _TickHint(
-                    onClose: ref.read(tickHintSeenProvider.notifier).dismiss,
+                    onEdit: () => table
+                        ? ref
+                              .read(feedFilterOpenProvider.notifier)
+                              .set(open: true)
+                        : showFeedFilter(context),
                   ),
                 ),
               Expanded(
@@ -534,7 +559,6 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     );
   }
 
-  /// The table sits on a card with its headings and a hint line.
   /// The widest entry of [c] among the loaded rows, or its heading.
   double _fitWidth(
     FeedColumn c, {
@@ -567,6 +591,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     return widest + 24 + 1;
   }
 
+  /// The table sits on a card with its headings and a hint line.
   Widget _tableCard({
     required bool table,
     required bool header,
@@ -606,8 +631,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 ),
                 child: Text(
                   tr('feed.table.hint'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: sage.inkLabel),
                 ),
@@ -883,7 +907,7 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => Size.fromHeight(
-    (selector == null ? 8 : 48) +
+    (selector == null ? 8 : 48 + SageSpace.sm) +
         _tileHeight * 2 +
         20 +
         (hasOverdue ? _chipHeight : 0),
@@ -908,7 +932,10 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              ?selector,
+              if (selector case final Widget selector) ...<Widget>[
+                selector,
+                const SizedBox(height: SageSpace.sm),
+              ],
               ..._tileRows(<Widget>[
                 _Tile(
                   label: tr(source.availableLabel),
@@ -952,7 +979,7 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
 }
 
 extension on _FeedTotals {
-  /// Two rows of two, or one row of four.
+  /// Two rows of two.
   List<Widget> _tileRows(List<Widget> tiles) {
     Widget row(List<Widget> part) => SizedBox(
       height: _FeedTotals._tileHeight,
@@ -1189,51 +1216,6 @@ class _SelectionBar extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// Explains the paid circle until closed.
-class _TickHint extends StatelessWidget {
-  const _TickHint({required this.onClose});
-
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final SageColors sage = context.sage;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        SageSpace.gutter,
-        SageSpace.xs,
-        SageSpace.gutter,
-        SageSpace.xs,
-      ),
-      padding: const EdgeInsets.only(left: SageSpace.md),
-      decoration: BoxDecoration(
-        color: sage.accentTint,
-        borderRadius: BorderRadius.circular(SageRadius.card),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(Icons.check_circle_outline, size: 20, color: sage.accentStrong),
-          const SizedBox(width: SageSpace.md),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: SageSpace.md),
-              child: Text(
-                tr(desktopInput ? 'feed.tickHintDesktop' : 'feed.tickHint'),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: onClose,
-            tooltip: tr('common.close'),
-            icon: const Icon(Icons.close, size: 18),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Above the table: the title, the period's figures, search and add.

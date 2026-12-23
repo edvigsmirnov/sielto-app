@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:easy_localization/easy_localization.dart' show tr;
 import 'package:flutter/material.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 
@@ -45,7 +46,7 @@ class _LeafLoaderState extends State<LeafLoader>
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     return Semantics(
-      label: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
+      label: tr('common.loading'),
       child: RepaintBoundary(
         child: SizedBox.square(
           dimension: widget.size,

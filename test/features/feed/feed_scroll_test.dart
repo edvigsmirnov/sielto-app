@@ -1,19 +1,12 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:decimal/decimal.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/schedule/working_days.dart';
@@ -23,66 +16,58 @@ import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/feed/feed_window.dart';
 import 'package:sielto/features/periods/period_service.dart';
 
+import '../../support/test_app.dart';
+
 /// Feed scrolling: the selected period follows the list, and the window
 /// widens while records or periods lie beyond.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
-
 void main() {
   late AppDatabase db;
   late LocalSettings settings;
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
   });
 
   tearDown(() => db.close());
 
-  Widget harness() => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : const FeedPage(),
-          ),
-        ),
-      ),
-    ),
+  Widget harness() => testApp(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+    ],
+    home: const WithSpace(FeedPage()),
   );
+
+  /// Shows the Feed and returns its providers once the list is there.
+  Future<ProviderContainer> openFeed(WidgetTester tester) async {
+    await tester.pumpWidget(harness());
+    await pumpUntil(
+      tester,
+      () => find.byType(Scrollable).evaluate().isNotEmpty,
+      awaited: 'the list',
+    );
+    await pumpUntilIdle(tester);
+    return ProviderScope.containerOf(tester.element(find.byType(FeedPage)));
+  }
+
+  /// Flings the list down until [isReached], at most [maxFlings] times.
+  Future<void> flingDownUntil(
+    WidgetTester tester,
+    bool Function() isReached, {
+    int maxFlings = 8,
+  }) async {
+    for (int i = 0; i < maxFlings && !isReached(); i++) {
+      await tester.fling(
+        find.byType(Scrollable).first,
+        const Offset(0, -3000),
+        3000,
+      );
+      await pumpUntilIdle(tester);
+    }
+  }
 
   testWidgets('scrolling asks for periods past the standing horizon', (
     WidgetTester tester,
@@ -90,13 +75,21 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
-    late Repositories repos;
-    late Space space;
+    final SpaceClock clock = SpaceClock(timezone: 'UTC');
+    final CalendarDate today = clock.today();
+    late ProviderContainer c;
+    bool isPastHorizon() =>
+        c
+            .read(periodReachProvider)
+            ?.isAfter(today.addMonths(PeriodService.horizonMonths)) ??
+        false;
     await tester.runAsync(() async {
-      final SpaceClock clock = SpaceClock(timezone: 'UTC');
-      final CalendarDate today = clock.today();
-      repos = Repositories(db: db, clock: clock, userId: 'user-1');
-      space = await repos.spaces.create(
+      final Repositories repos = Repositories(
+        db: db,
+        clock: clock,
+        userId: 'user-1',
+      );
+      final Space space = await repos.spaces.create(
         title: 'Household',
         spaceType: SpaceType.family,
         budgetMode: BudgetMode.incomeDriven,
@@ -124,42 +117,17 @@ void main() {
           expenseType: ExpenseType.variable,
         );
       }
-      await tester.pumpWidget(harness());
-      for (int i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+      c = await openFeed(tester);
+      await flingDownUntil(tester, isPastHorizon);
     });
-    final BuildContext ctx = tester.element(find.byType(FeedPage));
-    final ProviderContainer c = ProviderScope.containerOf(ctx);
-    for (int round = 0; round < 4; round++) {
-      await tester.runAsync(() async {
-        await tester.fling(
-          find.byType(Scrollable).first,
-          const Offset(0, -3000),
-          3000,
-        );
-        for (int i = 0; i < 20; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      });
-    }
 
-    final CalendarDate today = SpaceClock(timezone: 'UTC').today();
-    expect(
-      c
-          .read(periodReachProvider)!
-          .isAfter(today.addMonths(PeriodService.horizonMonths)),
-      isTrue,
-    );
+    expect(isPastHorizon(), isTrue);
     expect(
       c.read(feedWindowProvider).from,
       today.addMonths(-FeedWindow.stepMonths),
     );
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
+    await unmount(tester);
   });
 
   for (final FeedDensity density in FeedDensity.values) {
@@ -170,9 +138,12 @@ void main() {
       tester.view.devicePixelRatio = 2.75;
       addTearDown(tester.view.reset);
       await settings.setFeedDensity(density);
+      final SpaceClock clock = SpaceClock(timezone: 'UTC');
+      final CalendarDate today = clock.today();
+      late ProviderContainer c;
+      bool isYearAhead() =>
+          c.read(feedWindowProvider).to.isAfter(today.addMonths(12));
       await tester.runAsync(() async {
-        final SpaceClock clock = SpaceClock(timezone: 'UTC');
-        final CalendarDate today = clock.today();
         final Repositories repos = Repositories(
           db: db,
           clock: clock,
@@ -197,37 +168,13 @@ void main() {
           repos: repos,
           calendar: WorkingDayCalendar.weekendsOnly(),
         ).refresh(space, today);
-        await tester.pumpWidget(harness());
-        for (int i = 0; i < 20; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
+        c = await openFeed(tester);
+        await flingDownUntil(tester, isYearAhead);
       });
-      final ProviderContainer c = ProviderScope.containerOf(
-        tester.element(find.byType(FeedPage)),
-      );
-      final CalendarDate today = SpaceClock(timezone: 'UTC').today();
-      for (int round = 0; round < 8; round++) {
-        await tester.runAsync(() async {
-          await tester.fling(
-            find.byType(Scrollable).first,
-            const Offset(0, -3000),
-            3000,
-          );
-          for (int i = 0; i < 20; i++) {
-            await tester.pump(const Duration(milliseconds: 50));
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-          }
-        });
-      }
 
-      expect(
-        c.read(feedWindowProvider).to.isAfter(today.addMonths(12)),
-        isTrue,
-      );
+      expect(isYearAhead(), isTrue);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(Duration.zero);
+      await unmount(tester);
     });
   }
 }

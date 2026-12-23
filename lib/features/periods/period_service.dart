@@ -44,6 +44,7 @@ class PeriodService {
     required this.repos,
     required this.calendar,
     this.missingHolidayYears = const <int>{},
+    this.onPinsReleased,
   });
 
   final Repositories repos;
@@ -53,6 +54,9 @@ class PeriodService {
 
   /// Periods anchored in these years get `holiday_data_incomplete`.
   final Set<int> missingHolidayYears;
+
+  /// Gets the titles of pinned payments whose period is gone.
+  final void Function(List<String> titles)? onPinsReleased;
 
   /// How far ahead periods and regular income dates always reach, in months.
   static const int horizonMonths = 24;
@@ -126,9 +130,15 @@ class PeriodService {
     final ({
       ({int created, int removed, int updated}) periods,
       int materialised,
-      int rebound,
+      List<String> released,
     })
     result = await repos.db.transaction(() async {
+      final Map<String, CalendarDate> startsBefore = <String, CalendarDate>{
+        for (final BudgetPeriod p in await repos.periods.incomeDrivenIn(
+          space.id,
+        ))
+          p.id: p.startDate,
+      };
       final ({int created, int removed, int updated}) periods =
           await _syncPeriods(
             space: space,
@@ -144,19 +154,20 @@ class PeriodService {
         from: window.from,
         horizonEnd: window.horizonEnd,
       );
-      final int rebound = await _bindRecords(space);
-      return (periods: periods, materialised: materialised, rebound: rebound);
+      final List<String> released = await _bindRecords(space, startsBefore);
+      return (periods: periods, materialised: materialised, released: released);
     });
+    if (result.released.isNotEmpty) onPinsReleased?.call(result.released);
     return PeriodRefresh(
       periodsCreated: result.periods.created,
       periodsUpdated: result.periods.updated,
       incomesMaterialised: result.materialised,
-      reboundToAuto: result.rebound,
+      reboundToAuto: result.released.length,
     );
   }
 
-  /// Actual receipt date of each period's anchor, where confirmed. It becomes
-  /// that period's start; later periods keep their scheduled dates.
+  /// Receipt date of each period's anchor, where confirmed. An early one
+  /// becomes that period's start; later periods keep their scheduled dates.
   Future<Map<String, CalendarDate>> _settledAnchors(
     Space space,
     List<IncomeRecurrenceRule> rules,
@@ -170,9 +181,9 @@ class PeriodService {
     final Map<String, CalendarDate> byPeriod = <String, CalendarDate>{};
     for (final Income income in await repos.incomes.inSpace(space.id)) {
       final String? periodId = income.budgetPeriodId;
-      final CalendarDate? actual = income.actualDate;
-      if (periodId == null || actual == null || !income.isPaid) continue;
+      if (periodId == null || !income.isPaid) continue;
       if (!anchorRuleIds.contains(income.recurrenceRuleId)) continue;
+      final CalendarDate actual = income.actualDate ?? income.expectedDate;
       // Merged anchors: the earliest arrival wins.
       final CalendarDate? held = byPeriod[periodId];
       if (held == null || actual.isBefore(held)) byPeriod[periodId] = actual;
@@ -205,15 +216,36 @@ class PeriodService {
       for (final MaterializedPeriod p in computed) periodSlotId(space.id, p),
     ];
 
-    /// Confirmed receipt date, else the scheduled date.
-    CalendarDate anchorOf(int i) {
-      final CalendarDate scheduled = computed[i].anchorDate;
-      final CalendarDate? actual = settled[ids[i]];
-      if (actual == null) return scheduled;
-      if (closedThrough != null && !actual.isAfter(closedThrough)) {
-        return closedThrough.addDays(1);
+    final Map<String, BudgetPeriod> alive = <String, BudgetPeriod>{
+      for (final BudgetPeriod p in existing) p.id: p,
+    };
+    bool isOpenSlot(String id) {
+      final BudgetPeriod? row = alive[id];
+      return row == null || !isClosed(row);
+    }
+
+    final int firstOpen = ids.indexWhere(isOpenSlot);
+    final List<CalendarDate> starts = <CalendarDate>[];
+    for (int i = 0; i < computed.length; i++) {
+      final BudgetPeriod? row = alive[ids[i]];
+      if (row != null && isClosed(row)) {
+        starts.add(row.startDate);
+        continue;
       }
-      return actual;
+      CalendarDate start = _startOf(
+        computed[i],
+        received: settled[ids[i]],
+        after: _later(starts.lastOrNull, closedThrough),
+      );
+      // A running period keeps following the closed one when its salary moves.
+      if (i == firstOpen &&
+          row != null &&
+          !row.startDate.isAfter(today) &&
+          closedThrough != null &&
+          !start.isAfter(today)) {
+        start = closedThrough.addDays(1);
+      }
+      starts.add(start);
     }
 
     int created = 0;
@@ -221,9 +253,9 @@ class PeriodService {
 
     for (int i = 0; i < computed.length; i++) {
       final MaterializedPeriod period = computed[i];
-      final CalendarDate start = anchorOf(i);
+      final CalendarDate start = starts[i];
       final CalendarDate? end = i + 1 < computed.length
-          ? anchorOf(i + 1).addDays(-1)
+          ? starts[i + 1].addDays(-1)
           : period.endDate;
       final bool moved = start != period.anchorDate;
       // A confirmed receipt collapses the window onto its day.
@@ -270,15 +302,113 @@ class PeriodService {
       }
     }
 
+    final BudgetPeriod? running = firstOpen < 0
+        ? null
+        : await _reachUpTo(
+            starts[firstOpen],
+            space: space,
+            before: existing
+                .where(
+                  (BudgetPeriod p) => p.startDate.isBefore(starts[firstOpen]),
+                )
+                .where((BudgetPeriod p) => !ids.contains(p.id) || isClosed(p))
+                .lastOrNull,
+            today: today,
+          );
+    if (running != null) {
+      final BudgetPeriod? old = alive[running.id];
+      if (old == null) {
+        created++;
+      } else if (old.endDate != running.endDate) {
+        updated++;
+      }
+    }
+
     // Open rows no slot asked for: anchors merged or a rule was removed.
     int removed = 0;
     for (final BudgetPeriod p in existing) {
-      if (isClosed(p) || ids.contains(p.id)) continue;
+      if (isClosed(p) || ids.contains(p.id) || p.id == running?.id) continue;
       await repos.periods.softDelete(p.id);
       removed++;
     }
 
     return (created: created, updated: updated, removed: removed);
+  }
+
+  /// The scheduled date, or the day an early income was [received], but always
+  /// later than [after]: no period may end before it starts.
+  static CalendarDate _startOf(
+    MaterializedPeriod period, {
+    required CalendarDate? received,
+    required CalendarDate? after,
+  }) {
+    final CalendarDate scheduled = period.anchorDate;
+    final CalendarDate start = received != null && received.isBefore(scheduled)
+        ? received
+        : scheduled;
+    return after != null && !start.isAfter(after) ? after.addDays(1) : start;
+  }
+
+  static CalendarDate? _later(CalendarDate? a, CalendarDate? b) {
+    if (a == null || b == null) return a ?? b;
+    return a.isAfter(b) ? a : b;
+  }
+
+  /// Leaves no gap between [before], the last period no slot covers, and
+  /// [firstStart]: a changed schedule renumbers or moves the slots. An open
+  /// [before] ends there. A closed one keeps its dates, and the days left get a
+  /// period of their own. Returns the period that ends at [firstStart].
+  Future<BudgetPeriod?> _reachUpTo(
+    CalendarDate firstStart, {
+    required Space space,
+    required BudgetPeriod? before,
+    required CalendarDate today,
+  }) async {
+    final CalendarDate? oldEnd = before?.endDate;
+    if (before == null || oldEnd == null) return null;
+    final CalendarDate end = firstStart.addDays(-1);
+
+    if (!oldEnd.isBefore(today)) {
+      if (oldEnd != end) {
+        await repos.periods.updateBoundaries(
+          before.id,
+          startDate: before.startDate,
+          endDate: end,
+          anchorDate: before.anchorDate ?? before.startDate,
+          windowStart: before.windowStart ?? before.startDate,
+          windowEnd: before.windowEnd ?? before.startDate,
+          holidayDataIncomplete: before.holidayDataIncomplete,
+        );
+      }
+      return repos.periods.anyById(before.id);
+    }
+
+    if (!firstStart.isAfter(today)) return null;
+    final CalendarDate start = oldEnd.addDays(1);
+    final String id = SyncedRepository.slotId(
+      'period:${space.id}:after:${before.id}',
+    );
+    if (await repos.periods.anyById(id) == null) {
+      return repos.periods.createIncomeDriven(
+        id: id,
+        generated: true,
+        spaceId: space.id,
+        startDate: start,
+        endDate: end,
+        anchorDate: start,
+      );
+    }
+    await repos.periods.restore(id);
+    await repos.periods.updateBoundaries(
+      id,
+      startDate: start,
+      endDate: end,
+      anchorDate: start,
+      windowStart: start,
+      windowEnd: start,
+      holidayDataIncomplete: false,
+    );
+    return repos.periods.anyById(id);
   }
 
   /// Whether the window was computed without that year's holidays.
@@ -395,6 +525,68 @@ class PeriodService {
         .resolveFor(before.year, before.month, calendar: calendar)
         .anchorDate;
   }
+
+  /// Saves a regular income, all or nothing. The first one of an
+  /// income-driven Space is an anchor whatever [isAnchor] says. [pastFrom]
+  /// also adds its dates from there on, as [backfill] does.
+  Future<void> addRegularIncome(
+    Space space, {
+    required String title,
+    required Decimal? amount,
+    required IncomeSchedule schedule,
+    required bool isAnchor,
+    required CalendarDate today,
+    CalendarDate? pastFrom,
+    bool currentReceived = false,
+  }) => repos.db.transaction(() async {
+    IncomeRecurrenceRule rule = await repos.incomeRules.createFirstAsAnchor(
+      spaceId: space.id,
+      mode: space.budgetMode,
+      title: title,
+      amount: amount,
+      schedule: schedule,
+    );
+    if (isAnchor && !rule.isAnchor) {
+      await repos.incomeRules.setAnchor(
+        rule.id,
+        isAnchor: true,
+        mode: space.budgetMode,
+      );
+      rule = rule.copyWith(isAnchor: true);
+    }
+    if (pastFrom == null) return;
+    await backfill(
+      space,
+      rule,
+      from: pastFrom,
+      today: today,
+      currentReceived: currentReceived,
+    );
+  });
+
+  /// Saves a regular income's form over [before], all or nothing. A new
+  /// amount reaches the dates from [today] on; [isRescheduled] moves them to
+  /// the new schedule.
+  Future<void> editRegularIncome(
+    Space space,
+    IncomeRecurrenceRule before, {
+    required String title,
+    required Decimal? amount,
+    required IncomeSchedule schedule,
+    required bool isRescheduled,
+    required CalendarDate today,
+  }) => repos.db.transaction(() async {
+    await repos.incomeRules.updateRule(
+      before.id,
+      title: title,
+      amount: amount,
+      schedule: schedule,
+    );
+    if (amount != before.amount) {
+      await repos.incomes.updateFutureAmounts(before.id, amount, from: today);
+    }
+    if (isRescheduled) await regenerate(space, before.id, today);
+  });
 
   /// Adds [rule]'s dates from [from] through [today], received before the
   /// current period; an anchor also gets those periods, closed.
@@ -564,13 +756,18 @@ class PeriodService {
     return changed + after.incomesMaterialised;
   }
 
-  /// Binds records to periods by date. Returns how many pinned payments fell
-  /// back to `auto`.
-  Future<int> _bindRecords(Space space) async {
+  /// Binds records to periods by date. A pin follows its period to the slot
+  /// that has its start in [startsBefore]: a new or removed anchor renumbers
+  /// the slots. A pin whose slot went to another salary's period is released.
+  /// Returns the titles of the pinned payments that fell back to `auto`.
+  Future<List<String>> _bindRecords(
+    Space space,
+    Map<String, CalendarDate> startsBefore,
+  ) async {
     final List<BudgetPeriod> periods = await repos.periods.incomeDrivenIn(
       space.id,
     );
-    if (periods.isEmpty) return 0;
+    if (periods.isEmpty) return const <String>[];
 
     String? periodFor(CalendarDate date) =>
         periodsAround(periods, date).current?.id;
@@ -580,7 +777,7 @@ class PeriodService {
     )) {
       final String? target = periodFor(payment.dueDate);
       if (target != payment.budgetPeriodId) {
-        await repos.payments.setPeriod(payment.id, target);
+        await repos.payments.rebind(payment.id, target);
       }
     }
 
@@ -588,35 +785,51 @@ class PeriodService {
     final Set<String> live = <String>{
       for (final BudgetPeriod p in periods) p.id,
     };
-    int rebound = 0;
+    final Map<String, String> idByStart = <String, String>{
+      for (final BudgetPeriod p in periods) p.startDate.toIso(): p.id,
+    };
+    final Map<String, String> idByStartBefore = <String, String>{
+      for (final MapEntry<String, CalendarDate> e in startsBefore.entries)
+        e.value.toIso(): e.key,
+    };
+    final Set<String> takenOver = <String>{
+      for (final BudgetPeriod p in periods)
+        if ((idByStartBefore[p.startDate.toIso()] ?? p.id) != p.id) p.id,
+    };
+    final List<String> released = <String>[];
     for (final Payment payment in await repos.payments.manuallyAssignedIn(
       space.id,
     )) {
       final String? pinned = payment.budgetPeriodId;
-      if (pinned != null && live.contains(pinned)) continue;
-      await repos.payments.setPeriod(
-        payment.id,
-        periodFor(payment.dueDate),
-        assignment: PeriodAssignment.auto,
-      );
-      rebound++;
+      final String? sameStart = idByStart[startsBefore[pinned]?.toIso()];
+      if (sameStart != null && sameStart != pinned) {
+        await repos.payments.rebind(
+          payment.id,
+          sameStart,
+          assignment: PeriodAssignment.manual,
+        );
+        continue;
+      }
+      if (live.contains(pinned) && !takenOver.contains(pinned)) continue;
+      await repos.payments.rebind(payment.id, periodFor(payment.dueDate));
+      released.add(payment.title);
     }
 
     for (final Income income in await repos.incomes.inSpace(space.id)) {
       final String? target = periodFor(income.expectedDate);
       if (target != income.budgetPeriodId) {
-        await repos.incomes.setPeriod(income.id, target);
+        await repos.incomes.rebind(income.id, target);
       }
     }
 
-    return rebound;
+    return released;
   }
 }
 
 /// One income-driven period, the same on every device.
 String periodSlotId(String spaceId, MaterializedPeriod period) =>
-    SyncedRepository.slotId('period:$spaceId:${period.slot}');
+    SyncedRepository.periodSlotId(spaceId, period.slot);
 
 /// One schedule month of one regular income, the same on every device.
 String incomeSlotId(String ruleId, int year, int month) =>
-    SyncedRepository.slotId('income:$ruleId:${scheduleMonth(year, month)}');
+    SyncedRepository.incomeSlotId(ruleId, scheduleMonth(year, month));

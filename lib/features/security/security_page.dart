@@ -58,7 +58,9 @@ Future<bool> confirmPin(BuildContext context, WidgetRef ref) =>
 Future<bool> confirmIdentity(BuildContext context, WidgetRef ref) async {
   if (!ref.read(appLockEnabledProvider)) return true;
   final bool biometric = ref.read(biometricUnlockProvider);
-  if (biometric && await authenticateBiometric()) return true;
+  if (biometric && await authenticateBiometric() == BiometricResult.passed) {
+    return true;
+  }
   if (!context.mounted) return false;
   return _askPin(context, ref, tr('lock.confirmAction'), biometric: biometric);
 }
@@ -81,9 +83,12 @@ Future<bool> _askPin(
             onAccepted: (_) => Navigator.of(context).pop(true),
             onBiometric: biometric
                 ? () async {
-                    if (await authenticateBiometric() && context.mounted) {
+                    final BiometricResult result =
+                        await authenticateBiometric();
+                    if (result == BiometricResult.passed && context.mounted) {
                       Navigator.of(context).pop(true);
                     }
+                    return result;
                   }
                 : null,
           ),

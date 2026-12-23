@@ -177,25 +177,30 @@ class _TypeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(SageRadius.button),
-      child: Container(
-        height: _height,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? sage.accent : sage.card,
-          borderRadius: BorderRadius.circular(SageRadius.button),
-          border: Border.all(color: selected ? sage.accent : sage.border),
-        ),
-        child: Text(
-          tr('schedule.${type.name}.name'),
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(color: selected ? sage.accentOn : sage.inkSecondary),
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(SageRadius.button),
+        child: Container(
+          height: _height,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? sage.accent : sage.card,
+            borderRadius: BorderRadius.circular(SageRadius.button),
+            border: Border.all(color: selected ? sage.accent : sage.border),
+          ),
+          child: Text(
+            tr('schedule.${type.name}.name'),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: selected ? sage.accentOn : sage.inkSecondary),
+          ),
         ),
       ),
     );

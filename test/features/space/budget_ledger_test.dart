@@ -97,7 +97,7 @@ void main() {
       final BudgetLedger ledger = await build();
       expect(ledger.contributions, m('400'));
       expect(ledger.available, m('1400'));
-      expect(ledger.remaining, m('800'));
+      expect(ledger.freeCash, m('800'));
       expect(ledger.coverage, Coverage.covered);
       // The top-up joins the starting sum, not the walk.
       expect(ledger.entries.length, 1);
@@ -108,7 +108,7 @@ void main() {
       await expense('Hotel', '2026-04-01', '600');
 
       final BudgetLedger ledger = await build();
-      expect(ledger.remaining, isNull);
+      expect(ledger.freeCash, isNull);
       expect(ledger.coverage, Coverage.short);
       expect(ledger.cascade!.all.finalBalance, m('-100'));
     });
@@ -167,9 +167,31 @@ void main() {
       expect(ledger.beyondDeadline, <String>{late.id});
       // Excluded.
       expect(ledger.totalPlanned, m('300'));
-      expect(ledger.remaining, m('700'));
+      expect(ledger.freeCash, m('700'));
       // Not deleted.
       expect(await repos.payments.byId(late.id), isNotNull);
+    });
+
+    test('a top-up past a date moved back leaves the fund', () async {
+      await repos.periods.setBudgetTarget(period.id, m('1000'));
+      await topUp('In time', '2026-04-01', '50');
+      final Income late = await topUp('Late', '2026-05-01', '400');
+      final Income unknown = await repos.incomes.create(
+        spaceId: space.id,
+        title: 'Late, amount unknown',
+        expectedDate: d('2026-05-02'),
+      );
+      await repos.periods.setDeadline(
+        period.id,
+        date: d('2026-04-01'),
+        isHard: true,
+      );
+
+      final BudgetLedger ledger = await build();
+      expect(ledger.beyondDeadline, <String>{late.id, unknown.id});
+      expect(ledger.contributions, m('50'));
+      expect(ledger.available, m('1050'));
+      expect(ledger.freeCash, m('1050'));
     });
 
     test('moving it forward again brings them back', () async {

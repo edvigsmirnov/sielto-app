@@ -85,7 +85,6 @@ class TokenGalleryPage extends ConsumerWidget {
               c.accentStrong,
               'Positive figures, action text',
             ),
-            _Token('accentFill', c.accentFill, 'Surface behind accent text'),
             _Token('accentOn', c.accentOn, 'On a solid accent fill'),
             _Token('accentTint', c.accentTint, 'Selected card'),
             _Token('accentTintAlt', c.accentTintAlt, 'Icon chips'),
@@ -96,7 +95,7 @@ class TokenGalleryPage extends ConsumerWidget {
             _Token('danger', c.danger, 'Overspend, destructive'),
             _Token('dangerTint', c.dangerTint, 'Overdue section'),
             _Token('warning', c.warning, 'Warning text'),
-            _Token('warningAccent', c.warningAccent, 'Invariant: orange dot'),
+            _Token('warningAccent', c.warningAccent, 'Invariant: orange icon'),
             _Token('warningTint', c.warningTint, 'Warning wash'),
             _Token('sand', c.sand, 'Uncertainty band'),
             _Token('sandTint', c.sandTint, 'Band fill'),
@@ -261,7 +260,7 @@ class _Dot extends StatelessWidget {
     final SageColors c = context.sage;
     final (Color color, String label) = switch (coverage) {
       _Coverage.covered => (c.accentStrong, tr('coverage.covered')),
-      _Coverage.exact => (c.warningAccent, tr('coverage.exact')),
+      _Coverage.exact => (c.warning, tr('coverage.exact')),
       _Coverage.short => (c.danger, tr('coverage.short')),
     };
     return Row(

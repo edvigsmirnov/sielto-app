@@ -57,8 +57,8 @@ class _VanishedPromptState extends ConsumerState<VanishedPrompt> {
     );
     final Repositories repos = ref.read(repositoriesProvider);
     if (keep ?? true) {
-      await repos.spaces.keepAsOwn(space.id, ref.read(userIdProvider));
-      await ref.read(currentSpaceIdProvider.notifier).select(space.id);
+      final String own = await repos.backup.keepAsOwn(space.id);
+      await ref.read(currentSpaceIdProvider.notifier).select(own);
     } else {
       await repos.spaces.deleteForever(space.id);
     }

@@ -124,7 +124,8 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
 
   String get _fingerprint => <Object?>[
     _title.text,
-    _amount.text,
+    // The field groups the digits after loading: 3000 and 3,000 are equal.
+    parseMoney(_amount.text) ?? _amount.text,
     _date,
     _categoryId,
     _type,
@@ -261,7 +262,13 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
       current,
       last: _hardDeadline,
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked == null) return;
+    setState(() {
+      _date = picked;
+      if (!periodIsAmbiguousOn(ref.read(incomePeriodsProvider), picked)) {
+        _periodChoice = PeriodChoice.byDate;
+      }
+    });
   }
 
   /// Today, or a fixed deadline already passed.
@@ -290,6 +297,15 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
           ? null
           : _notes.text.trim();
       final Payment? existing = _existing;
+      final PaymentFields fields = (
+        title: _title.text,
+        amount: amount,
+        dueDate: date,
+        expenseType: _type,
+        categoryId: _categoryId,
+        notes: notes,
+        isPaid: _isPaid,
+      );
 
       if (existing == null) {
         if (_isRecurring) {
@@ -308,19 +324,11 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
             paidCount: !_isPaid ? 0 : (_paidAll ? null : 1),
           );
         } else {
-          final Payment created = await repos.payments.create(
-            spaceId: space.id,
-            title: _title.text,
-            amount: amount,
-            dueDate: date,
-            expenseType: _type,
-            categoryId: _categoryId,
-            notes: notes,
-            isPaid: _isPaid,
+          await repos.addPayment(
+            space.id,
+            fields,
+            pin: _periodChoice == PeriodChoice.byDate ? null : _pin,
           );
-          if (_periodChoice != PeriodChoice.byDate) {
-            await _applyPeriodChoice(repos, created.id);
-          }
         }
       } else {
         final bool movesOrUnpays =
@@ -347,47 +355,13 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
           );
           if (paidScope == StatusScope.cancelled) return;
         }
-        // Date and paid status are this occurrence's own in every scope.
-        Future<void> applyOwn() async {
-          if (date == existing.dueDate && _isPaid == existing.isPaid) return;
-          await repos.payments.update(
-            existing.id,
-            dueDate: Value<CalendarDate>(date),
-            isPaid: Value<bool>(_isPaid),
-          );
-        }
-
-        switch (scope) {
-          case SeriesScope.thisOne:
-            await repos.payments.update(
-              existing.id,
-              title: Value<String>(_title.text),
-              amount: Value<Decimal>(amount),
-              dueDate: Value<CalendarDate>(date),
-              expenseType: Value<ExpenseType>(_type),
-              categoryId: Value<String?>(_categoryId),
-              notes: Value<String?>(notes),
-              isPaid: Value<bool>(_isPaid),
-            );
-            if (_periodChoice != _loadedPeriodChoice) {
-              await _applyPeriodChoice(repos, existing.id);
-            }
-          case SeriesScope.allFuture || SeriesScope.wholeSeries:
-            // Each occurrence keeps its own date.
-            await repos.payments.updateSeries(
-              existing.groupRecurringId!,
-              from: scope == SeriesScope.allFuture ? existing.dueDate : null,
-              title: Value<String>(_title.text),
-              amount: Value<Decimal>(amount),
-              expenseType: Value<ExpenseType>(_type),
-              categoryId: Value<String?>(_categoryId),
-              notes: Value<String?>(notes),
-            );
-            await applyOwn();
-          case SeriesScope.cancelled:
-            return;
-        }
-        await repos.spreadPaid(existing, paidScope, paid: _isPaid);
+        await repos.editPayment(
+          existing,
+          fields,
+          scope: scope,
+          paidScope: paidScope,
+          pin: _periodChoice == _loadedPeriodChoice ? null : _pin,
+        );
       }
       // The recompute binds the payment to its period.
       ref.invalidate(periodRefreshProvider);
@@ -399,13 +373,13 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
     }
   }
 
-  /// `byDate` writes the containing period back as `auto`.
-  Future<void> _applyPeriodChoice(Repositories repos, String paymentId) async {
+  /// `byDate` writes the containing period back as `auto`. Null when no period
+  /// covers the date.
+  PeriodPin? get _pin {
     final BudgetPeriod? target = _periods.forChoice(_periodChoice);
-    if (target == null) return;
-    await repos.payments.setPeriod(
-      paymentId,
-      target.id,
+    if (target == null) return null;
+    return (
+      periodId: target.id,
       assignment: _periodChoice == PeriodChoice.byDate
           ? PeriodAssignment.auto
           : PeriodAssignment.manual,
@@ -563,7 +537,7 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
                   amount: _parsedAmount,
                   date: _date,
                   replacingId: _existing?.id,
-                  paid: _existing?.isPaid ?? false,
+                  paid: _isPaid,
                   isRecurring: _isRecurring && _existing == null,
                   occurrences: _occurrences,
                   interval: _interval,
@@ -596,7 +570,7 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
                       label: tr('payment.fieldAmount'),
                       child: MoneyField(
                         controller: _amount,
-                        symbol: money.symbol,
+                        money: money,
                         enabled: !_isFrozen,
                         onSubmitted: (String _) {
                           if (desktopInput && _isValid) _save();
@@ -629,7 +603,9 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
                         onChanged: (Category? category) => setState(() {
                           _categoryId = category?.id;
                           // The category sets the default type for new records only.
-                          if (category != null) _type = category.expenseType;
+                          if (category != null && _existing == null) {
+                            _type = category.expenseType;
+                          }
                         }),
                       ),
                     ),
@@ -770,7 +746,11 @@ class _LivePreview extends ConsumerWidget {
     final CalendarDate? end = target?.endDate;
     if (target == null || end == null) return null;
 
-    return context.dates.range(target.startDate, end);
+    return context.dates.range(
+      target.startDate,
+      end,
+      reference: ref.watch(todayProvider),
+    );
   }
 
   @override

@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:sielto/core/update/update_service.dart';
 
@@ -48,6 +52,22 @@ void main() {
       Version.parse('1.2.0-rc.1'),
     );
     expect(newestOf(<Map<String, Object?>>[], preReleases: true), isNull);
+  });
+
+  test('newest finds a release behind 30 pre-releases', () async {
+    final List<Map<String, Object?>> published = <Map<String, Object?>>[
+      for (int i = 30; i >= 1; i--) release('v1.1.0-rc.$i', pre: true),
+      release('v1.0.1'),
+    ];
+    final MockClient github = MockClient((http.Request request) async {
+      final int pageSize = int.parse(request.url.queryParameters['per_page']!);
+      return http.Response(jsonEncode(published.take(pageSize).toList()), 200);
+    });
+
+    final Release? newest = await UpdateService(github)
+        .newest(preReleases: false);
+
+    expect(newest?.version, Version.parse('1.0.1'));
   });
 
   test('availableUpdate only offers a newer version', () {

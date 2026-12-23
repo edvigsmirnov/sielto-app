@@ -1,0 +1,186 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:decimal/decimal.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sielto/app/providers.dart';
+import 'package:sielto/app/startup.dart';
+import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/l10n/app_locales.dart';
+import 'package:sielto/core/settings/local_settings.dart';
+import 'package:sielto/core/settings/settings_providers.dart';
+import 'package:sielto/core/theme/sage_theme.dart';
+import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/core/ui/bulk_button.dart';
+import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/feed/feed_filter.dart';
+import 'package:sielto/features/feed/feed_page.dart';
+import 'package:sielto/features/feed/feed_selection.dart';
+
+class _FileAssetLoader extends AssetLoader {
+  const _FileAssetLoader();
+
+  @override
+  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
+    final File file = File('$path/${locale.languageCode}.json');
+    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
+  }
+}
+
+/// Search and selection in the Feed, over a real database.
+void main() {
+  late AppDatabase db;
+  late LocalSettings settings;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await EasyLocalization.ensureInitialized();
+    SpaceClock.initialize();
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    settings = await LocalSettings.load();
+    db = inMemoryDatabase();
+  });
+
+  tearDown(() => db.close());
+
+  Widget harness() => EasyLocalization(
+    supportedLocales: AppLocales.supported,
+    path: AppLocales.path,
+    fallbackLocale: AppLocales.fallback,
+    startLocale: AppLocales.en,
+    saveLocale: false,
+    ignorePluralRules: false,
+    assetLoader: const _FileAssetLoader(),
+    child: ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        localSettingsProvider.overrideWithValue(settings),
+      ],
+      child: Builder(
+        builder: (BuildContext context) => MaterialApp(
+          theme: SageTheme.light,
+          locale: context.locale,
+          supportedLocales: context.supportedLocales,
+          localizationsDelegates: context.localizationDelegates,
+          home: Consumer(
+            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+                ref.watch(currentSpaceProvider) == null
+                ? const SizedBox.shrink()
+                : const FeedPage(),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// Closes the database streams, whose timers would outlive the test.
+  Future<void> unmount(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+  }
+
+  /// Pumps until [target] shows, for at most about 3 seconds.
+  Future<void> waitFor(WidgetTester tester, Finder target) =>
+      tester.runAsync(() async {
+        for (int i = 0; i < 100 && target.evaluate().isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+
+  Future<Repositories> open(
+    WidgetTester tester,
+    Map<String, CalendarDate> expenses,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    // After a failed expectation too, else closing the database hangs.
+    addTearDown(() => unmount(tester));
+    final Repositories repos = Repositories(
+      db: db,
+      clock: SpaceClock(timezone: 'UTC'),
+      userId: 'user-1',
+    );
+    await tester.runAsync(() async {
+      final Space space = await repos.spaces.create(
+        title: 'Household',
+        spaceType: SpaceType.family,
+        budgetMode: BudgetMode.flow,
+        ownerId: 'user-1',
+        timezone: 'UTC',
+        currencyCode: 'EUR',
+      );
+      for (final MapEntry<String, CalendarDate> e in expenses.entries) {
+        await repos.payments.create(
+          spaceId: space.id,
+          title: e.key,
+          amount: Decimal.fromInt(10),
+          dueDate: e.value,
+          expenseType: ExpenseType.variable,
+        );
+      }
+      await tester.pumpWidget(harness());
+    });
+    return repos;
+  }
+
+  ProviderContainer containerOf(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(FeedPage)));
+
+  final CalendarDate today = SpaceClock(timezone: 'UTC').today();
+
+  for (final int months in <int>[-14, 14]) {
+    testWidgets('search finds an entry $months months away', (
+      WidgetTester tester,
+    ) async {
+      await open(tester, <String, CalendarDate>{
+        'Food': today,
+        'Insurance': today.addMonths(months),
+      });
+      await waitFor(tester, find.text('Food'));
+
+      containerOf(tester)
+          .read(feedFilterProvider.notifier)
+          .set(const FeedFilter(query: 'insur'));
+      await waitFor(tester, find.text('Insurance'));
+
+      expect(find.text('Insurance'), findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
+  testWidgets('an entry deleted elsewhere leaves the selection', (
+    WidgetTester tester,
+  ) async {
+    final Repositories repos = await open(tester, <String, CalendarDate>{
+      'Food': today,
+      'Rent': today,
+    });
+    await waitFor(tester, find.text('Food'));
+    final Payment food = (await tester.runAsync(
+      () => (db.select(
+        db.payments,
+      )..where(($PaymentsTable t) => t.title.equals('Food'))).getSingle(),
+    ))!;
+    containerOf(tester).read(feedSelectionProvider.notifier).toggle(food.id);
+    await waitFor(tester, find.byType(BulkActionsButton));
+    expect(find.byType(BulkActionsButton), findsOneWidget);
+
+    await tester.runAsync(() => repos.payments.softDelete(food.id));
+    await waitFor(tester, find.text('Selected: 0'));
+
+    expect(find.text('Food'), findsNothing);
+    expect(find.byType(BulkActionsButton), findsNothing);
+    await unmount(tester);
+  });
+}

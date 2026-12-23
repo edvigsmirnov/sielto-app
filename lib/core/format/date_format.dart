@@ -55,13 +55,13 @@ class DateLabels {
   String dayOfMonth(CalendarDate date) =>
       _dayOfMonth.format(date.toUtcMidnight());
 
-  /// "Thursday, 24 July".
   /// "Thu, August 14".
   String weekdayShortAndDate(CalendarDate date, {CalendarDate? reference}) =>
       _capital(
         '${weekdayShort(date)}, ${dayMonth(date, reference: reference)}',
       );
 
+  /// "Thursday, July 24".
   String weekdayAndDate(CalendarDate date, {CalendarDate? reference}) =>
       _capital('${weekday(date)}, ${dayMonth(date, reference: reference)}');
 

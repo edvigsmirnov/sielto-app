@@ -5,12 +5,12 @@ import 'package:sielto/core/format/currencies.dart';
 /// The only [Decimal]-to-double conversion: rounded first, display only.
 class MoneyFormat {
   MoneyFormat({required this.locale, required this.currencyCode})
-    : _format = _currency(locale, currencyCode, _decimalDigits),
+    : _format = _currency(locale, currencyCode, _digitsOf(currencyCode)),
       _whole = _currency(locale, currencyCode, 0),
       _bare = NumberFormat.decimalPattern(locale)..maximumFractionDigits = 0,
       _compact = NumberFormat.compact(locale: locale);
 
-  static const int _decimalDigits = 2;
+  static int _digitsOf(String code) => Currencies.hasCents(code) ? 2 : 0;
 
   static NumberFormat _currency(String locale, String code, int digits) {
     final String? symbol = Currencies.symbols[code];
@@ -40,7 +40,7 @@ class MoneyFormat {
 
   /// A true minus sign, as the rest of the UI writes it.
   String format(Decimal amount) => _format
-      .format(amount.round(scale: _decimalDigits).toDouble())
+      .format(amount.round(scale: _digitsOf(currencyCode)).toDouble())
       .replaceFirst('-', '−');
 
   /// Explicit `+` on positive values.

@@ -15,6 +15,7 @@ import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/incomes/schedule_editor.dart';
+import 'package:sielto/features/periods/period_service.dart';
 
 /// Edits a regular income's rule. The occurrence form edits one month.
 Future<void> openIncomeRuleForm(
@@ -85,28 +86,27 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
 
   bool get _scheduleChanged => _schedule != _draftOf(widget.rule);
 
+  bool get _hasEdits =>
+      _title.text != widget.rule.title ||
+      !_amountIsWellFormed ||
+      _parsedAmount != widget.rule.amount ||
+      _scheduleChanged;
+
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      final Repositories repos = ref.read(repositoriesProvider);
-      final Decimal? amount = _parsedAmount;
-
-      await repos.incomeRules.updateRule(
-        widget.rule.id,
-        title: _title.text,
-        amount: amount,
-        schedule: _schedule.schedule,
+      final PeriodService service = await ref.read(
+        periodServiceProvider.future,
       );
-
-      if (amount != widget.rule.amount) {
-        await repos.incomes.updateFutureAmounts(
-          widget.rule.id,
-          amount,
-          from: ref.read(spaceClockProvider).today(),
-        );
-      }
-
-      if (_scheduleChanged) await _regenerateOccurrences();
+      await service.editRegularIncome(
+        ref.read(currentSpaceProvider)!,
+        widget.rule,
+        title: _title.text,
+        amount: _parsedAmount,
+        schedule: _schedule.schedule,
+        isRescheduled: _scheduleChanged,
+        today: ref.read(spaceClockProvider).today(),
+      );
 
       ref.invalidate(periodRefreshProvider);
       if (mounted) Navigator.of(context).pop();
@@ -114,14 +114,6 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
       if (mounted) setState(() => _saving = false);
     }
   }
-
-  /// Puts upcoming occurrences back on the schedule. Returns rows changed.
-  Future<int> _regenerateOccurrences() async =>
-      (await ref.read(periodServiceProvider.future)).regenerate(
-        ref.read(currentSpaceProvider)!,
-        widget.rule.id,
-        ref.read(spaceClockProvider).today(),
-      );
 
   Future<void> _regenerate() async {
     final bool confirmed = await confirmDialog(
@@ -137,7 +129,14 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
 
     setState(() => _saving = true);
     try {
-      final int changed = await _regenerateOccurrences();
+      final PeriodService service = await ref.read(
+        periodServiceProvider.future,
+      );
+      final int changed = await service.regenerate(
+        ref.read(currentSpaceProvider)!,
+        widget.rule.id,
+        ref.read(spaceClockProvider).today(),
+      );
       ref.invalidate(periodRefreshProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).say(
@@ -155,67 +154,70 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
     final Space space = ref.space;
     final MoneyFormat money = context.moneyIn(space.currencyCode);
 
-    return Scaffold(
-      backgroundColor: context.sage.surface,
-      appBar: sageAppBar(context, title: Text(tr('income.editRule'))),
-      bottomNavigationBar: FormActionBar(
-        child: FilledButton(
-          onPressed: _isValid ? _save : null,
-          child: Text(tr('common.save')),
+    return DiscardGuard(
+      isDirty: () => _hasEdits,
+      child: Scaffold(
+        backgroundColor: context.sage.surface,
+        appBar: sageAppBar(context, title: Text(tr('income.editRule'))),
+        bottomNavigationBar: FormActionBar(
+          child: FilledButton(
+            onPressed: _isValid ? _save : null,
+            child: Text(tr('common.save')),
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(SageSpace.formGutter),
-          children: <Widget>[
-            LabelledField(
-              label: tr('income.fieldTitle'),
-              child: TextField(
-                controller: _title,
-                inputFormatters: titleLimit,
-                textCapitalization: TextCapitalization.sentences,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(SageSpace.formGutter),
+            children: <Widget>[
+              LabelledField(
+                label: tr('income.fieldTitle'),
+                child: TextField(
+                  controller: _title,
+                  inputFormatters: titleLimit,
+                  textCapitalization: TextCapitalization.sentences,
+                ),
               ),
-            ),
-            const SizedBox(height: SageSpace.lg),
-            LabelledField(
-              label: tr('income.fieldAmount'),
-              child: MoneyField(
-                controller: _amount,
-                symbol: money.symbol,
-                hintText: tr('income.amountOptional'),
-                onSubmitted: (String _) {
-                  if (desktopInput && _isValid) _save();
-                },
+              const SizedBox(height: SageSpace.lg),
+              LabelledField(
+                label: tr('income.fieldAmount'),
+                child: MoneyField(
+                  controller: _amount,
+                  money: money,
+                  hintText: tr('income.amountOptional'),
+                  onSubmitted: (String _) {
+                    if (desktopInput && _isValid) _save();
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: SageSpace.xs),
-            Text(
-              tr('income.ruleAmountHint'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: SageSpace.lg),
-            ScheduleEditor(
-              draft: _schedule,
-              onChanged: (ScheduleDraft next) =>
-                  setState(() => _schedule = next),
-            ),
-            if (_scheduleChanged) ...<Widget>[
-              const SizedBox(height: SageSpace.sm),
+              const SizedBox(height: SageSpace.xs),
               Text(
-                tr('income.ruleScheduleHint'),
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: context.sage.warning),
+                tr('income.ruleAmountHint'),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-            ],
-            if (space.budgetMode == BudgetMode.incomeDriven) ...<Widget>[
-              const SizedBox(height: SageSpace.sm),
-              TextButton.icon(
-                onPressed: _saving ? null : _regenerate,
-                icon: const Icon(Icons.restart_alt),
-                label: Text(tr('income.regenerate')),
+              const SizedBox(height: SageSpace.lg),
+              ScheduleEditor(
+                draft: _schedule,
+                onChanged: (ScheduleDraft next) =>
+                    setState(() => _schedule = next),
               ),
+              if (_scheduleChanged) ...<Widget>[
+                const SizedBox(height: SageSpace.sm),
+                Text(
+                  tr('income.ruleScheduleHint'),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: context.sage.warning),
+                ),
+              ],
+              if (space.budgetMode == BudgetMode.incomeDriven) ...<Widget>[
+                const SizedBox(height: SageSpace.sm),
+                TextButton.icon(
+                  onPressed: _saving ? null : _regenerate,
+                  icon: const Icon(Icons.restart_alt),
+                  label: Text(tr('income.regenerate')),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

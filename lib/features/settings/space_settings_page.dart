@@ -9,11 +9,13 @@ import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/space_repository.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/time/device_timezone.dart';
 import 'package:sielto/core/ui/choice_field.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
+import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/categories_page.dart';
@@ -40,16 +42,34 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
     text: widget.space.title,
   );
 
-  /// True while the storage moves.
-  bool _moving = false;
+  /// Waits for the cloud. Null while nothing does.
+  _CloudAction? _running;
 
   /// The limit asks for the PIN once per visit, not on every step.
   bool _limitConfirmed = false;
 
   @override
+  void deactivate() {
+    // Back leaves the name without a tap outside the field.
+    unawaited(
+      _saveTitle(ref.read(spaceByIdProvider(widget.space.id)) ?? widget.space),
+    );
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     _title.dispose();
     super.dispose();
+  }
+
+  Future<T> _run<T>(_CloudAction action, Future<T> Function() task) async {
+    setState(() => _running = action);
+    try {
+      return await task();
+    } finally {
+      if (mounted) setState(() => _running = null);
+    }
   }
 
   /// Amounts keep their numbers; only the sign changes.
@@ -65,6 +85,18 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
     await ref.read(repositoriesProvider).spaces.setCurrency(space.id, code);
   }
 
+  /// Only "today" changes; stored dates stay.
+  Future<void> _changeTimezone(Space space, String timezone) async {
+    final bool sure = await confirmDialog(
+      context,
+      title: tr('space.timezoneChangeTitle', args: <String>[timezone]),
+      body: tr('space.timezoneChangeBody'),
+      confirmLabel: tr('space.timezoneChange'),
+    );
+    if (!mounted || !sure) return;
+    await ref.read(repositoriesProvider).spaces.setTimezone(space.id, timezone);
+  }
+
   @override
   Widget build(BuildContext context) {
     // Re-read so edits show immediately.
@@ -75,9 +107,13 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
     final bool owner = space.ownerId == ref.watch(userIdProvider);
     final bool shared =
         space.storageMode == StorageMode.cloud && !space.isArchived;
-    final int? memberCount = shared && owner
-        ? ref.watch(membersProvider(space.id)).value?.count
+    final String? deviceTimezone = ref.watch(deviceTimezoneProvider).value;
+    final AsyncValue<MemberList>? members = shared && owner
+        ? ref.watch(membersProvider(space.id))
         : null;
+    final int? memberCount = members?.value?.count;
+    final bool membersFailed =
+        members != null && !members.isLoading && memberCount == null;
 
     return Scaffold(
       backgroundColor: context.sage.surface,
@@ -109,8 +145,8 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
                     inputFormatters: titleLimit,
                     textCapitalization: TextCapitalization.sentences,
                     style: Theme.of(context).textTheme.bodyLarge,
-                    onSubmitted: (String _) => _saveTitle(space),
-                    onTapOutside: (PointerDownEvent _) => _saveTitle(space),
+                    onSubmitted: (String _) => _leaveTitle(space),
+                    onTapOutside: (PointerDownEvent _) => _leaveTitle(space),
                   ),
                 ),
               ),
@@ -159,6 +195,17 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
+          if (deviceTimezone != null && deviceTimezone != space.timezone)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: () => _changeTimezone(space, deviceTimezone),
+                child: Text(
+                  tr('space.timezoneMoved', args: <String>[deviceTimezone]),
+                ),
+              ),
+            ),
           const Hairline(),
           const SizedBox(height: SageSpace.lg),
 
@@ -169,7 +216,7 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
                 values: StorageMode.values,
                 selected: space.storageMode,
                 labelOf: (StorageMode m) => tr('storage.${m.name}.name'),
-                enabled: !_moving,
+                enabled: _running == null,
                 onChanged: (StorageMode m) => _changeStorage(space, m),
               ),
             )
@@ -195,9 +242,7 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
               ),
             ),
             _Hint(
-              tr(
-                memberCount == null ? 'storage.noNetwork' : 'members.limitHint',
-              ),
+              tr(membersFailed ? 'storage.noNetwork' : 'members.limitHint'),
             ),
             const SizedBox(height: SageSpace.md),
           ],
@@ -223,6 +268,10 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
                   .set(space.id, quiet: !on),
             ),
             const Hairline(),
+            if (owner) ...<Widget>[
+              _SyncAgainTile(spaceId: space.id),
+              const Hairline(),
+            ],
           ],
 
           // Categories and income rules are for the open Space only.
@@ -243,7 +292,7 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
 
           const SizedBox(height: SageSpace.xl),
           OutlinedButton(
-            onPressed: () => _archive(space),
+            onPressed: _running == null ? () => _archive(space) : null,
             child: Text(tr('space.archive')),
           ),
           const SizedBox(height: SageSpace.sm),
@@ -252,14 +301,18 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
             const SizedBox(height: SageSpace.lg),
             DangerButton(
               label: tr('members.leave'),
-              onPressed: () => owner ? _leaveAsOwner(space) : _leave(space),
+              running: _running == _CloudAction.leave,
+              onPressed: _running != null
+                  ? null
+                  : () => owner ? _leaveAsOwner(space) : _leave(space),
             ),
           ],
           if (owner) ...<Widget>[
             const SizedBox(height: SageSpace.lg),
             DangerButton(
               label: tr('space.delete'),
-              onPressed: () => _delete(space),
+              running: _running == _CloudAction.delete,
+              onPressed: _running == null ? () => _delete(space) : null,
             ),
           ],
         ],
@@ -267,14 +320,17 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
     );
   }
 
-  /// An empty title reverts; an unchanged one writes nothing.
+  /// An empty title reverts.
+  Future<void> _leaveTitle(Space space) async {
+    if (_title.text.trim().isEmpty) _title.text = space.title;
+    await _saveTitle(space);
+  }
+
+  /// Writes nothing for an empty or unchanged title.
   Future<void> _saveTitle(Space space) async {
     final String title = _title.text.trim();
-    if (title.isEmpty) {
-      _title.text = space.title;
-    } else if (title != space.title) {
-      await ref.read(repositoriesProvider).spaces.setTitle(space.id, title);
-    }
+    if (title.isEmpty || title == space.title) return;
+    await ref.read(repositoriesProvider).spaces.setTitle(space.id, title);
   }
 
   Future<void> _changeStorage(Space space, StorageMode mode) async {
@@ -290,16 +346,16 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
       confirmLabel: tr('common.ok'),
     );
     if (!confirmed || !mounted) return;
-    if (!await confirmIdentity(context, ref)) return;
+    if (!await confirmIdentity(context, ref) || !mounted) return;
 
-    setState(() => _moving = true);
     final SyncController sync = ref.read(syncProvider.notifier);
-    final CloudResult result = mode == StorageMode.cloud
-        ? await sync.moveToCloud(space.id)
-        : await sync.moveToLocal(space.id);
-    if (!mounted) return;
-    setState(() => _moving = false);
-    _tellIfFailed(result);
+    final CloudResult result = await _run(
+      _CloudAction.move,
+      () => mode == StorageMode.cloud
+          ? sync.moveToCloud(space.id)
+          : sync.moveToLocal(space.id),
+    );
+    if (mounted) _tellIfFailed(result);
   }
 
   void _tellIfFailed(CloudResult result) {
@@ -320,16 +376,20 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
       confirmLabel: tr('common.delete'),
     );
     if (!confirmed || !mounted) return;
-    if (!await confirmIdentity(context, ref)) return;
+    if (!await confirmIdentity(context, ref) || !mounted) return;
 
+    // Read first: closing the Space can close this page.
+    final SyncController sync = ref.read(syncProvider.notifier);
+    final SpaceRepository spaces = ref.read(repositoriesProvider).spaces;
     _done(
-      await _closedWhile(space, () async {
-        if (cloud) {
-          return ref.read(syncProvider.notifier).deleteEverywhere(space.id);
-        }
-        await ref.read(repositoriesProvider).spaces.deleteForever(space.id);
-        return CloudResult.done;
-      }),
+      await _run(
+        _CloudAction.delete,
+        () => _closedWhile(space, () async {
+          if (cloud) return sync.deleteEverywhere(space.id);
+          await spaces.deleteForever(space.id);
+          return CloudResult.done;
+        }),
+      ),
     );
   }
 
@@ -382,14 +442,15 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
       confirmLabel: tr('members.leave'),
       isDestructive: true,
     );
-    if (confirmed) await _leaveNow(space);
+    if (confirmed && mounted) await _leaveNow(space);
   }
 
   /// The creator names a successor first; alone, leaving is deleting.
   Future<void> _leaveAsOwner(Space space) async {
     final SyncController sync = ref.read(syncProvider.notifier);
-    final MemberList loaded = await ref.refresh(
-      membersProvider(space.id).future,
+    final MemberList loaded = await _run(
+      _CloudAction.leave,
+      () => ref.refresh(membersProvider(space.id).future),
     );
     if (!mounted) return;
     if (loaded.result != CloudResult.done) {
@@ -414,22 +475,34 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
       ],
     );
     if (successor == null || !mounted) return;
-    if (!await confirmIdentity(context, ref)) return;
-    if (!await sync.transferOwnership(space.id, successor.userId)) {
-      if (mounted) _tellIfFailed(CloudResult.noNetwork);
+    if (!await confirmIdentity(context, ref) || !mounted) return;
+    final bool transferred = await _run(
+      _CloudAction.leave,
+      () => sync.transferOwnership(space.id, successor.userId),
+    );
+    if (!mounted) return;
+    if (!transferred) {
+      _tellIfFailed(CloudResult.noNetwork);
       return;
     }
     await _leaveNow(space);
   }
 
-  Future<void> _leaveNow(Space space) async => _done(
-    await _closedWhile(
-      space,
-      () async => await ref.read(syncProvider.notifier).leaveSpace(space.id)
-          ? CloudResult.done
-          : CloudResult.noNetwork,
-    ),
-  );
+  Future<void> _leaveNow(Space space) async {
+    // Read first: closing the Space can close this page.
+    final SyncController sync = ref.read(syncProvider.notifier);
+    _done(
+      await _run(
+        _CloudAction.leave,
+        () => _closedWhile(
+          space,
+          () async => await sync.leaveSpace(space.id)
+              ? CloudResult.done
+              : CloudResult.noNetwork,
+        ),
+      ),
+    );
+  }
 
   Future<void> _archive(Space space) async {
     final bool confirmed = await confirmDialog(
@@ -454,6 +527,8 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
   }
 }
 
+enum _CloudAction { move, leave, delete }
+
 /// The member limit: minus, the number (tap to type), plus, and no limit.
 class _LimitStepper extends StatelessWidget {
   const _LimitStepper({
@@ -469,12 +544,16 @@ class _LimitStepper extends StatelessWidget {
   final bool enabled;
   final ValueChanged<int?> onChanged;
 
+  static const int _maxDigits = 3;
+  static const int _maxLimit = 999;
+
   Future<void> _type(BuildContext context, int value) async {
     final int? typed = int.tryParse(
       (await textDialog(
             context,
             title: tr('members.limit'),
             initial: '$value',
+            maxLength: _maxDigits,
             keyboardType: TextInputType.number,
           )) ??
           '',
@@ -510,7 +589,9 @@ class _LimitStepper extends StatelessWidget {
             IconButton.outlined(
               tooltip: tr('members.more'),
               icon: const Icon(Icons.add),
-              onPressed: editable ? () => onChanged(value + 1) : null,
+              onPressed: editable && value < _maxLimit
+                  ? () => onChanged(value + 1)
+                  : null,
             ),
           ],
         ),
@@ -534,6 +615,47 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Text(text, style: Theme.of(context).textTheme.bodySmall);
+}
+
+/// Uploads the entries the server has deleted by age.
+class _SyncAgainTile extends ConsumerStatefulWidget {
+  const _SyncAgainTile({required this.spaceId});
+
+  final String spaceId;
+
+  @override
+  ConsumerState<_SyncAgainTile> createState() => _SyncAgainTileState();
+}
+
+class _SyncAgainTileState extends ConsumerState<_SyncAgainTile> {
+  bool _running = false;
+
+  Future<void> _syncAgain() async {
+    setState(() => _running = true);
+    final CloudResult result = await ref
+        .read(syncProvider.notifier)
+        .syncAgain(widget.spaceId);
+    if (!mounted) return;
+    setState(() => _running = false);
+    ScaffoldMessenger.of(context).say(
+      tr(
+        result == CloudResult.done
+            ? 'storage.syncAgainDone'
+            : 'storage.${result.name}',
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(tr('storage.syncAgain')),
+    subtitle: Text(tr('storage.syncAgainHint')),
+    trailing: _running
+        ? const LeafLoader(size: 24)
+        : Icon(Icons.sync, color: context.sage.accentStrong),
+    onTap: _running ? null : _syncAgain,
+  );
 }
 
 /// Read-only setting: label left, value right.

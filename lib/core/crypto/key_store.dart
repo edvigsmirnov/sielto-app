@@ -1,20 +1,29 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:sielto/core/crypto/database_key.dart';
 import 'package:sielto/core/crypto/envelope.dart';
 import 'package:sielto/core/crypto/kdf.dart';
 
+/// Keystore on Android, Credential Manager on Windows, libsecret on Linux.
+/// Android's default would delete entries after a failed read, even when the
+/// next read would succeed.
+const FlutterSecureStorage secureStorage = FlutterSecureStorage(
+  aOptions: AndroidOptions(resetOnError: false),
+);
+
 /// Storage for the envelope A wrapping key and the Recovery Key.
 abstract class WrappingKeyStore {
   const WrappingKeyStore();
 
-  /// Null when this device has none.
+  /// Null when this device has none. Throws [PlatformException] when the store
+  /// fails.
   Future<Uint8List?> read();
 
+  /// A broken store may lose its other entries.
   Future<void> write(Uint8List key);
 
   /// A fresh wrapping key for a new envelope A.
@@ -28,15 +37,18 @@ abstract class WrappingKeyStore {
   Future<void> delete();
 }
 
-/// Keystore on Android, Credential Manager on Windows, libsecret on Linux.
 class SecureStorageKeyStore extends WrappingKeyStore {
-  const SecureStorageKeyStore({this.storage = const FlutterSecureStorage()});
+  const SecureStorageKeyStore({this.storage = secureStorage});
+
+  /// For writes that replace a lost key: a store that no longer opens would
+  /// refuse them too, and lock the user out for good.
+  static const AndroidOptions _resetIfBroken = AndroidOptions();
 
   static const String _probe = 'keyring_probe';
 
   /// False where Linux has no running keyring.
   static Future<bool> works({
-    FlutterSecureStorage storage = const FlutterSecureStorage(),
+    FlutterSecureStorage storage = secureStorage,
   }) async {
     if (const bool.fromEnvironment('SIELTO_NO_KEYRING')) return false;
     try {
@@ -61,8 +73,11 @@ class SecureStorageKeyStore extends WrappingKeyStore {
   }
 
   @override
-  Future<void> write(Uint8List key) =>
-      storage.write(key: _key, value: base64Encode(key));
+  Future<void> write(Uint8List key) => storage.write(
+    key: _key,
+    value: base64Encode(key),
+    aOptions: _resetIfBroken,
+  );
 
   @override
   Future<String?> readRecoveryKey() => storage.read(key: _recoveryKey);
@@ -73,8 +88,8 @@ class SecureStorageKeyStore extends WrappingKeyStore {
 
   @override
   Future<void> delete() async {
-    await storage.delete(key: _key);
-    await storage.delete(key: _recoveryKey);
+    await storage.delete(key: _key, aOptions: _resetIfBroken);
+    await storage.delete(key: _recoveryKey, aOptions: _resetIfBroken);
   }
 }
 
@@ -87,11 +102,17 @@ class PassphraseKeyStore extends WrappingKeyStore {
   final String passphrase;
   String? _recoveryKey;
 
-  File get _salt => File(p.join(directory.path, 'envelope_a.salt'));
+  File get _salt => _saltIn(directory);
+
+  static File _saltIn(Directory directory) =>
+      File(p.join(directory.path, 'envelope_a.salt'));
+
+  /// True once a password was set for the data in [directory].
+  static bool isSetUp(Directory directory) => _saltIn(directory).existsSync();
 
   @override
   Future<Uint8List?> read() async => _salt.existsSync()
-      ? Kdf.recoveryKey(passphrase, _salt.readAsBytesSync())
+      ? Kdf.passphrase(passphrase, _salt.readAsBytesSync())
       : null;
 
   @override
@@ -99,7 +120,7 @@ class PassphraseKeyStore extends WrappingKeyStore {
     final Uint8List salt = Kdf.salt();
     directory.createSync(recursive: true);
     _salt.writeAsBytesSync(salt, flush: true);
-    return Kdf.recoveryKey(passphrase, salt);
+    return Kdf.passphrase(passphrase, salt);
   }
 
   @override
@@ -142,22 +163,21 @@ class DatabaseKeyManager {
   /// Creates the key when [firstRun]; without it, missing key material means
   /// the database is locked.
   Future<DatabaseKey> resolve({bool firstRun = true}) async {
-    final bool hasEnvelope = envelopeAFile.existsSync();
-    final Uint8List? wrappingKey = await _keyStore.read();
-
-    if (!hasEnvelope && wrappingKey == null) {
-      if (!firstRun) {
-        throw const DatabaseKeyUnavailable(DatabaseKeyFailure.envelopeMissing);
-      }
-      return _createFirstRun();
+    if (!envelopeAFile.existsSync()) {
+      // Without a database, a key left in the keyring by an earlier install
+      // or a salt left by an interrupted first run protects nothing.
+      if (firstRun) return _createFirstRun();
+      throw const DatabaseKeyUnavailable(DatabaseKeyFailure.envelopeMissing);
     }
 
+    final Uint8List? wrappingKey;
+    try {
+      wrappingKey = await _keyStore.read();
+    } on PlatformException {
+      throw const DatabaseKeyUnavailable(DatabaseKeyFailure.keyStoreFailed);
+    }
     if (wrappingKey == null) {
       throw const DatabaseKeyUnavailable(DatabaseKeyFailure.wrappingKeyMissing);
-    }
-    if (!hasEnvelope) {
-      // Safe to start over only when no database exists; the caller decides.
-      throw const DatabaseKeyUnavailable(DatabaseKeyFailure.envelopeMissing);
     }
 
     try {
@@ -174,21 +194,21 @@ class DatabaseKeyManager {
     return dek;
   }
 
-  /// A fresh wrapping key. The envelope is written first: a wrapping key
-  /// without an envelope is recoverable, the reverse is not.
+  /// A fresh wrapping key. The key is stored first: on a first run a key
+  /// without an envelope starts over by itself, the reverse locks the app.
   Future<void> _writeEnvelopeA(DatabaseKey dek) async {
     final Uint8List wrappingKey = await _keyStore.newKey();
     final Envelope envelope = await Envelope.seal(
       dek,
       wrappingKey: wrappingKey,
     );
-    _replace(envelopeAFile, envelope.bytes);
     await _keyStore.write(wrappingKey);
+    _replace(envelopeAFile, envelope.bytes);
   }
 
   /// Seals the database key under [recoveryKey], replacing any earlier one.
   Future<void> setRecoveryKey(String recoveryKey) async =>
-      _writeEnvelopeB(await resolve(), recoveryKey);
+      _writeEnvelopeB(await resolve(firstRun: false), recoveryKey);
 
   /// Throws [EnvelopeException] when [current] is wrong.
   Future<void> changeRecoveryKey(String current, String next) async =>
@@ -216,10 +236,12 @@ class DatabaseKeyManager {
     final Uint8List salt = Kdf.salt();
     final Envelope envelope = await Envelope.seal(
       dek,
-      wrappingKey: await Kdf.recoveryKey(recoveryKey, salt),
+      wrappingKey: await Kdf.passphrase(recoveryKey, salt),
     );
-    _replace(envelopeBFile, <int>[...salt, ...envelope.bytes]);
+    // Stored first: backups are sealed with the stored key, and a refused
+    // write must leave the earlier key valid everywhere.
     await _keyStore.writeRecoveryKey(recoveryKey);
+    _replace(envelopeBFile, <int>[...salt, ...envelope.bytes]);
   }
 
   Future<DatabaseKey> _openEnvelopeB(String recoveryKey) async {
@@ -232,7 +254,7 @@ class DatabaseKeyManager {
     }
     final Uint8List salt = bytes.sublist(0, Kdf.saltLength);
     return Envelope(bytes.sublist(Kdf.saltLength))
-        .open(await Kdf.recoveryKey(recoveryKey, salt));
+        .open(await Kdf.passphrase(recoveryKey, salt));
   }
 
   void _replace(File file, List<int> bytes) {
@@ -252,6 +274,9 @@ class DatabaseKeyManager {
 }
 
 enum DatabaseKeyFailure {
+  /// The keystore could not be read; the next try may succeed.
+  keyStoreFailed,
+
   /// Envelope present, keystore entry gone.
   wrappingKeyMissing,
 

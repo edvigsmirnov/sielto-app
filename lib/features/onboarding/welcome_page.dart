@@ -107,13 +107,75 @@ class _WelcomePageState extends State<WelcomePage>
                     final double button = _phase(t, 0.74, 0.94);
                     return Stack(
                       children: <Widget>[
-                        Positioned.fromRect(
-                          rect: mark,
-                          child: Opacity(
-                            opacity: name,
-                            child: Transform.scale(
-                              scale: 0.96 + 0.04 * name,
-                              child: const _Wordmark(),
+                        SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            SageSpace.xl,
+                            mark.top,
+                            SageSpace.xl,
+                            SageSpace.md,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: math.max(
+                                0,
+                                box.maxHeight - mark.top - SageSpace.md,
+                              ),
+                            ),
+                            child: Column(
+                              // Wide, the buttons sit under the motto;
+                              // narrow, at the bottom.
+                              mainAxisAlignment: wide
+                                  ? MainAxisAlignment.start
+                                  : MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Column(
+                                  children: <Widget>[
+                                    Opacity(
+                                      opacity: name,
+                                      child: Transform.scale(
+                                        scale: 0.96 + 0.04 * name,
+                                        child: SizedBox.fromSize(
+                                          size: mark.size,
+                                          child: const _Wordmark(),
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      constraints: BoxConstraints(
+                                        minHeight: wide
+                                            ? _wideButtonGap(box.maxHeight)
+                                            : 0,
+                                      ),
+                                      alignment: Alignment.topCenter,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: SageSpace.lg,
+                                      ),
+                                      child: Opacity(
+                                        opacity: motto,
+                                        child: Text(
+                                          tr('welcome.tagline'),
+                                          textAlign: TextAlign.center,
+                                          style: text.titleMedium?.copyWith(
+                                            height: 1.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: SageBrand.leaf,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Opacity(
+                                  opacity: button,
+                                  child: Transform.translate(
+                                    offset: Offset(0, 16 * (1 - button)),
+                                    child: _buttons(
+                                      context,
+                                      enabled: button > 0.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -134,103 +196,6 @@ class _WelcomePageState extends State<WelcomePage>
                               ),
                             ),
                           ),
-                        Positioned(
-                          left: SageSpace.xl,
-                          right: SageSpace.xl,
-                          top: mark.bottom + SageSpace.lg,
-                          child: Opacity(
-                            opacity: motto,
-                            child: Text(
-                              tr('welcome.tagline'),
-                              textAlign: TextAlign.center,
-                              style: text.titleMedium?.copyWith(
-                                height: 1.5,
-                                fontWeight: FontWeight.w500,
-                                color: SageBrand.leaf,
-                              ),
-                            ),
-                          ),
-                        ),
-                        // Wide, the buttons sit under the motto.
-                        Positioned(
-                          left: SageSpace.xl,
-                          right: SageSpace.xl,
-                          top: wide ? mark.bottom + _wideButtonGap : null,
-                          bottom: wide ? null : SageSpace.md,
-                          child: Opacity(
-                            opacity: button,
-                            child: Transform.translate(
-                              offset: Offset(0, 16 * (1 - button)),
-                              child: Center(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: _wideButtonWidth,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: <Widget>[
-                                      FilledButton(
-                                        key: _start,
-                                        onPressed: button > 0.5
-                                            ? () =>
-                                                  widget.onStart(_startCentre())
-                                            : null,
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: SageBrand.leaf,
-                                          foregroundColor: SageBrand.night,
-                                        ),
-                                        child: Text(tr('welcome.start')),
-                                      ),
-                                      const SizedBox(height: SageSpace.xs),
-                                      TextButton(
-                                        onPressed: button > 0.5
-                                            ? widget.onJoin
-                                            : null,
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: SageBrand.leaf,
-                                        ),
-                                        child: Text(tr('welcome.haveAccount')),
-                                      ),
-                                      Wrap(
-                                        alignment: WrapAlignment.center,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: <Widget>[
-                                          Text(
-                                            tr('welcome.privacyNote'),
-                                            style: text.bodySmall?.copyWith(
-                                              color: SageBrand.leaf,
-                                            ),
-                                          ),
-                                          TextButton(
-                                            onPressed: button > 0.5
-                                                ? () => pushPage<void>(
-                                                    context,
-                                                    const PrivacyPage(),
-                                                    fullWindow: true,
-                                                  )
-                                                : null,
-                                            style: TextButton.styleFrom(
-                                              foregroundColor: SageBrand.leaf,
-                                              textStyle: text.bodySmall
-                                                  ?.copyWith(
-                                                    decoration: TextDecoration
-                                                        .underline,
-                                                  ),
-                                            ),
-                                            child: Text(tr('welcome.privacy')),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
                       ],
                     );
                   },
@@ -243,8 +208,66 @@ class _WelcomePageState extends State<WelcomePage>
     );
   }
 
-  static const double _wideButtonGap = 160;
-  static const double _wideButtonWidth = 400;
+  Widget _buttons(BuildContext context, {required bool enabled}) {
+    final TextTheme text = Theme.of(context).textTheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _buttonWidth),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          FilledButton(
+            key: _start,
+            onPressed: enabled ? () => widget.onStart(_startCentre()) : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: SageBrand.leaf,
+              foregroundColor: SageBrand.night,
+            ),
+            child: Text(tr('welcome.start')),
+          ),
+          const SizedBox(height: SageSpace.xs),
+          TextButton(
+            onPressed: enabled ? widget.onJoin : null,
+            style: TextButton.styleFrom(foregroundColor: SageBrand.leaf),
+            child: Text(tr('welcome.haveAccount')),
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                tr('welcome.privacyNote'),
+                style: text.bodySmall?.copyWith(color: SageBrand.leaf),
+              ),
+              TextButton(
+                onPressed: enabled
+                    ? () => pushPage<void>(
+                        context,
+                        const PrivacyPage(),
+                        fullWindow: true,
+                      )
+                    : null,
+                style: TextButton.styleFrom(
+                  foregroundColor: SageBrand.leaf,
+                  textStyle: text.bodySmall?.copyWith(
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+                child: Text(tr('welcome.privacy')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const double _buttonWidth = 400;
+
+  /// From the logo to the buttons, wide. Less in a low window, so that the
+  /// buttons still fit under the motto.
+  static double _wideButtonGap(double windowHeight) =>
+      math.min(160, windowHeight * 0.2);
 
   /// 0 before [from], 1 after [to], eased.
   static double _phase(double t, double from, double to) =>
@@ -264,14 +287,16 @@ class _Wordmark extends StatelessWidget {
   /// Leaf length as a fraction of the crop width.
   static const double leafSize = 0.085;
 
-  /// Centred at 40% height, at most 360 wide.
+  /// Centred at 40% height, or at the top of a very low window; at most 360
+  /// wide.
   static Rect rectIn(Size area) {
     final double width = math.min(area.width * 0.78, 360);
     final double height = width / aspect;
-    return Rect.fromCenter(
-      center: Offset(area.width / 2, area.height * 0.4),
-      width: width,
-      height: height,
+    return Rect.fromLTWH(
+      (area.width - width) / 2,
+      math.max(SageSpace.md, area.height * 0.4 - height / 2),
+      width,
+      height,
     );
   }
 

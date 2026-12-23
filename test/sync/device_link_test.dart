@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,12 +12,10 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:supabase/supabase.dart';
 import 'package:uuid/uuid.dart';
 
+import 'live_stack.dart';
+
 void main() {
-  final String? url = Platform.environment['SIELTO_SUPABASE_TEST_URL'];
-  final String? key = Platform.environment['SIELTO_SUPABASE_TEST_KEY'];
-  final String? skip = url == null || key == null
-      ? 'no local Supabase configured'
-      : null;
+  final String? skip = liveSkip();
 
   setUpAll(() {
     SpaceClock.initialize();
@@ -41,11 +37,7 @@ void main() {
   });
 
   test('a new device joins with a code, receives the Recovery Key and can be unlinked', () async {
-    SupabaseClient client() => SupabaseClient(
-      url!,
-      key!,
-      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
-    );
+    const SupabaseClient Function() client = liveClient;
     final String userId = const Uuid().v4();
     final AppDatabase a = inMemoryDatabase();
     final AppDatabase b = inMemoryDatabase();

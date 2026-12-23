@@ -81,15 +81,10 @@ class HolidayRepository {
           ))
           .getSingleOrNull();
 
-  /// A malformed row reads as empty.
-  List<CalendarDate> _decode(String raw) {
-    final Object? parsed = jsonDecode(raw);
-    if (parsed is! List<dynamic>) return const <CalendarDate>[];
-    return <CalendarDate>[
-      for (final Object? d in parsed)
-        if (d is String) CalendarDate.parse(d),
-    ];
-  }
+  List<CalendarDate> _decode(String raw) => <CalendarDate>[
+    for (final Object? d in jsonDecode(raw) as List<Object?>)
+      CalendarDate.parse(d! as String),
+  ];
 }
 
 /// User-added non-working days, per device.
@@ -151,12 +146,15 @@ class CustomNonWorkingDayRepository {
     db.customNonWorkingDays,
   )..where(($CustomNonWorkingDaysTable t) => t.id.equals(id))).go();
 
+  /// The table's unique key lets a day without a country repeat.
   Future<CustomNonWorkingDay?> _on(CalendarDate date, String? countryCode) =>
-      (db.select(db.customNonWorkingDays)..where(
-            ($CustomNonWorkingDaysTable t) => countryCode == null
-                ? t.date.equals(date.toIso()) & t.countryCode.isNull()
-                : t.date.equals(date.toIso()) &
-                      t.countryCode.equals(countryCode),
-          ))
+      (db.select(db.customNonWorkingDays)
+            ..where(
+              ($CustomNonWorkingDaysTable t) => countryCode == null
+                  ? t.date.equals(date.toIso()) & t.countryCode.isNull()
+                  : t.date.equals(date.toIso()) &
+                        t.countryCode.equals(countryCode),
+            )
+            ..limit(1))
           .getSingleOrNull();
 }

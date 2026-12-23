@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/features/security/pin_store.dart';
 
 const int pinMinLength = 4;
@@ -64,19 +65,37 @@ final FutureProvider<bool> biometricAvailableProvider = FutureProvider<bool>((
   Ref ref,
 ) async {
   if (Platform.isLinux) return false;
+  final LocalAuthentication auth = LocalAuthentication();
   try {
-    return await LocalAuthentication().isDeviceSupported();
+    // On Android a screen PIN alone counts as supported.
+    return Platform.isAndroid
+        ? (await auth.getAvailableBiometrics()).isNotEmpty
+        : await auth.isDeviceSupported();
   } on Exception {
     return false;
   }
 });
 
-/// [retries] more tries after a system cancel while in the foreground.
-Future<bool> authenticateBiometric({int retries = 0}) async {
+enum BiometricResult {
+  passed,
+
+  /// The prompt was closed, or it has said itself what went wrong.
+  notPassed,
+
+  /// No prompt could be shown: locked out, or nothing enrolled.
+  unavailable,
+}
+
+/// Never falls back to the PIN of the device. [retries] more tries after a
+/// system cancel while in the foreground.
+Future<BiometricResult> authenticateBiometric({int retries = 0}) async {
   try {
     return await LocalAuthentication().authenticate(
-      localizedReason: tr('lock.biometricReason'),
-    );
+          localizedReason: tr('lock.biometricReason'),
+          biometricOnly: true,
+        )
+        ? BiometricResult.passed
+        : BiometricResult.notPassed;
   } on LocalAuthException catch (e) {
     if (retries > 0 &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
@@ -85,9 +104,16 @@ Future<bool> authenticateBiometric({int retries = 0}) async {
       await Future<void>.delayed(const Duration(milliseconds: 500));
       return authenticateBiometric(retries: retries - 1);
     }
-    return false;
+    return switch (e.code) {
+      LocalAuthExceptionCode.authInProgress ||
+      LocalAuthExceptionCode.userCanceled ||
+      LocalAuthExceptionCode.systemCanceled ||
+      LocalAuthExceptionCode.timeout ||
+      LocalAuthExceptionCode.userRequestedFallback => BiometricResult.notPassed,
+      _ => BiometricResult.unavailable,
+    };
   } on Exception {
-    return false;
+    return BiometricResult.unavailable;
   }
 }
 
@@ -119,6 +145,15 @@ class AppLockController extends Notifier<bool> with WidgetsBindingObserver {
       case AppLifecycleState.inactive || AppLifecycleState.detached:
         break;
     }
+  }
+
+  /// Back leaves the app while locked, and never closes a page under the
+  /// lock screen.
+  @override
+  Future<bool> didPopRoute() async {
+    if (!state) return false;
+    unawaited(SystemNavigator.pop());
+    return true;
   }
 
   void unlock() => state = false;
@@ -169,6 +204,7 @@ class _LockScreen extends ConsumerStatefulWidget {
 
 class _LockScreenState extends ConsumerState<_LockScreen> {
   late final AppLifecycleListener _lifecycle;
+  final FocusScopeNode _focus = FocusScopeNode();
   bool _hidden = false;
   bool _authenticating = false;
   bool _promptAgain = false;
@@ -185,18 +221,33 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
         unawaited(_autoPrompt());
       },
     );
+    FocusManager.instance.addListener(_keepFocus);
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_keepFocus);
+    _focus.dispose();
     _lifecycle.dispose();
     super.dispose();
   }
 
+  /// A page that opens under the lock takes the focus from the PIN.
+  void _keepFocus() {
+    if (!_focus.hasFocus) _focus.requestFocus();
+  }
+
   Future<void> _start() async {
-    // The keystore lost the PIN: no way to check it, so no lock.
-    if (!await ref.read(pinStoreProvider).isSet()) {
+    bool pinLost;
+    try {
+      pinLost = !await ref.read(pinStoreProvider).isSet();
+    } on PlatformException {
+      // The keystore may still hold the PIN, so the lock stays.
+      pinLost = false;
+    }
+    if (pinLost) {
+      // No way to check a PIN, so no lock.
       await ref.read(appLockEnabledProvider.notifier).disable();
       ref.read(appLockProvider.notifier).unlock();
       return;
@@ -218,30 +269,36 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
     }
   }
 
-  Future<void> _biometric({int retries = 0}) async {
-    if (_authenticating) return;
+  Future<BiometricResult> _biometric({int retries = 0}) async {
+    if (_authenticating) return BiometricResult.notPassed;
     _authenticating = true;
-    final bool ok = await authenticateBiometric(retries: retries);
+    final BiometricResult result = await authenticateBiometric(
+      retries: retries,
+    );
     _authenticating = false;
-    if (!mounted) return;
-    if (ok) {
+    if (!mounted) return result;
+    if (result == BiometricResult.passed) {
       ref.read(appLockProvider.notifier).unlock();
     } else if (_promptAgain) {
       _promptAgain = false;
       await _autoPrompt();
     }
+    return result;
   }
 
   @override
   Widget build(BuildContext context) => Material(
     color: context.sage.surface,
     child: SafeArea(
-      child: PinEntry(
-        title: tr('lock.enterPin'),
-        check: (String pin) =>
-            ref.read(pinStoreProvider).check(pin, DateTime.now()),
-        onAccepted: (_) => ref.read(appLockProvider.notifier).unlock(),
-        onBiometric: ref.watch(biometricUnlockProvider) ? _biometric : null,
+      child: FocusScope(
+        node: _focus,
+        child: PinEntry(
+          title: tr('lock.enterPin'),
+          check: (String pin) =>
+              ref.read(pinStoreProvider).check(pin, DateTime.now()),
+          onAccepted: (_) => ref.read(appLockProvider.notifier).unlock(),
+          onBiometric: ref.watch(biometricUnlockProvider) ? _biometric : null,
+        ),
       ),
     ),
   );
@@ -262,7 +319,7 @@ class PinEntry extends StatefulWidget {
   final String title;
   final Future<DateTime?> Function(String pin)? check;
   final ValueChanged<String> onAccepted;
-  final VoidCallback? onBiometric;
+  final Future<BiometricResult> Function()? onBiometric;
 
   /// Shown until the next digit.
   final String? error;
@@ -285,6 +342,9 @@ class _PinEntryState extends State<PinEntry>
   bool _busy = false;
   bool _wrong = false;
   DateTime? _retryAt;
+
+  /// The wait as a screen reader says it: once, not every second.
+  String _spokenWait = '';
   Timer? _tick;
   late String? _error = widget.error;
 
@@ -328,7 +388,20 @@ class _PinEntryState extends State<PinEntry>
       return;
     }
     setState(() => _busy = true);
-    final DateTime? retryAt = await check(pin);
+    final DateTime? retryAt;
+    try {
+      retryAt = await check(pin);
+    } on Exception {
+      // Secure storage can fail after start; the keypad must stay usable.
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _pin = '';
+          _error = tr('lock.checkFailed');
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     if (retryAt == null) {
       widget.onAccepted(pin);
@@ -341,6 +414,7 @@ class _PinEntryState extends State<PinEntry>
       _pin = '';
       _wrong = true;
       _retryAt = retryAt;
+      _spokenWait = _waitText();
     });
     if (MediaQuery.disableAnimationsOf(context)) {
       setState(() => _rejected = 0);
@@ -354,7 +428,10 @@ class _PinEntryState extends State<PinEntry>
     _tick?.cancel();
     if (_waiting) {
       _tick = Timer.periodic(const Duration(seconds: 1), (Timer t) {
-        if (!_waiting) t.cancel();
+        if (!_waiting) {
+          t.cancel();
+          _wrong = false;
+        }
         setState(() {});
       });
     }
@@ -378,11 +455,24 @@ class _PinEntryState extends State<PinEntry>
     return KeyEventResult.handled;
   }
 
+  Future<void> _useBiometric() async {
+    final BiometricResult result = await widget.onBiometric!();
+    if (!mounted || result != BiometricResult.unavailable) return;
+    setState(() {
+      _wrong = false;
+      _error = tr('lock.biometricUnavailable');
+    });
+  }
+
+  String _waitText() {
+    final int seconds = _retryAt!.difference(DateTime.now()).inSeconds + 1;
+    return seconds < 60
+        ? plural('lock.retryIn', seconds)
+        : plural('lock.retryInMinutes', (seconds / 60).ceil());
+  }
+
   String? get _message {
-    if (_waiting) {
-      final int seconds = _retryAt!.difference(DateTime.now()).inSeconds + 1;
-      return plural('lock.retryIn', seconds);
-    }
+    if (_waiting) return _waitText();
     if (_wrong) return tr('lock.wrongPin');
     return _error;
   }
@@ -391,72 +481,78 @@ class _PinEntryState extends State<PinEntry>
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final TextTheme text = Theme.of(context).textTheme;
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints box) => Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(SageSpace.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(Icons.lock_outline, size: 40, color: sage.inkSecondary),
-                const SizedBox(height: SageSpace.md),
-                Text(
-                  widget.title,
-                  style: text.titleLarge,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: SageSpace.xl),
-                AnimatedBuilder(
-                  animation: _shake,
-                  builder: (BuildContext context, Widget? child) {
-                    final double t = _shake.value;
-                    return Transform.translate(
-                      offset: Offset(
-                        math.sin(t * math.pi * 6) * 12 * (1 - t),
-                        0,
-                      ),
-                      child: child,
-                    );
-                  },
-                  child: _Dots(
-                    filled: _rejected > 0 ? _rejected : _pin.length,
-                    rejected: _rejected > 0,
+    return ErasesOnBackspace(
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) => Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(SageSpace.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(Icons.lock_outline, size: 40, color: sage.inkSecondary),
+                  const SizedBox(height: SageSpace.md),
+                  Text(
+                    widget.title,
+                    style: text.titleLarge,
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                const SizedBox(height: SageSpace.md),
-                SizedBox(
-                  height: 20,
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _message ?? '',
-                      style: text.bodySmall?.copyWith(color: sage.danger),
+                  const SizedBox(height: SageSpace.xl),
+                  AnimatedBuilder(
+                    animation: _shake,
+                    builder: (BuildContext context, Widget? child) {
+                      final double t = _shake.value;
+                      return Transform.translate(
+                        offset: Offset(
+                          math.sin(t * math.pi * 6) * 12 * (1 - t),
+                          0,
+                        ),
+                        child: child,
+                      );
+                    },
+                    child: _Dots(
+                      filled: _rejected > 0 ? _rejected : _pin.length,
+                      rejected: _rejected > 0,
                     ),
                   ),
-                ),
-                const SizedBox(height: SageSpace.md),
-                _Keypad(
-                  keySize:
-                      ((box.maxWidth - 2 * SageSpace.xl) / 3 - 2 * _Keypad.gap)
-                          .clamp(48, 88),
-                  onDigit: _type,
-                  onErase: _erase,
-                  onSubmit: _pin.length >= pinMinLength && !_waiting
-                      ? _submit
-                      : null,
-                ),
-                if (widget.onBiometric != null) ...<Widget>[
                   const SizedBox(height: SageSpace.md),
-                  TextButton.icon(
-                    onPressed: widget.onBiometric,
-                    icon: const Icon(Icons.fingerprint),
-                    label: Text(tr('lock.useBiometric')),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 20),
+                    child: Semantics(
+                      liveRegion: true,
+                      label: _waiting ? _spokenWait : _message ?? '',
+                      excludeSemantics: true,
+                      child: Text(
+                        _message ?? '',
+                        textAlign: TextAlign.center,
+                        style: text.bodySmall?.copyWith(color: sage.danger),
+                      ),
+                    ),
                   ),
+                  const SizedBox(height: SageSpace.md),
+                  _Keypad(
+                    keySize:
+                        ((box.maxWidth - 2 * SageSpace.xl) / 3 -
+                                2 * _Keypad.gap)
+                            .clamp(48, 88),
+                    onDigit: _type,
+                    onErase: _erase,
+                    onSubmit: _pin.length >= pinMinLength && !_waiting
+                        ? _submit
+                        : null,
+                  ),
+                  if (widget.onBiometric != null) ...<Widget>[
+                    const SizedBox(height: SageSpace.md),
+                    TextButton.icon(
+                      onPressed: _useBiometric,
+                      icon: const Icon(Icons.fingerprint),
+                      label: Text(tr('lock.useBiometric')),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -474,31 +570,34 @@ class _Dots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        for (int i = 0; i < pinMaxLength; i++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            width: 16,
-            height: 16,
-            margin: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: i < filled
-                  ? (rejected ? sage.danger : sage.accent)
-                  : Colors.transparent,
-              border: Border.all(
-                width: 1.5,
+    return Semantics(
+      label: plural('lock.digitsEntered', filled),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (int i = 0; i < pinMaxLength; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: 16,
+              height: 16,
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
                 color: i < filled
                     ? (rejected ? sage.danger : sage.accent)
-                    : i < pinMinLength
-                    ? sage.inkLabel
-                    : sage.hairline,
+                    : Colors.transparent,
+                border: Border.all(
+                  width: 1.5,
+                  color: i < filled
+                      ? (rejected ? sage.danger : sage.accent)
+                      : i < pinMinLength
+                      ? sage.inkLabel
+                      : sage.hairline,
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

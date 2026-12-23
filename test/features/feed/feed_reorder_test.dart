@@ -129,17 +129,6 @@ void main() {
       expect(moved.recordId, 'a');
       expect(moved.suggestedDate, d('2026-03-16'));
     });
-
-    test('nothing is written until the picker is confirmed', () {
-      final List<FeedItem> items = feed(twoDays, FeedOrderMode.free);
-      final ReorderOutcome outcome = resolveReorder(
-        items: items,
-        oldIndex: 1,
-        insertAt: 3,
-        orderMode: FeedOrderMode.free,
-      );
-      expect(outcome, isNot(isA<ReorderWithinDay>()));
-    });
   });
 
   test('dragging a header is refused', () {

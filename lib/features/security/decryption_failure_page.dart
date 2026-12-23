@@ -10,15 +10,19 @@ import 'package:sielto/features/backup/backup_page.dart';
 import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 
-/// Shown when the database exists but its key does not.
+/// Shown when the database exists but its key is lost or cannot be read.
 class DecryptionFailurePage extends StatelessWidget {
   const DecryptionFailurePage({
+    required this.onRetry,
     required this.canRecover,
     required this.onRecover,
     required this.onRestore,
     required this.onStartOver,
     super.key,
   });
+
+  /// Null when the key is lost, so another try cannot help.
+  final Future<void> Function()? onRetry;
 
   /// Envelope B exists.
   final bool canRecover;
@@ -41,7 +45,7 @@ class DecryptionFailurePage extends StatelessWidget {
       RestorePage(
         inSetup: true,
         bytes: bytes,
-        conflictsOf: (_) async => <String>{},
+        conflictsOf: (_) async => <String, List<RestoreChoice>>{},
         onRestore: (BackupContents backup, String recoveryKey, _) =>
             onRestore!(backup, recoveryKey),
       ),
@@ -66,11 +70,13 @@ class DecryptionFailurePage extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
         Text(
-          'decryption.body'.tr(),
+          tr(onRetry == null ? 'decryption.body' : 'decryption.readFailed'),
           style: text.bodyMedium?.copyWith(color: c.inkSecondary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: SageSpace.md),
+        if (onRetry != null)
+          FilledButton(onPressed: onRetry, child: Text(tr('devices.tryAgain'))),
 
         if (canRecover)
           FilledButton(

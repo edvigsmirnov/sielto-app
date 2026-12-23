@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sielto/app/providers.dart';
+import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
@@ -25,47 +27,62 @@ class RangeHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AnalyticsRange range = ref.watch(analyticsRangeProvider);
+    final List<BudgetPeriod> periods = ref.watch(incomePeriodsProvider);
+    final CalendarDate today = ref.watch(todayProvider);
     final SageColors sage = context.sage;
 
+    VoidCallback? stepBy(int by) {
+      final AnalyticsRange? target = steppedRange(
+        range,
+        by,
+        periods: periods,
+        today: today,
+      );
+      if (target == null) return null;
+      return () => ref.read(analyticsChoiceProvider.notifier).choose(target);
+    }
+
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         IconButton(
-          onPressed: () => stepAnalyticsRange(ref, -1),
+          onPressed: stepBy(-1),
           icon: const Icon(Icons.chevron_left),
           color: sage.accentStrong,
           tooltip: tr('calendar.previous'),
         ),
-        Flexible(
-          child: InkWell(
-            onTap: () => _pickUnit(context, ref, range),
-            borderRadius: BorderRadius.circular(SageRadius.chip),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: SageSpace.sm,
-                vertical: SageSpace.xs,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      rangeLabel(range, context.dates),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge,
+        // The arrows stay in place while the label changes its width.
+        Expanded(
+          child: Center(
+            child: InkWell(
+              onTap: () => _pickUnit(context, ref, range),
+              borderRadius: BorderRadius.circular(SageRadius.chip),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SageSpace.sm,
+                  vertical: SageSpace.xs,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        rangeLabel(range, context.dates, today: today),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: SageSpace.xs),
-                  Icon(Icons.expand_more, size: 16, color: sage.inkLabel),
-                ],
+                    const SizedBox(width: SageSpace.xs),
+                    Icon(Icons.expand_more, size: 16, color: sage.inkLabel),
+                  ],
+                ),
               ),
             ),
           ),
         ),
         IconButton(
-          onPressed: () => stepAnalyticsRange(ref, 1),
+          onPressed: stepBy(1),
           icon: const Icon(Icons.chevron_right),
           color: sage.accentStrong,
           tooltip: tr('calendar.next'),
@@ -79,14 +96,14 @@ class RangeHeader extends ConsumerWidget {
     WidgetRef ref,
     AnalyticsRange range,
   ) async {
-    final bool periods = ref.read(incomePeriodsProvider).isNotEmpty;
+    final List<BudgetPeriod> periods = ref.read(incomePeriodsProvider);
     final RangeUnit? picked = await showActionSheet<RangeUnit>(
       context,
       title: tr('analytics.unit.title'),
       groups: <List<SheetAction<RangeUnit>>>[
         <SheetAction<RangeUnit>>[
           for (final RangeUnit unit in RangeUnit.values)
-            if (unit != RangeUnit.period || periods)
+            if (unit != RangeUnit.period || periods.isNotEmpty)
               SheetAction<RangeUnit>(
                 unit == range.unit ? Icons.check : _iconOf(unit),
                 tr('analytics.unit.${unit.name}'),
@@ -96,16 +113,27 @@ class RangeHeader extends ConsumerWidget {
       ],
     );
     if (picked == null || !context.mounted) return;
-    if (picked != RangeUnit.custom) return setAnalyticsUnit(ref, picked);
+    final AnalyticsChoiceController choice = ref.read(
+      analyticsChoiceProvider.notifier,
+    );
+    if (picked != RangeUnit.custom) {
+      choice.choose(
+        rangeInUnit(
+          range,
+          picked,
+          periods: periods,
+          today: ref.read(todayProvider),
+        ),
+      );
+      return;
+    }
     final (CalendarDate, CalendarDate)? dates = await askDateRange(
       context,
       from: range.from,
       to: range.to,
     );
     if (dates == null) return;
-    ref
-        .read(analyticsChoiceProvider.notifier)
-        .choose(AnalyticsRange.between(RangeUnit.custom, dates.$1, dates.$2));
+    choice.choose(AnalyticsRange.between(RangeUnit.custom, dates.$1, dates.$2));
   }
 
   static IconData _iconOf(RangeUnit unit) => switch (unit) {
@@ -115,15 +143,19 @@ class RangeHeader extends ConsumerWidget {
   };
 }
 
-/// Full span for a quarter; the month or year alone otherwise.
-String rangeLabel(AnalyticsRange range, DateLabels dates) =>
-    switch (range.unit) {
-      RangeUnit.month => dates.monthYear(range.anchor),
-      RangeUnit.quarter ||
-      RangeUnit.period ||
-      RangeUnit.custom => dates.range(range.from, range.to),
-      RangeUnit.year => range.anchor.year.toString(),
-    };
+/// The month or year alone; the full span otherwise, with the year when it is
+/// not the year of [today].
+String rangeLabel(
+  AnalyticsRange range,
+  DateLabels dates, {
+  required CalendarDate today,
+}) => switch (range.unit) {
+  RangeUnit.month => dates.monthYear(range.anchor),
+  RangeUnit.quarter ||
+  RangeUnit.period ||
+  RangeUnit.custom => dates.range(range.from, range.to, reference: today),
+  RangeUnit.year => range.anchor.year.toString(),
+};
 
 /// Everything, mandatory or variable.
 class ExpenseTypeFilter extends ConsumerWidget {
@@ -153,7 +185,11 @@ class RangeCaption extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Center(
     child: Text(
-      rangeLabel(ref.watch(analyticsRangeProvider), context.dates),
+      rangeLabel(
+        ref.watch(analyticsRangeProvider),
+        context.dates,
+        today: ref.watch(todayProvider),
+      ),
       style: Theme.of(context).textTheme.bodySmall,
     ),
   );

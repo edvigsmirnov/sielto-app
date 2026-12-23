@@ -7,6 +7,8 @@ import 'package:sielto/domain/value/enums.dart';
 
 CalendarDate d(String iso) => CalendarDate.parse(iso);
 
+int lengthOf(MaterializedPeriod p) => p.startDate.daysUntil(p.endDate!) + 1;
+
 void main() {
   final WorkingDayCalendar weekends = WorkingDayCalendar.weekendsOnly();
 
@@ -56,11 +58,7 @@ void main() {
           fixed('salary', day),
         ]);
         for (final MaterializedPeriod p in periods) {
-          expect(
-            p.lengthInDays,
-            greaterThanOrEqualTo(1),
-            reason: 'day $day: $p',
-          );
+          expect(lengthOf(p), greaterThanOrEqualTo(1), reason: 'day $day: $p');
         }
       }
     });
@@ -122,9 +120,9 @@ void main() {
         fixed('partner', 15),
       ]);
       for (final MaterializedPeriod p in periods) {
-        expect(p.isMerged, isTrue);
+        expect(p.ruleIds, hasLength(2));
         expect(p.ruleIds, containsAll(<String>['mine', 'partner']));
-        expect(p.lengthInDays, greaterThanOrEqualTo(1));
+        expect(lengthOf(p), greaterThanOrEqualTo(1));
       }
     });
 
@@ -144,22 +142,25 @@ void main() {
     });
 
     test('anchors that only sometimes coincide merge only then', () {
-      // The 30th clamps to the 28th in February and merges with it.
       final List<MaterializedPeriod> periods = run(
         <AnchorSchedule>[fixed('a', 28), fixed('b', 30)],
         from: '2026-02-01',
         count: 4,
       );
-      final MaterializedPeriod february = periods.firstWhere(
-        (MaterializedPeriod p) => p.anchorDate.month == 3,
-        orElse: () => periods.first,
+      // 28 February is a Saturday at the end of the month: both move back to
+      // Friday. 28 March moves on to Monday the 30th. April has no overlap.
+      expect(
+        <String, List<String>>{
+          for (final MaterializedPeriod p in periods)
+            p.startDate.toIso(): p.ruleIds,
+        },
+        <String, List<String>>{
+          '2026-01-30': <String>['b'],
+          '2026-02-27': <String>['a', 'b'],
+          '2026-03-30': <String>['a', 'b'],
+          '2026-04-28': <String>['a'],
+        },
       );
-      expect(february.lengthInDays, greaterThanOrEqualTo(1));
-      final MaterializedPeriod merged = periods.firstWhere(
-        (MaterializedPeriod p) => p.isMerged,
-        orElse: () => periods.first,
-      );
-      expect(merged.ruleIds, isNotEmpty);
     });
 
     test('every period has an end, however many anchors fall before from', () {
@@ -182,7 +183,7 @@ void main() {
         count: 4,
       );
       final Iterable<int?> lengths = periods.map(
-        (MaterializedPeriod p) => p.lengthInDays,
+        (MaterializedPeriod p) => lengthOf(p),
       );
       expect(lengths, everyElement(greaterThanOrEqualTo(1)));
       expect(lengths, contains(1));
@@ -210,20 +211,6 @@ void main() {
       // 1 May is a Friday and a holiday: the anchor moves to Monday.
       expect(may.anchorDate, d('2026-05-04'));
       expect(may.windowStart, d('2026-04-30'));
-    });
-
-    test('extension triggers two periods before the edge', () {
-      final List<MaterializedPeriod> periods = run(<AnchorSchedule>[
-        fixed('salary', 26),
-      ]);
-      expect(
-        PeriodMaterializer.needsExtension(periods, d('2026-03-10')),
-        isFalse,
-      );
-      expect(
-        PeriodMaterializer.needsExtension(periods, periods[4].startDate),
-        isTrue,
-      );
     });
 
     test('a weekday rule anchors every month of a year', () {

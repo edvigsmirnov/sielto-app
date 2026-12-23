@@ -187,27 +187,33 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        color: selected ? sage.accentTint : Colors.transparent,
-        padding: const EdgeInsets.symmetric(
-          horizontal: SageSpace.gutter,
-          vertical: SageSpace.md,
-        ),
-        child: Row(
-          children: <Widget>[
-            mark ?? Icon(Icons.block, size: 20, color: sage.inkLabel),
-            const SizedBox(width: SageSpace.md),
-            Expanded(
-              child: Text(
-                title,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyLarge,
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          color: selected ? sage.accentTint : Colors.transparent,
+          padding: const EdgeInsets.symmetric(
+            horizontal: SageSpace.gutter,
+            vertical: SageSpace.md,
+          ),
+          child: Row(
+            children: <Widget>[
+              mark ?? Icon(Icons.block, size: 20, color: sage.inkLabel),
+              const SizedBox(width: SageSpace.md),
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
               ),
-            ),
-            if (selected) Icon(Icons.check, size: 20, color: sage.accentStrong),
-          ],
+              if (selected)
+                Icon(Icons.check, size: 20, color: sage.accentStrong),
+            ],
+          ),
         ),
       ),
     );

@@ -23,6 +23,7 @@ class LocalSettings {
 
   static const String _keyUserId = 'user_id';
   static const String _keyName = 'nickname';
+  static const String _keyUploadedName = 'uploaded_nickname';
   static const String _keyThemeMode = 'theme_mode';
   static const String _keyFeedDensity = 'feed_density';
   static const String _keyCurrencyCode = 'currency_code';
@@ -39,12 +40,13 @@ class LocalSettings {
   static const String _keyAppLock = 'app_lock_enabled';
   static const String _keyAppLockBiometric = 'app_lock_biometric';
   static const String _keyBlockScreenshots = 'block_screenshots';
-  static const String _keyTickHintSeen = 'feed_tick_hint_seen';
   static const String _keyBackupPlateClosed = 'backup_plate_closed';
   static const String _keyDriveEmail = 'drive_email';
   static const String _keyDriveLastBackup = 'drive_last_backup';
+  static const String _keyDriveDevice = 'drive_device';
   static const String _keyJoinedAccount = 'joined_account';
   static const String _keyVanished = 'vanished_spaces';
+  static const String _keyDeletingCloud = 'deleting_cloud_data';
   static const String _keyQuiet = 'quiet_spaces';
   static const String _keyRetention = 'retention_noticed';
   static const String _keyUpdateChecks = 'update_checks';
@@ -68,6 +70,7 @@ class LocalSettings {
   Future<void> startOver() async {
     await adoptUserId(_uuid.v4());
     await _prefs.remove(_keyJoinedAccount);
+    await setUploadedName(null);
   }
 
   /// Creates the user id on first launch.
@@ -86,6 +89,13 @@ class LocalSettings {
   bool get joinedAccount => _prefs.getBool(_keyJoinedAccount) ?? false;
 
   Future<void> setJoinedAccount() => _prefs.setBool(_keyJoinedAccount, true);
+
+  /// The cloud data was asked to be deleted, with no answer yet: own Spaces
+  /// stay here if this device then turns out to be unlinked.
+  bool get deletingCloudData => _prefs.getBool(_keyDeletingCloud) ?? false;
+
+  Future<void> setDeletingCloudData({required bool value}) =>
+      _prefs.setBool(_keyDeletingCloud, value);
 
   /// Shared Spaces that left the cloud, waiting for keep or delete.
   List<String> get vanishedSpaces =>
@@ -118,6 +128,13 @@ class LocalSettings {
     }
     await _prefs.setString(_keyName, trimmed);
   }
+
+  /// The name this device last sent to the cloud.
+  String? get uploadedName => _prefs.getString(_keyUploadedName);
+
+  Future<void> setUploadedName(String? value) => value == null
+      ? _prefs.remove(_keyUploadedName)
+      : _prefs.setString(_keyUploadedName, value);
 
   ThemeMode get themeMode =>
       _readEnum(_keyThemeMode, ThemeMode.values) ?? ThemeMode.system;
@@ -208,11 +225,6 @@ class LocalSettings {
   Future<void> setBlockScreenshots({required bool value}) =>
       _prefs.setBool(_keyBlockScreenshots, value);
 
-  /// The Feed's one-time note on what the circle does.
-  bool get tickHintSeen => _prefs.getBool(_keyTickHintSeen) ?? false;
-
-  Future<void> setTickHintSeen() => _prefs.setBool(_keyTickHintSeen, true);
-
   /// The Dashboard's no-backup plate, closed for good.
   bool get backupPlateClosed => _prefs.getBool(_keyBackupPlateClosed) ?? false;
 
@@ -235,7 +247,17 @@ class LocalSettings {
       ? _prefs.remove(_keyDriveLastBackup)
       : _prefs.setString(_keyDriveLastBackup, at.toUtc().toIso8601String());
 
-  /// Daily update checks. Null means not asked yet.
+  /// Marks this device's snapshots in Drive. Not [userId], which linked devices
+  /// share.
+  Future<String> driveDevice() async {
+    final String? known = _prefs.getString(_keyDriveDevice);
+    if (known != null) return known;
+    final String created = _uuid.v4();
+    await _prefs.setString(_keyDriveDevice, created);
+    return created;
+  }
+
+  /// Update checks at each start. Null means not asked yet.
   bool? get updateChecks => _prefs.getBool(_keyUpdateChecks);
 
   Future<void> setUpdateChecks({required bool value}) =>

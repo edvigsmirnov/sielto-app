@@ -30,18 +30,20 @@ class PeriodDashboardBody extends ConsumerWidget {
   final Space space;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final List<IncomeRecurrenceRule> rules =
-        ref.watch(incomeRulesProvider).value ?? const <IncomeRecurrenceRule>[];
-    final bool hasAnchor = rules.any((IncomeRecurrenceRule r) => r.isAnchor);
-
-    if (!hasAnchor) return const _NoAnchorState();
-
-    return AsyncBody<PeriodLedger>(
-      ref.watch(periodLedgerProvider),
-      builder: (PeriodLedger data) => _PeriodBody(space: space, ledger: data),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) =>
+      AsyncBody<List<IncomeRecurrenceRule>>(
+        ref.watch(incomeRulesProvider),
+        builder: (List<IncomeRecurrenceRule> rules) {
+          if (!rules.any((IncomeRecurrenceRule r) => r.isAnchor)) {
+            return const _NoAnchorState();
+          }
+          return AsyncBody<PeriodLedger>(
+            ref.watch(periodLedgerProvider),
+            builder: (PeriodLedger data) =>
+                _PeriodBody(space: space, ledger: data),
+          );
+        },
+      );
 }
 
 /// No regular income yet. The Feed and Calendar still work.
@@ -122,7 +124,11 @@ class _PeriodBody extends ConsumerWidget {
           _FloatingAnchorCard(ledger: ledger, money: money)
         // No income in the cycle: show the spent total.
         else if (!ledger.hasIncome)
-          SpentFigure(amount: ledger.totalPaid, money: money)
+          SpentFigure(
+            amount: ledger.totalPaid,
+            money: money,
+            what: tr('info.spentPeriod'),
+          )
         else ...<Widget>[
           MainFigure(
             ledger: ledger,
@@ -208,7 +214,6 @@ class _FloatingAnchorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
-    final Income? income = ledger.nearestIncome;
 
     return SageCard(
       padding: const EdgeInsets.all(SageSpace.lg),
@@ -232,8 +237,7 @@ class _FloatingAnchorCard extends StatelessWidget {
               TextButton(
                 onPressed: () => openIncomeForm(
                   context,
-                  incomeId: income?.id,
-                  date: income == null ? ledger.period.startDate : null,
+                  incomeId: ledger.anchorWithoutAmount?.id,
                   here: true,
                 ),
                 child: Text(tr('period.setAmount')),

@@ -18,23 +18,29 @@ import java.io.File
 class MainActivity : FlutterFragmentActivity(), FlutterUiDisplayListener {
     private var flutterDrawn = false
 
-    // The system "save as" dialog; the bytes wait here while it is open.
-    private var pendingSave: Pair<ByteArray, MethodChannel.Result>? = null
+    // The system "save as" dialog. The bytes wait in a file: Android can end
+    // this process while the dialog is open, and still delivers the answer to
+    // the next one, which then has no Dart call to reply to.
+    private var pendingSave: MethodChannel.Result? = null
+    private val pendingBytes get() = File(cacheDir, "pending_save")
     private val createDocument =
         registerForActivityResult(
             ActivityResultContracts.CreateDocument("application/octet-stream"),
         ) { uri ->
-            val (bytes, result) = pendingSave ?: return@registerForActivityResult
+            val result = pendingSave
             pendingSave = null
-            if (uri == null) {
-                result.success(false)
-                return@registerForActivityResult
-            }
             try {
-                contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
-                result.success(true)
+                if (uri != null) {
+                    // Without "t" the end of a longer, overwritten file stays.
+                    contentResolver.openOutputStream(uri, "wt")!!.use { out ->
+                        pendingBytes.inputStream().use { it.copyTo(out) }
+                    }
+                }
+                result?.success(uri != null)
             } catch (e: Exception) {
-                result.error("write", e.message, null)
+                result?.error("write", e.message, null)
+            } finally {
+                pendingBytes.delete()
             }
         }
 
@@ -76,8 +82,9 @@ class MainActivity : FlutterFragmentActivity(), FlutterUiDisplayListener {
                         result.success(null)
                     }
                     "saveFile" -> {
-                        pendingSave?.second?.success(false)
-                        pendingSave = Pair(call.argument<ByteArray>("bytes")!!, result)
+                        pendingSave?.success(false)
+                        pendingSave = result
+                        pendingBytes.writeBytes(call.argument<ByteArray>("bytes")!!)
                         createDocument.launch(call.argument<String>("name"))
                     }
                     "deviceName" -> {

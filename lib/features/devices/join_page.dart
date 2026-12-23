@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
-import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
@@ -30,20 +29,18 @@ class _JoinPageState extends ConsumerState<JoinPage> {
       _busy = true;
       _problem = null;
     });
-    final ({JoinResult result, String? userId, String? recoveryKey}) joined =
-        await ref
-            .read(syncProvider.notifier)
-            .join(
-              code,
-              keepGoing: () => mounted,
-              onClaimed: () {
-                if (mounted) setState(() => _waiting = true);
-              },
-            );
+    final ({JoinResult result, String? recoveryKey}) joined = await ref
+        .read(syncProvider.notifier)
+        .join(
+          code,
+          keepGoing: () => mounted,
+          onClaimed: () {
+            if (mounted) setState(() => _waiting = true);
+          },
+        );
     if (!mounted) return;
     setState(() => _waiting = false);
-    final String? userId = joined.userId;
-    if (joined.result != JoinResult.joined || userId == null) {
+    if (joined.result != JoinResult.joined) {
       setState(() {
         _busy = false;
         _problem = codeProblem(joined.result, wrongCode: 'devices.wrongCode');
@@ -51,9 +48,6 @@ class _JoinPageState extends ConsumerState<JoinPage> {
       return;
     }
 
-    await ref.read(localSettingsProvider).adoptUserId(userId);
-    await ref.read(localSettingsProvider).setJoinedAccount();
-    ref.invalidate(userIdProvider);
     final String? recoveryKey = joined.recoveryKey;
     if (recoveryKey != null) {
       await ref.read(recoveryKeySetProvider.notifier).set(recoveryKey);

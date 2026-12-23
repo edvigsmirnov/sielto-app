@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/app/startup.dart';
@@ -8,20 +6,11 @@ import 'package:sielto/core/sync/cloud_identity.dart';
 import 'package:supabase/supabase.dart';
 import 'package:uuid/uuid.dart';
 
-/// Runs against `npx supabase start`. Set SIELTO_SUPABASE_TEST_URL and
-/// SIELTO_SUPABASE_TEST_KEY to the local API URL and publishable key.
-void main() {
-  final String? url = Platform.environment['SIELTO_SUPABASE_TEST_URL'];
-  final String? key = Platform.environment['SIELTO_SUPABASE_TEST_KEY'];
-  final String? skip = url == null || key == null
-      ? 'no local Supabase configured'
-      : null;
+import 'live_stack.dart';
 
-  SupabaseClient client() => SupabaseClient(
-    url!,
-    key!,
-    authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
-  );
+void main() {
+  final String? skip = liveSkip();
+  SupabaseClient client() => liveClient();
 
   Future<CloudAccess> ensure(AppDatabase db, String userId) async {
     final CloudIdentity identity = CloudIdentity(

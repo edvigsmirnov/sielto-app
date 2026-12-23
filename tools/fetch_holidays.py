@@ -259,8 +259,9 @@ def main() -> int:
     # agree. Files for codes that dropped out are removed for the same reason.
     index.write_text(json.dumps(sorted(written), indent=2) + '\n',
                      encoding='utf-8')
-    keep = {f'{c}.json' for c in written} | {'index.json', 'countries.json'}
-    for stale in sorted(p for p in out.glob('*.json') if p.name not in keep):
+    keep = {f'{c}.json' for c in written}
+    # Only country files: names in other languages may be kept on purpose.
+    for stale in sorted(p for p in out.glob('??.json') if p.name not in keep):
         stale.unlink()
         print(f'removed stale {stale.name}', file=sys.stderr)
     for stale in sorted(p for d in (names_dir, regions_dir)

@@ -22,11 +22,6 @@ class IncomeWindow {
   /// next month.
   final CalendarDate anchorDate;
 
-  /// True for a span or a base date on a non-working day.
-  bool get isUncertain => windowStart != windowEnd;
-
-  int get lengthInDays => windowStart.daysUntil(windowEnd) + 1;
-
   @override
   bool operator ==(Object other) =>
       other is IncomeWindow &&

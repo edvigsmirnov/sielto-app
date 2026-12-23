@@ -231,6 +231,54 @@ void main() {
       expect(await payments.inSpace(space.id), isEmpty);
     });
 
+    test('records behind a deadline moved back stay editable', () async {
+      final Space space = await makeSpace(mode: BudgetMode.budget);
+      final BudgetPeriod period = await periods.ensureContinuous(
+        spaceId: space.id,
+        startDate: const CalendarDate(2026, 3, 1),
+      );
+      const CalendarDate day = CalendarDate(2026, 3, 20);
+      final Payment hotel = await payments.create(
+        spaceId: space.id,
+        title: 'Hotel',
+        amount: Decimal.fromInt(400),
+        dueDate: day,
+        expenseType: ExpenseType.variable,
+      );
+      final Income refund = await incomes.create(
+        spaceId: space.id,
+        title: 'Refund',
+        amount: Decimal.fromInt(50),
+        expectedDate: day,
+      );
+      await periods.setDeadline(
+        period.id,
+        date: const CalendarDate(2026, 3, 15),
+        isHard: true,
+      );
+
+      await payments.update(
+        hotel.id,
+        amount: Value<Decimal>(Decimal.fromInt(380)),
+        dueDate: const Value<CalendarDate>(day),
+      );
+      await incomes.update(
+        refund.id,
+        amount: Value<Decimal?>(Decimal.fromInt(60)),
+        expectedDate: const Value<CalendarDate>(day),
+      );
+
+      expect((await payments.byId(hotel.id))!.amount, Decimal.fromInt(380));
+      expect((await incomes.byId(refund.id))!.amount, Decimal.fromInt(60));
+      await expectLater(
+        payments.update(
+          hotel.id,
+          dueDate: const Value<CalendarDate>(CalendarDate(2026, 3, 21)),
+        ),
+        throwsA(isA<BeyondHardDeadline>()),
+      );
+    });
+
     test('series writes leave frozen occurrences alone', () async {
       final Space space = await makeSpace();
       final BudgetPeriod closed = await periods.createIncomeDriven(
@@ -393,6 +441,25 @@ void main() {
       await categories.rename(other.id, 'кафе');
     });
 
+    test('a deleted category whose title is taken stays deleted', () async {
+      final Space space = await makeSpace();
+      final Category old = await categories.create(
+        spaceId: space.id,
+        title: 'Food',
+      );
+      await categories.softDelete(old.id);
+      final Category current = await categories.create(
+        spaceId: space.id,
+        title: 'food',
+      );
+
+      await expectLater(
+        categories.setDeleted(<String>[old.id], deleted: false),
+        throwsA(isA<CategoryTitleTaken>()),
+      );
+      expect((await categories.inSpace(space.id)).single.id, current.id);
+    });
+
     test('a visible payment freezes the title forever', () async {
       final Space space = await makeSpace();
       final Category c = await categories.create(
@@ -508,7 +575,10 @@ void main() {
 
       expect(await categories.inSpace(space.id), isEmpty);
       expect((await payments.byId(p.id))!.categoryId, c.id);
-      expect(await categories.allEverInSpace(space.id), hasLength(1));
+      expect(
+        await categories.watchAllEverInSpace(space.id).first,
+        hasLength(1),
+      );
     });
 
     test('the starter set lands in order, dressed', () async {
@@ -789,7 +859,7 @@ void main() {
     );
     await occurrence(const CalendarDate(2026, 3, 1));
     final Income frozen = await occurrence(const CalendarDate(2026, 4, 20));
-    await incomes.setPeriod(frozen.id, closed.id);
+    await incomes.rebind(frozen.id, closed.id);
     await occurrence(const CalendarDate(2026, 3, 20));
 
     await incomes.updateFutureAmounts(
@@ -831,14 +901,9 @@ void main() {
         startDate: const CalendarDate(2026, 1, 1),
       );
 
-      expect(
-        await periods.containing(space.id, const CalendarDate(2030, 6, 1)),
-        isNotNull,
-      );
-      expect(
-        await periods.containing(space.id, const CalendarDate(2025, 12, 31)),
-        isNull,
-      );
+      final List<BudgetPeriod> rows = await periods.inSpace(space.id);
+      expect(periodOn(rows, const CalendarDate(2030, 6, 1)), rows.single);
+      expect(periodOn(rows, const CalendarDate(2025, 12, 31)), isNull);
     });
 
     test('income-driven bounds are inclusive at both ends', () async {
@@ -850,19 +915,20 @@ void main() {
         anchorDate: const CalendarDate(2026, 3, 10),
       );
 
+      final List<BudgetPeriod> rows = await periods.inSpace(space.id);
       for (final CalendarDate inside in <CalendarDate>[
         const CalendarDate(2026, 3, 10),
         const CalendarDate(2026, 3, 25),
         const CalendarDate(2026, 4, 9),
       ]) {
         expect(
-          await periods.containing(space.id, inside),
-          isNotNull,
+          periodOn(rows, inside),
+          rows.single,
           reason: '$inside should be inside',
         );
       }
       expect(
-        await periods.containing(space.id, const CalendarDate(2026, 4, 10)),
+        periodOn(rows, const CalendarDate(2026, 4, 10)),
         isNull,
         reason: 'the next anchor day belongs to the next period',
       );

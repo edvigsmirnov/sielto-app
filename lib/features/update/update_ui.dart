@@ -122,6 +122,7 @@ class WhatsNewPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final double? progress = ref.watch(updateDownloadProvider);
     final bool inApp = installsInApp(release);
+    final bool blocked = inApp && ref.watch(offlineModeProvider);
 
     return Scaffold(
       backgroundColor: context.sage.surface,
@@ -147,6 +148,11 @@ class WhatsNewPage extends ConsumerWidget {
                   width: double.infinity,
                   child: progress != null
                       ? _DownloadBar(progress: progress)
+                      : blocked
+                      ? Text(
+                          tr('common.blockedByOffline'),
+                          textAlign: TextAlign.center,
+                        )
                       : FilledButton(
                           onPressed: inApp
                               ? () => _install(context, ref)

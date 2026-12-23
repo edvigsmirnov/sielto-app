@@ -41,6 +41,10 @@ class CalendarViewController extends Notifier<CalendarView> {
     return CalendarView.month;
   }
 
+  // The trail can change while the view stays.
+  @override
+  bool updateShouldNotify(CalendarView previous, CalendarView next) => true;
+
   /// From the switcher: clears the trail.
   void select(CalendarView view) {
     _trail.clear();

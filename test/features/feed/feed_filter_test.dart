@@ -56,4 +56,11 @@ void main() {
     expect(f.matches(record(isIncome: true)), isTrue);
     expect(f.matches(record()), isFalse);
   });
+
+  test('mandatory kind keeps mandatory expenses only', () {
+    const FeedFilter f = FeedFilter(kind: FeedKind.mandatory);
+    expect(f.matches(record(type: ExpenseType.mandatory)), isTrue);
+    expect(f.matches(record()), isFalse);
+    expect(f.matches(record(isIncome: true)), isFalse);
+  });
 }

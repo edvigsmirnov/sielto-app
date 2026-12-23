@@ -86,10 +86,12 @@ class InfoButton extends StatelessWidget {
             )
           : showModalBottomSheet<void>(
               context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
               showDragHandle: true,
               backgroundColor: context.sage.card,
               builder: (BuildContext context) => SafeArea(
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
                     SageSpace.gutter,
                     0,

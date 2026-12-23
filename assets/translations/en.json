@@ -7,11 +7,15 @@
     "discard": "Discard",
     "cancel": "Cancel",
     "continue": "Continue",
+    "saveFailed": "Not saved. Try again; if it keeps failing, restart the app.",
+    "saveFailedFull": "Not saved: this device is out of space. Free some up and save again.",
     "save": "Save",
     "delete": "Delete",
     "close": "Close",
     "undo": "Undo",
+    "loading": "Loading",
     "loadFailed": "Could not load this data",
+    "savedByNewerApp": "The data on this device was saved by a newer version of the app. Install the latest version to open it.",
     "next": "Next",
     "skip": "Skip",
     "clear": "Clear",
@@ -37,8 +41,6 @@
     "calendar": "Calendar"
   },
   "onboarding": {
-    "welcomeTitle": "Welcome",
-    "welcomeBody": "No account, no email, no password. Your money stays on this device unless you decide otherwise.",
     "fieldName": "Name",
     "nameHint": "What's your name? (optional)",
     "currencyWhy": "Taken from your device settings. Each Space can use its own, and you can change it later in the Space's settings.",
@@ -71,6 +73,9 @@
       "name": "Cloud",
       "body": "Synced across all your devices. A copy is kept in the cloud."
     },
+    "syncAgain": "Sync again",
+    "syncAgainHint": "Sends entries older than 30 days to the cloud again, for a member or a device that missed them.",
+    "syncAgainDone": "Sent. Open Sielto on the other device today: older entries leave the cloud every night.",
     "toCloudTitle": "Move to the cloud?",
     "toCloudBody": "The Space \"{title}\" will sync across your devices. This device keeps its copy.",
     "toLocalTitle": "Keep on this device only?",
@@ -81,6 +86,7 @@
   },
   "space": {
     "choose": "Choose a Space",
+    "needsNewerApp": "This Space was updated in a newer version of the app. Update the app to keep working with it, or open another Space.",
     "createTitle": "New Space",
     "firstTitle": "Create your first Space",
     "firstBody": "A Space is one budget. Keep separate things separate: home, a trip, freelance work.",
@@ -89,11 +95,16 @@
     "fieldMode": "Type",
     "modeIsPermanent": "You choose this once: each type works out money its own way, so it can't be changed later.",
     "fieldCurrency": "Currency",
+    "currencySearch": "Search by code or symbol",
+    "currencyNoneFound": "No currency with that code or symbol.",
     "fieldStorage": "Storage",
     "fieldTimezone": "Timezone",
+    "timezoneMoved": "Moved? Change to {}",
+    "timezoneChangeTitle": "Change the timezone to {}?",
+    "timezoneChangeBody": "The timezone decides which day is today, for everyone in the Space. Dates already entered and periods stay as they are.",
+    "timezoneChange": "Change",
     "fieldFeedOrder": "Order in the Feed",
     "create": "Create Space",
-    "noneYet": "No Spaces yet.",
     "delete": "Delete Space",
     "deleteTitle": "Delete this Space?",
     "deleteConfirm": "This erases everything in the Space \"{title}\" from this device, for good. Type its name to confirm.",
@@ -102,6 +113,7 @@
     "archiveConfirm": "The Space \"{title}\" moves out of sight. Nothing is deleted, and you can bring it back any time.",
     "archiveBody": "Archiving hides the Space without deleting anything. You can bring it back from the Spaces switcher, under Archived.",
     "search": "Search Spaces",
+    "noneFound": "No Space by that name.",
     "archived": "Archived ({})",
     "unarchive": "Unarchive",
     "deleteConfirmCloud": "This erases everything in the Space \"{title}\" here and in the cloud, for good. Your other devices, and the members, will be asked whether to keep a copy. Type its name to confirm.",
@@ -177,20 +189,16 @@
   "balance": {
     "sheetTitle": "Set current balance",
     "sheetBody": "The money you have right now. Expenses you've already paid by today aren't counted again.",
-    "fieldAmount": "Amount",
     "excludedFromWalker": {
       "one": "{} paid expense excluded",
       "other": "{} paid expenses excluded"
     }
   },
   "feed": {
-    "tickHint": "When you pay an expense or get an income, tap the circle on the left.",
-    "tickHintDesktop": "When you pay an expense or get an income, click the circle on the left. Space does the same for the selected row.",
     "empty": "Nothing here yet. Tap + to add an expense or an income.",
     "emptyDesktop": "Nothing here yet. Click + or press Ctrl+N to add an expense or an income.",
     "emptyBudget": "Nothing here yet. Tap + to add an expense or a top-up.",
     "emptyDesktopBudget": "Nothing here yet. Click + or press Ctrl+N to add an expense or a top-up.",
-    "detailEmpty": "Choose an entry to see it here.",
     "today": "Today",
     "periodEmpty": "period starts, nothing planned yet",
     "currentMoney": "Balance",
@@ -215,8 +223,6 @@
       "title": "Actions",
       "selected": "Selected: {count}",
       "selectHint": "Tap entries to select them",
-      "done": "Mark as done",
-      "notDone": "Mark as not done",
       "category": "Change category",
       "deleted": "Deleted: {count}",
       "skipped": "Unchanged, because their period is closed: {count}"
@@ -282,7 +288,6 @@
     "togglePaid": "Paid",
     "paid": "Paid",
     "unpaid": "Planned",
-    "note": "Note",
     "mandatory": "Mandatory",
     "overdue": "Overdue",
     "uncertain": "Uncertain",
@@ -387,7 +392,7 @@
     "editRule": "Edit regular income",
     "ruleAmountHint": "Changes every date still to come. Dates you've marked received keep their own amount.",
     "ruleScheduleHint": "A new schedule moves the dates still to come. Ones marked received stay put.",
-    "landsIn": "Joins the cycle {period}",
+    "landsIn": "Joins the period {period}",
     "regenerate": "Reset to schedule",
     "regenerateTitle": "Reset \"{title}\" to its schedule?",
     "regenerateBody": "The upcoming dates of \"{title}\" are set out from its schedule again. Dates you deleted come back, and changed amounts or names go back to the usual ones. Anything already received or in a closed period stays as it is.",
@@ -397,12 +402,11 @@
     },
     "regenerateNothing": "Everything already matches the schedule.",
     "anchorHelpTitle": "What is an anchor income?",
-    "anchorHelpBody": "Your money is planned in periods, usually from one payday to the next. The income that starts a period is the anchor, most often your salary.\n\nA period starts with the anchor's amount. Everything due before the next anchor comes out of it, and the Dashboard shows what's left.\n\nOther regular incomes are additional: they add to the period they land in, but don't start a new one.\n\nTo change which income is the anchor, use the pin on the Incomes screen. At least one regular income always stays the anchor."
+    "anchorHelpBody": "Your money is planned in periods, usually from one payday to the next. The income that starts a period is the anchor, most often your salary.\n\nA period starts with the anchor's amount. Everything due before the next anchor comes out of it, and the Dashboard shows what's left.\n\nOther regular incomes are additional: they add to the period they land in, but don't start a new one.\n\nTo change which income is the anchor, use the pin on the Regular incomes screen. At least one regular income always stays the anchor."
   },
   "category": {
     "title": "Categories",
     "add": "New category",
-    "edit": "Edit category",
     "empty": "No categories yet. Add one to keep things tidy.",
     "none": "No category",
     "fieldTitle": "Name",
@@ -486,6 +490,7 @@
   "decryption": {
     "title": "Your data can't be opened right now",
     "body": "Your data is still here, but the key that opens it is missing. It usually happens after clearing app data or moving to a new phone.",
+    "readFailed": "Your data is still here, but the key that opens it couldn't be read. Try again. If it keeps failing, use one of the ways below.",
     "enterRecoveryKey": "Enter Recovery Key",
     "restoreFromBackup": "Restore from backup",
     "startOver": "Start over",
@@ -515,7 +520,53 @@
     "weekdayRule": {
       "name": "A weekday",
       "hint": "The first Monday, the last Friday.",
-      "summary": "{ordinal} {weekday}"
+      "summary": {
+        "first": {
+          "monday": "First Monday",
+          "tuesday": "First Tuesday",
+          "wednesday": "First Wednesday",
+          "thursday": "First Thursday",
+          "friday": "First Friday",
+          "saturday": "First Saturday",
+          "sunday": "First Sunday"
+        },
+        "second": {
+          "monday": "Second Monday",
+          "tuesday": "Second Tuesday",
+          "wednesday": "Second Wednesday",
+          "thursday": "Second Thursday",
+          "friday": "Second Friday",
+          "saturday": "Second Saturday",
+          "sunday": "Second Sunday"
+        },
+        "third": {
+          "monday": "Third Monday",
+          "tuesday": "Third Tuesday",
+          "wednesday": "Third Wednesday",
+          "thursday": "Third Thursday",
+          "friday": "Third Friday",
+          "saturday": "Third Saturday",
+          "sunday": "Third Sunday"
+        },
+        "fourth": {
+          "monday": "Fourth Monday",
+          "tuesday": "Fourth Tuesday",
+          "wednesday": "Fourth Wednesday",
+          "thursday": "Fourth Thursday",
+          "friday": "Fourth Friday",
+          "saturday": "Fourth Saturday",
+          "sunday": "Fourth Sunday"
+        },
+        "last": {
+          "monday": "Last Monday",
+          "tuesday": "Last Tuesday",
+          "wednesday": "Last Wednesday",
+          "thursday": "Last Thursday",
+          "friday": "Last Friday",
+          "saturday": "Last Saturday",
+          "sunday": "Last Sunday"
+        }
+      }
     },
     "dateRange": {
       "name": "A range of dates",
@@ -574,6 +625,11 @@
     "previous": "Previous period",
     "next": "Next period",
     "current": "Current",
+    "pinReleased": "The period chosen for \"{title}\" is gone. The expense now counts in the period of its date.",
+    "pinsReleased": {
+      "one": "The period chosen for {} expense is gone. It now counts in the period of its date.",
+      "other": "The period chosen for {} expenses is gone. They now count in the periods of their dates."
+    },
     "noAnchorTitle": "Add an anchor income to start planning periods",
     "noAnchorBody": "Without a regular income, Flow or Budget may suit better — but you can carry on here.",
     "amountUnknownTitle": "Income expected, amount not specified",
@@ -596,12 +652,13 @@
     "download": "Download the holiday list",
     "incomplete": "This year's holidays aren't loaded yet, so income dates may still shift.",
     "markDay": "Mark a non-working day",
-    "markDayHint": "Affects when income is expected, nothing else.",
     "noCountry": "No country",
     "noCountryBody": "Only weekends and your own non-working days count.",
     "noCustomDays": "You haven't added any non-working days yet.",
     "notLoaded": "Not loaded for this year yet.",
-    "needsDownload": "This country has no built-in list. Turn on the download above to get it.",
+    "needsDownload": "The built-in list ends before this year. Turn on the download above to get this year's holidays.",
+    "noCountryFound": "No country by that name.",
+    "dayDeleted": "Deleted \"{title}\"",
     "publicTitle": "Public holidays",
     "searchCountry": "Search",
     "source": "From the open service date.nager.at.",
@@ -652,7 +709,6 @@
     "contributions": "Top-ups",
     "fundSheetTitle": "Set a budget",
     "fundSheetBody": "How much you plan to spend. Top-ups in the Feed add to it. Leave it empty to simply keep track of what you spend.",
-    "deadline": "Date",
     "noDeadline": "No date",
     "deadlineSheetTitle": "Set a date",
     "deadlineSheetBody": "The day of the trip, the deadline or the event. Move it whenever plans change; nothing is lost.",
@@ -669,8 +725,7 @@
     "hardDeadline": "Fixed date",
     "hardDeadlineHint": "Nothing can be added after it. When it's off, the date is only a guide.",
     "refusedBeyondDeadline": "The date is fixed at {date}. Nothing can be added after it.",
-    "topUp": "Top up the budget",
-    "beyondDeadline": "Past the date"
+    "topUp": "Top up the budget"
   },
   "analytics": {
     "title": "Analytics",
@@ -718,6 +773,7 @@
     "toDevice": "Save to this device",
     "share": "Share or send",
     "saved": "Backup saved",
+    "saveFailed": "The backup couldn't be saved. Try again or pick another place.",
     "madeOn": "Made on {}",
     "keyWhy": "Enter the Recovery Key this backup was made with.",
     "alreadyHere": "Already on this device. What should happen to it?",
@@ -755,10 +811,11 @@
     },
     "mismatch": "These don't match",
     "wrongKey": "This is not the Recovery Key",
-    "oldBackups": "Backups made before today open only with the old key.",
+    "oldBackups": "Backups made before the change open only with the old key. Your other devices keep the old key until you change it there too.",
     "saved": "Recovery Key saved. You're covered.",
     "changed": "Recovery Key changed",
     "working": "Working…",
+    "saveFailed": "Couldn't save the Recovery Key. Try again.",
     "saveAndContinue": "Save and continue",
     "later": "Skip (set up later)",
     "plate": "Your data isn't backed up yet. Set it up in a minute.",
@@ -766,7 +823,7 @@
     "notSet": "Not set",
     "notSetWarning": "Without a Recovery Key there are no backups, and a lost key on this device means lost data.",
     "plateExisting": "Enter your Recovery Key to turn on backups here.",
-    "existingWhy": "Use the Recovery Key from your other device. All your devices share one."
+    "existingWhy": "Use the Recovery Key from your other device, so that one key opens all your backups."
   },
   "lock": {
     "enterPin": "Enter your PIN",
@@ -775,12 +832,22 @@
     "repeatPin": "Repeat the PIN",
     "pinsDiffer": "Those didn't match. Try again.",
     "wrongPin": "Wrong PIN",
+    "checkFailed": "Couldn't check the PIN. Try again.",
     "retryIn": {
       "one": "Try again in {} second",
       "other": "Try again in {} seconds"
     },
+    "retryInMinutes": {
+      "one": "Try again in {} minute",
+      "other": "Try again in {} minutes"
+    },
+    "digitsEntered": {
+      "one": "{} digit entered",
+      "other": "{} digits entered"
+    },
     "useBiometric": "Use biometrics",
     "biometricReason": "Unlock Sielto",
+    "biometricUnavailable": "Biometrics can't be used right now. Enter your PIN.",
     "erase": "Erase",
     "pinChanged": "PIN changed",
     "confirmAction": "Enter your PIN to confirm"
@@ -813,15 +880,18 @@
     "why": "This computer has no place to store keys safely, so the app asks for this password each time it starts. If you forget it, your Recovery Key gets you back in.",
     "noRecovery": "No Recovery Key was set on this device, so the data cannot be opened without the password.",
     "wrong": "Wrong password",
-    "forgot": "Forgot the password?"
+    "forgot": "Forgot the password?",
+    "keyringTitle": "The keyring did not open",
+    "keyringBody": "The key to your data is in the keyring of this computer. Unlock the keyring and try again. Your data is still here."
   },
   "drive": {
     "section": "Automatic backup",
     "connect": "Back up to Google Drive",
-    "connectHint": "Once a day, an encrypted copy goes to a private folder in your Google Drive. The last 7 copies are kept.",
+    "connectHint": "Once a day, an encrypted copy goes to a private folder in your Google Drive. The last 7 copies from each device are kept.",
     "disconnect": "Turn off",
     "lastBackup": "Last backup",
     "never": "Not yet",
+    "lastTryFailed": "The latest backup didn't reach Google Drive. Tap \"Back up now\" to try again.",
     "now": "Back up now",
     "done": "Backed up to Google Drive. All safe.",
     "failed": "Couldn't reach Google Drive. Check your connection and try again.",
@@ -832,6 +902,7 @@
   },
   "info": {
     "spent": "What you've spent on this goal. Planned payments count once you mark them paid.",
+    "spentPeriod": "What you've spent this period. Planned payments count once you mark them paid.",
     "dot": {
       "covered": "The green dot: covered, with room to spare.",
       "exact": "The orange dot: covered, but only just.",
@@ -919,14 +990,14 @@
     "unlinkOthersBody": "For a lost or sold device. Your cloud Spaces disappear from them the next time they're online.",
     "tryAgain": "Try again",
     "wasUnlinked": "This device was unlinked, so your cloud Spaces were removed from it.",
-    "askTitle": "“{name}” wants to join your account",
+    "askTitle": "\"{name}\" wants to join your account",
     "askBody": "It gets every cloud Space and your Recovery Key. Allow it only if it's the device you're setting up now.",
     "allow": "Allow",
     "refuse": "Refuse",
     "refusedThere": "The device wasn't added. Make a new code to try again.",
     "waitingApproval": "Now allow this device on the one that showed the code.",
     "refusedHere": "Your other device refused. Ask for a new code there to try again.",
-    "notAnswered": "Your other device didn’t answer in time. Ask for a new code there."
+    "notAnswered": "Your other device didn't answer in time. Ask for a new code there."
   },
   "members": {
     "title": "Members",
@@ -942,7 +1013,6 @@
     "you": "{} (you)",
     "noName": "No name yet",
     "owner": "Space creator",
-    "actions": "Member options",
     "makeOwner": "Make creator",
     "ownerTitle": "Make {name} the creator?",
     "ownerBody": "The new creator manages members and can delete the Space. You stay in it as a member.",
@@ -1000,6 +1070,7 @@
     },
     "overwritten": "\"{title}\" was edited on two devices. The later edit is kept ({who}, {theirs}); yours was at {mine}.",
     "deletedOverEdit": "Your edit to \"{title}\" is undone: it was deleted later on another device ({who}).",
+    "manyConflicts": "{count} of your edits were not kept: someone changed the entry later, or its period is already closed.",
     "editOverDelete": "\"{title}\" was deleted and is back: it was edited later on another device ({who}).",
     "show": "Show",
     "toggle": "Changes by others",
@@ -1062,7 +1133,7 @@
     },
     "periods": {
       "title": "Periods and the anchor income",
-      "body": "In a Regular income Space, money is planned in periods, usually from one payday to the next.\n\nThe income that starts a period is the anchor, most often your salary. A period starts with the anchor's amount, everything due before the next anchor comes out of it, and the Dashboard shows what's left.\n\nOther regular incomes are additional: they add to the period they land in but don't start a new one. One-off incomes add to their period too.\n\nTo change which income is the anchor, use the pin on the Incomes screen. At least one regular income always stays the anchor.\n\nA payday that falls on a weekend or a holiday is expected on the nearest working day after it, or before it if that would be next month. When an income may arrive on any of several days, plans use the latest one, so you never count on money that hasn't arrived."
+      "body": "In a Regular income Space, money is planned in periods, usually from one payday to the next.\n\nThe income that starts a period is the anchor, most often your salary. A period starts with the anchor's amount, everything due before the next anchor comes out of it, and the Dashboard shows what's left.\n\nOther regular incomes are additional: they add to the period they land in but don't start a new one. One-off incomes add to their period too.\n\nTo change which income is the anchor, use the pin on the Regular incomes screen. At least one regular income always stays the anchor.\n\nA payday that falls on a weekend or a holiday is expected on the nearest working day after it, or before it if that would be next month. When an income may arrive on any of several days, plans use the latest one, so you never count on money that hasn't arrived."
     },
     "closedPeriods": {
       "title": "Closed periods",
@@ -1090,7 +1161,7 @@
     },
     "backups": {
       "title": "Backups and the Recovery Key",
-      "body": "The Recovery Key is a password only you know. It protects your backups and gets you back in if this device loses its encryption key. All your devices share one. Keep it somewhere safe, like a password manager or on paper: without it, nobody can recover your data.\n\nIn Settings › Backup:\n\n- Save a backup: an encrypted file to keep on this device or send anywhere.\n- Back up to Google Drive: once a day, an encrypted copy goes to a private folder in your Google Drive. The last 7 copies are kept.\n- Restore from a backup: from a file or from Google Drive, with the Recovery Key the backup was made with.\n\nAfter you change the Recovery Key, backups made before open only with the old one."
+      "body": "The Recovery Key is a password only you know. It protects your backups and gets you back in if this device loses its encryption key. All your devices share one. Keep it somewhere safe, like a password manager or on paper: without it, nobody can recover your data.\n\nIn Settings › Backup:\n\n- Save a backup: an encrypted file to keep on this device or send anywhere.\n- Back up to Google Drive: once a day, an encrypted copy goes to a private folder in your Google Drive. The last 7 copies from each device are kept.\n- Restore from a backup: from a file or from Google Drive, with the Recovery Key the backup was made with.\n\nAfter you change the Recovery Key, backups made before open only with the old one."
     }
   }
 }

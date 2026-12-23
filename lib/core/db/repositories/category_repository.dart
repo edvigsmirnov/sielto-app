@@ -63,17 +63,9 @@ class CategoryRepository extends SyncedRepository<$CategoriesTable, Category> {
         ]);
 
   /// Includes soft-deleted categories.
-  Future<List<Category>> allEverInSpace(String spaceId) =>
-      _selectAllEver(spaceId).get();
-
-  Stream<List<Category>> watchAllEverInSpace(String spaceId) =>
-      _selectAllEver(spaceId).watch();
-
-  SimpleSelectStatement<$CategoriesTable, Category> _selectAllEver(
-    String spaceId,
-  ) =>
-      db.select(db.categories)
-        ..where(($CategoriesTable t) => t.spaceId.equals(spaceId));
+  Stream<List<Category>> watchAllEverInSpace(String spaceId) => (db.select(
+    db.categories,
+  )..where(($CategoriesTable t) => t.spaceId.equals(spaceId))).watch();
 
   Future<Category> create({
     required String spaceId,
@@ -158,6 +150,24 @@ class CategoryRepository extends SyncedRepository<$CategoriesTable, Category> {
     );
   }
 
+  /// Saves the category form, all or nothing. A null [newTitle] keeps the
+  /// title; a refused one throws as [rename] does.
+  Future<void> edit(
+    String categoryId, {
+    required String? newTitle,
+    required String? color,
+    required String? icon,
+    required ExpenseType expenseType,
+  }) => db.transaction(() async {
+    if (newTitle != null) await rename(categoryId, newTitle);
+    await updateAppearance(
+      categoryId,
+      color: Value<String?>(color),
+      icon: Value<String?>(icon),
+      expenseType: Value<ExpenseType>(expenseType),
+    );
+  });
+
   /// Existing payments keep their own `expense_type`.
   Future<int> updateAppearance(
     String categoryId, {
@@ -188,6 +198,16 @@ class CategoryRepository extends SyncedRepository<$CategoriesTable, Category> {
       await updateAppearance(ordered[i].id, sortOrder: Value<int>(order));
     }
   });
+
+  /// Throws [CategoryTitleTaken] when another category has the title since.
+  @override
+  Future<int> restore(String id) async {
+    final Category? row = await (db.select(
+      db.categories,
+    )..where(($CategoriesTable t) => t.id.equals(id))).getSingleOrNull();
+    if (row != null) await _refuseIfTaken(row.spaceId, row.title, except: id);
+    return super.restore(id);
+  }
 
   /// Soft-deletes or restores [ids] together.
   Future<void> setDeleted(Iterable<String> ids, {required bool deleted}) =>

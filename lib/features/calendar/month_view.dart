@@ -37,7 +37,7 @@ class MonthView extends StatelessWidget {
   final MoneyFormat money;
   final DateLabels dates;
   final ValueChanged<CalendarDate> onOpenDay;
-  final void Function(CalendarDate date, Offset at) onHoldDay;
+  final ValueChanged<CalendarDate> onHoldDay;
 
   static const double _gap = 3;
 
@@ -124,7 +124,7 @@ class MonthView extends StatelessWidget {
     ),
     figures: figures,
     onTap: () => onOpenDay(date),
-    onHold: (Offset at) => onHoldDay(date, at),
+    onHold: () => onHoldDay(date),
   );
 }
 
@@ -248,7 +248,7 @@ class _DayCell extends StatelessWidget {
   final String label;
   final _Figures figures;
   final VoidCallback onTap;
-  final ValueChanged<Offset> onHold;
+  final VoidCallback onHold;
 
   Widget _netFigure(DayTotals day, SageColors sage, Color ink) {
     final Decimal net = day.net;

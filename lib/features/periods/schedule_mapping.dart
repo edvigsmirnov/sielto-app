@@ -44,13 +44,8 @@ String scheduleSummary(IncomeRecurrenceRule rule) {
       final WeekdayOrdinal? ordinal = rule.weekdayOrdinal;
       final Weekday? weekday = rule.weekdayDay;
       if (ordinal == null || weekday == null) return tr('schedule.incomplete');
-      return tr(
-        'schedule.weekdayRule.summary',
-        namedArgs: <String, String>{
-          'ordinal': tr('ordinal.${ordinal.name}'),
-          'weekday': tr('weekday.${weekday.name}'),
-        },
-      );
+      // One text per pair: in Russian the ordinal follows the weekday's gender.
+      return tr('schedule.weekdayRule.summary.${ordinal.name}.${weekday.name}');
 
     case ScheduleType.dateRange:
       return tr(

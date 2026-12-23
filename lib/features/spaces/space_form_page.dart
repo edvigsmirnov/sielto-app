@@ -1,12 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:sielto/app/providers.dart';
-import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
-import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/core/time/device_timezone.dart';
 import 'package:sielto/core/ui/choice_field.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
@@ -25,10 +22,20 @@ const List<BudgetMode> offeredBudgetModes = <BudgetMode>[
   BudgetMode.budget,
 ];
 
+/// The answers of the form before the Space exists.
+class SpaceDraft {
+  final TextEditingController title = TextEditingController();
+  BudgetMode mode = BudgetMode.flow;
+  StorageMode storage = StorageMode.local;
+
+  void dispose() => title.dispose();
+}
+
 /// Creates a Space. The budget mode is permanent.
 class SpaceFormPage extends ConsumerStatefulWidget {
   const SpaceFormPage({
     this.isFirstSpace = false,
+    this.draft,
     this.step,
     this.stepCount,
     super.key,
@@ -36,6 +43,10 @@ class SpaceFormPage extends ConsumerStatefulWidget {
 
   /// Onboarding: no app bar.
   final bool isFirstSpace;
+
+  /// Keeps the answers when the form leaves the screen. The caller disposes
+  /// it. Null when the form starts empty each time.
+  final SpaceDraft? draft;
 
   /// Onboarding step number. Null outside onboarding.
   final int? step;
@@ -46,68 +57,50 @@ class SpaceFormPage extends ConsumerStatefulWidget {
 }
 
 class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
-  final TextEditingController _title = TextEditingController();
-  BudgetMode _mode = BudgetMode.flow;
-  StorageMode _storage = StorageMode.local;
+  late final SpaceDraft _draft = widget.draft ?? SpaceDraft();
   String? _currency;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _title.addListener(() => setState(() {}));
+    _draft.title.addListener(_titleChanged);
   }
 
   @override
   void dispose() {
-    _title.dispose();
+    _draft.title.removeListener(_titleChanged);
+    if (widget.draft == null) _draft.dispose();
     super.dispose();
   }
 
-  bool get _canSave => _title.text.trim().isNotEmpty && !_saving;
+  void _titleChanged() => setState(() {});
+
+  bool get _canSave => _draft.title.text.trim().isNotEmpty && !_saving;
 
   Future<void> _create(String currency) async {
     setState(() => _saving = true);
     // A first Space replaces onboarding with the shell mid-way.
     final SyncController sync = ref.read(syncProvider.notifier);
-    final CurrentSpaceIdController current = ref.read(
-      currentSpaceIdProvider.notifier,
-    );
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
-      final Space space = await ref
-          .read(repositoriesProvider)
-          .createSpace(
-            title: _title.text,
-            budgetMode: _mode,
-            ownerId: ref.read(userIdProvider),
-            timezone: await _deviceTimezone(),
-            currencyCode: currency,
-            starters: starterCategories(),
-          );
-      if (_storage == StorageMode.cloud) {
-        final CloudResult result = await sync.moveToCloud(space.id);
-        if (result != CloudResult.done) {
-          messenger.say(tr('storage.${result.name}'));
-        }
+      final CloudResult result = await sync.createSpace(
+        title: _draft.title.text,
+        budgetMode: _draft.mode,
+        storage: _draft.storage,
+        timezone: await deviceTimezone() ?? 'UTC',
+        currencyCode: currency,
+        starters: starterCategories(),
+      );
+      if (result != CloudResult.done) {
+        messenger.say(tr('storage.${result.name}'));
       }
-      await current.select(space.id);
       // Pops to the shell.
       if (mounted && !widget.isFirstSpace) {
         Navigator.of(context).popUntil((Route<void> r) => r.isFirst);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  /// From the device; UTC when the platform name is unknown.
-  Future<String> _deviceTimezone() async {
-    try {
-      final String name = (await FlutterTimezone.getLocalTimezone()).identifier;
-      return SpaceClock.isKnownTimezone(name) ? name : 'UTC';
-    } on Exception {
-      return 'UTC';
     }
   }
 
@@ -123,7 +116,7 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
     final int? step = widget.step;
     final int? stepCount = widget.stepCount;
 
-    // Onboarding frame: progress bar and pinned primary action.
+    // Onboarding frame: progress bar, and the action after the content.
     if (step != null && stepCount != null) {
       return Scaffold(
         backgroundColor: sage.surface,
@@ -134,6 +127,7 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
           body: tr('space.firstBody'),
           primaryLabel: tr('space.create'),
           onPrimary: create,
+          primaryRunning: _saving,
           secondaryLabel: tr('members.joinWithCode'),
           onSecondary: () => pushPage<void>(context, const JoinSpacePage()),
           // Currency was asked in the previous step.
@@ -146,7 +140,10 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
       backgroundColor: sage.surface,
       appBar: sageAppBar(context, title: Text(tr('space.createTitle'))),
       bottomNavigationBar: FormActionBar(
-        child: FilledButton(onPressed: create, child: Text(tr('space.create'))),
+        child: FilledButton(
+          onPressed: create,
+          child: ActionLabel(tr('space.create'), running: _saving),
+        ),
       ),
       body: SafeArea(
         child: ListView(
@@ -163,7 +160,7 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
         LabelledField(
           label: tr('space.fieldTitle'),
           child: TextField(
-            controller: _title,
+            controller: _draft.title,
             inputFormatters: titleLimit,
             textInputAction: TextInputAction.next,
             textCapitalization: TextCapitalization.sentences,
@@ -177,8 +174,8 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
             title: tr('mode.${mode.name}.name'),
             body: tr('mode.${mode.name}.body'),
             note: tr('mode.${mode.name}.examples'),
-            selected: _mode == mode,
-            onTap: () => setState(() => _mode = mode),
+            selected: _draft.mode == mode,
+            onTap: () => setState(() => _draft.mode = mode),
           ),
           const SizedBox(height: SageSpace.sm),
         ],
@@ -204,8 +201,8 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
           _RadioCard(
             title: tr('storage.${mode.name}.name'),
             body: tr('storage.${mode.name}.body'),
-            selected: _storage == mode,
-            onTap: () => setState(() => _storage = mode),
+            selected: _draft.storage == mode,
+            onTap: () => setState(() => _draft.storage = mode),
           ),
         ],
       ];

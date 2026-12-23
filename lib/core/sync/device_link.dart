@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase/supabase.dart';
 
 /// Hands the Recovery Key to a device the owner allowed; the server sees only
@@ -138,7 +139,11 @@ abstract final class DeviceLink {
   ) async {
     final DateTime until = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(until) && (keepGoing?.call() ?? true)) {
-      if (await once() case final T found) return found;
+      try {
+        if (await once() case final T found) return found;
+      } on http.ClientException {
+        // A lost request; the next one may get through.
+      }
       await Future<void>.delayed(_every);
     }
     return null;

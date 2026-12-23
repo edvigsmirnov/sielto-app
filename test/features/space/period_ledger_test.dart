@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
@@ -117,6 +118,26 @@ void main() {
     expect(ledger.freeCashWithIncome(d('2026-03-20'), m('600')), m('4100'));
   });
 
+  test(
+    'a second regular income adds to the money, not to the anchor',
+    () async {
+      await repos.incomeRules.create(
+        spaceId: space.id,
+        title: 'Side job',
+        schedule: FixedDateSchedule(20),
+        amount: m('100'),
+      );
+      await addSalary(amount: '3000');
+
+      final PeriodLedger ledger = await ledgerOf(await currentPeriod());
+      expect(ledger.anchorAmount, m('3000'));
+      expect(ledger.freeCash, m('3100'));
+      // The salary of 5 March has passed.
+      expect(ledger.nearestIncome?.title, 'Side job');
+      expect(ledger.nearestIncome?.expectedDate, d('2026-03-20'));
+    },
+  );
+
   test('the anchor is counted once, not once per materialised month', () async {
     await repos.payments.create(
       spaceId: space.id,
@@ -168,6 +189,21 @@ void main() {
       final PeriodLedger ledger = await ledgerOf(await currentPeriod());
       expect(ledger.anchorAmount, isNull);
       expect(ledger.isComputable, isFalse);
+    });
+
+    test('the amount is asked for the anchor of this cycle', () async {
+      await addSalary(amount: null);
+
+      // Today is March 10, so the next income is April's.
+      final PeriodLedger ledger = await ledgerOf(await currentPeriod());
+      expect(ledger.nearestIncome!.expectedDate, d('2026-04-06'));
+      expect(ledger.anchorWithoutAmount!.expectedDate, d('2026-03-05'));
+
+      await repos.incomes.update(
+        ledger.anchorWithoutAmount!.id,
+        amount: Value<Decimal?>(m('3000')),
+      );
+      expect((await ledgerOf(await currentPeriod())).freeCash, m('3000'));
     });
 
     test('an empty cycle still reports what it owes', () async {

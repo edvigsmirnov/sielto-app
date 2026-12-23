@@ -30,16 +30,16 @@ bool get _keyed => keyboardDriven.value;
 /// True after a key press, false after a click or touch.
 final ValueNotifier<bool> keyboardDriven = ValueNotifier<bool>(false);
 
-/// Where a context menu opens: the last click, or the focused control.
-Offset _menuOrigin() {
-  final FocusNode? focus = FocusManager.instance.primaryFocus;
-  if ((_keyed || _lastPointer == null) &&
-      focus != null &&
-      focus.rect.isFinite) {
-    return focus.rect.center;
-  }
-  return _lastPointer ?? Offset.zero;
+/// The focused control after a key press, or before any click. Null after a
+/// click or touch.
+Rect? get keyboardTarget {
+  final Rect? focused = FocusManager.instance.primaryFocus?.rect;
+  final bool keyed = _keyed || _lastPointer == null;
+  return keyed && focused != null && focused.isFinite ? focused : null;
 }
+
+/// Where a context menu opens: the last click, or the focused control.
+Offset _menuOrigin() => keyboardTarget?.center ?? _lastPointer ?? Offset.zero;
 
 /// Actions in groups, divided by a hairline; empty groups are skipped. Null
 /// when dismissed. On desktop, a context menu.
@@ -104,35 +104,38 @@ class _ActionRow<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final Color ink = action.destructive ? sage.danger : sage.accentStrong;
-    return InkWell(
-      onTap: () => Navigator.of(context).pop(action.value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: SageSpace.gutter,
-          vertical: SageSpace.sm,
-        ),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: action.destructive ? sage.dangerTint : sage.accentTint,
-                shape: BoxShape.circle,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => Navigator.of(context).pop(action.value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SageSpace.gutter,
+            vertical: SageSpace.sm,
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: action.destructive ? sage.dangerTint : sage.accentTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(action.icon, size: 20, color: ink),
               ),
-              child: Icon(action.icon, size: 20, color: ink),
-            ),
-            const SizedBox(width: SageSpace.md),
-            Expanded(
-              child: Text(
-                action.label,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: action.destructive ? sage.danger : sage.ink,
-                  fontWeight: FontWeight.w500,
+              const SizedBox(width: SageSpace.md),
+              Expanded(
+                child: Text(
+                  action.label,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: action.destructive ? sage.danger : sage.ink,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -175,7 +178,9 @@ void trackPointer() {
 /// to: a panel's page, a dialog, an onboarding step. Not while typing.
 Future<void> _back() async {
   final BuildContext? at = FocusManager.instance.primaryFocus?.context;
-  if (at == null || at.findAncestorWidgetOfExactType<EditableText>() != null) {
+  if (at == null ||
+      at.findAncestorWidgetOfExactType<EditableText>() != null ||
+      at.findAncestorWidgetOfExactType<ErasesOnBackspace>() != null) {
     return;
   }
   final List<NavigatorState> outward = <NavigatorState>[];
@@ -189,6 +194,16 @@ Future<void> _back() async {
   for (final NavigatorState n in outward) {
     if (n.mounted && await n.maybePop()) return;
   }
+}
+
+/// Around a control that erases on Backspace, so the key does not go back.
+class ErasesOnBackspace extends StatelessWidget {
+  const ErasesOnBackspace({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 int _menusOpen = 0;

@@ -256,3 +256,37 @@ const Map<String, (String, String)> regionDefaults = <String, (String, String)>{
   'ZM': ('en', 'ZMW'),
   'ZW': ('sn', 'USD'),
 };
+
+/// Regions that write numbers unlike the main country of their language,
+/// while intl has no format of their own: a locale that intl knows with the
+/// same marks, by CLDR.
+const Map<String, String> regionNumberLocales = <String, String>{
+  // 1,234.50
+  'CU': 'es_MX',
+  'DO': 'es_MX',
+  'GT': 'es_MX',
+  'HN': 'es_MX',
+  'NI': 'es_MX',
+  'PA': 'es_MX',
+  'PE': 'es_MX',
+  'PR': 'es_MX',
+  'SV': 'es_MX',
+  // 1.234,50
+  'BI': 'nl',
+  'BN': 'id',
+  'CD': 'nl',
+  'FO': 'da',
+  'GL': 'da',
+  'LB': 'ar_DZ',
+  'LY': 'ar_DZ',
+  'MA': 'ar_DZ',
+  'MR': 'ar_DZ',
+  'RW': 'nl',
+  'SN': 'nl',
+  'TN': 'ar_DZ',
+  // 1 234,50
+  'TJ': 'ru',
+  'TM': 'ru',
+  // 1'234.50
+  'LI': 'de_CH',
+};

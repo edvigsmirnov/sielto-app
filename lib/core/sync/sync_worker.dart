@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/synced_repository.dart';
+import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
@@ -88,7 +89,6 @@ class SyncWorker {
     'max_members',
     'manual_balance',
     'manual_balance_updated_at',
-    'min_schema_version',
     'feed_order_mode',
     'client_edited_at',
   ];
@@ -110,9 +110,17 @@ class SyncWorker {
     await _archiveVanished(<String>{
       for (final Map<String, dynamic> r in remote) r['id'] as String,
     });
+    PostgrestException? refusal;
     for (final Space space in await cloudSpaces()) {
-      if (!space.isArchived) await syncSpace(space.id);
+      if (space.isArchived) continue;
+      try {
+        await syncSpace(space.id);
+      } on PostgrestException catch (e) {
+        // One refused Space must not hold back the rest.
+        refusal ??= e;
+      }
     }
+    if (refusal != null) throw refusal;
     return true;
   }
 
@@ -130,19 +138,30 @@ class SyncWorker {
 
   /// Off the cloud, with no sync state left.
   Future<void> makeLocal(String spaceId, {bool archived = false}) =>
-      (db.update(
-        db.spaces,
-      )..where(($SpacesTable t) => t.id.equals(spaceId))).write(
-        SpacesCompanion(
-          storageMode: const Value<StorageMode>(StorageMode.local),
-          isArchived: archived
-              ? const Value<bool>(true)
-              : const Value<bool>.absent(),
-          syncStatus: const Value<SyncStatus>(SyncStatus.none),
-          serverReceivedAt: const Value<DateTime?>(null),
-          syncedUntil: const Value<DateTime?>(null),
-        ),
-      );
+      db.transaction(() async {
+        await (db.update(
+          db.spaces,
+        )..where(($SpacesTable t) => t.id.equals(spaceId))).write(
+          SpacesCompanion(
+            storageMode: const Value<StorageMode>(StorageMode.local),
+            isArchived: archived
+                ? const Value<bool>(true)
+                : const Value<bool>.absent(),
+            syncStatus: const Value<SyncStatus>(SyncStatus.none),
+            serverReceivedAt: const Value<DateTime?>(null),
+            syncedUntil: const Value<DateTime?>(null),
+          ),
+        );
+        // A refused edit has no server version left to be compared with.
+        for (final String table in records) {
+          await db.customUpdate(
+            "UPDATE $table SET sync_status = 'none' "
+            "WHERE space_id = ? AND sync_status = 'rejected'",
+            variables: <Variable<Object>>[Variable<String>(spaceId)],
+            updates: <TableInfo<Table, dynamic>>{_table(table)},
+          );
+        }
+      });
 
   /// Into the cloud: the Space and every row of it go up with the next run.
   Future<void> markPending(String spaceId) => db.transaction(() async {
@@ -161,6 +180,40 @@ class SyncWorker {
       );
     }
   });
+
+  /// The server deletes payments and incomes this long after their date.
+  static const int _serverKeepsDays = 30;
+
+  /// Uploads the entries of [spaceId] the server has deleted by age, for
+  /// someone without a copy. The nightly clean-up deletes them again.
+  Future<void> resendHistory(String spaceId) async {
+    // Others' edits first: the server dates an old edit 30 days back, so an
+    // outdated entry sent again would replace them.
+    await syncSpace(spaceId);
+    final Space space = await (db.select(
+      db.spaces,
+    )..where(($SpacesTable t) => t.id.equals(spaceId))).getSingle();
+    final CalendarDate keptFrom = SpaceClock(timezone: space.timezone)
+        .today()
+        .addDays(-_serverKeepsDays);
+    await db.transaction(() async {
+      for (final (String table, String date) in <(String, String)>[
+        ('incomes', 'expected_date'),
+        ('payments', 'due_date'),
+      ]) {
+        await db.customUpdate(
+          "UPDATE $table SET sync_status = 'pending' "
+          "WHERE space_id = ? AND $date < ? AND sync_status = 'synced'",
+          variables: <Variable<Object>>[
+            Variable<String>(spaceId),
+            Variable<String>(keptFrom.toString()),
+          ],
+          updates: <TableInfo<Table, dynamic>>{_table(table)},
+        );
+      }
+    });
+    await syncSpace(spaceId);
+  }
 
   /// Marks this device active; false once it has been unlinked.
   Future<bool> touch() async => client.rpc<bool>(
@@ -206,7 +259,13 @@ class SyncWorker {
     }
   }
 
+  /// A Space a newer app has changed is left alone: its records may mean
+  /// something this version cannot read.
   Future<void> syncSpace(String spaceId) async {
+    final Space space = await (db.select(
+      db.spaces,
+    )..where(($SpacesTable t) => t.id.equals(spaceId))).getSingle();
+    if (space.needsNewerApp) return;
     await _pushSpace(spaceId);
     for (final String table in records) {
       await _push(table, spaceId);
@@ -220,13 +279,21 @@ class SyncWorker {
     final Map<String, Object?> json = _toServer('spaces', rows.single);
     json['client_edited_at'] ??= json['created_at'];
 
-    final List<Map<String, dynamic>> updated = await client
-        .from('spaces')
-        .update(<String, Object?>{
-          for (final String c in _spaceEditable) c: json[c],
-        })
-        .eq('id', spaceId)
-        .select('id');
+    final Map<String, Object?> edits = <String, Object?>{
+      for (final String c in _spaceEditable) c: json[c],
+    };
+    Future<List<Map<String, dynamic>>> update() =>
+        client.from('spaces').update(edits).eq('id', spaceId).select('id');
+    List<Map<String, dynamic>> updated;
+    try {
+      updated = await update();
+    } on PostgrestException catch (e) {
+      if (e.message != 'below_members') rethrow;
+      // Someone joined after the limit was lowered here: the server keeps its
+      // limit, and the next run brings it back.
+      edits.remove('max_members');
+      updated = await update();
+    }
     if (updated.isEmpty) {
       try {
         await client.from('spaces').insert(json);
@@ -331,8 +398,9 @@ class SyncWorker {
   }
 
   /// Replaces a refused row with the server's version. With [note], that text
-  /// is appended to the server's note and uploaded. False when unreachable.
-  Future<bool> takeServer(
+  /// is appended to the server's note and uploaded. A row the server no longer
+  /// keeps stays as it is here. Throws when unreachable.
+  Future<void> takeServer(
     String table,
     String id, {
     String? note,
@@ -343,7 +411,14 @@ class SyncWorker {
         .select()
         .eq('id', id)
         .maybeSingle();
-    if (remote == null) return false;
+    if (remote == null) {
+      await db.customUpdate(
+        "UPDATE $table SET sync_status = 'synced' WHERE id = ?",
+        variables: <Variable<Object>>[Variable<String>(id)],
+        updates: <TableInfo<Table, dynamic>>{_table(table)},
+      );
+      return;
+    }
     await db.transaction(() async {
       await db.customUpdate(
         "UPDATE $table SET sync_status = 'synced' WHERE id = ?",
@@ -365,7 +440,6 @@ class SyncWorker {
         updates: <TableInfo<Table, dynamic>>{_table(table)},
       );
     }
-    return true;
   }
 
   bool _isGenerated(QueryRow row) =>
@@ -384,7 +458,11 @@ class SyncWorker {
     DateTime? newest = space.syncedUntil;
 
     for (final String table in records) {
-      for (int from = 0; ; from += _page) {
+      // Pages continue after the last row read, not at an offset: a row
+      // edited during the download moves to the end and is read there,
+      // while an offset would skip the row that moved into its place.
+      Map<String, dynamic>? last;
+      while (true) {
         PostgrestFilterBuilder<List<Map<String, dynamic>>> query = client
             .from(table)
             .select()
@@ -395,10 +473,17 @@ class SyncWorker {
             since.toUtc().toIso8601String(),
           );
         }
+        if (last != null) {
+          final String at = last['server_received_at'] as String;
+          query = query.or(
+            'server_received_at.gt."$at",'
+            'and(server_received_at.eq."$at",id.gt.${last['id']})',
+          );
+        }
         final List<Map<String, dynamic>> rows = await query
             .order('server_received_at', ascending: true)
             .order('id', ascending: true)
-            .range(from, from + _page - 1);
+            .limit(_page);
         await _apply(table, rows, notice: notice);
         for (final Map<String, dynamic> r in rows) {
           final DateTime received = DateTime.parse(
@@ -407,6 +492,7 @@ class SyncWorker {
           if (newest == null || received.isAfter(newest)) newest = received;
         }
         if (rows.length < _page) break;
+        last = rows.last;
       }
     }
 
@@ -439,7 +525,10 @@ class SyncWorker {
         final DateTime theirs = DateTime.parse(
           remote['client_edited_at'] as String,
         );
-        if (mine != null && mine.isAfter(theirs)) continue;
+        if (mine != null && mine.isAfter(theirs)) {
+          if (table == 'spaces') await _keepSchemaVersion(remote);
+          continue;
+        }
       }
       if (notice && (table == 'payments' || table == 'incomes')) {
         if (_changeOf(table, remote, local) case final RemoteChange change) {
@@ -473,6 +562,16 @@ class SyncWorker {
     }
   });
 
+  /// The version counts even while a local edit of the Space is waiting.
+  Future<void> _keepSchemaVersion(Map<String, dynamic> remote) =>
+      (db.update(
+        db.spaces,
+      )..where(($SpacesTable t) => t.id.equals(remote['id'] as String))).write(
+        SpacesCompanion(
+          minSchemaVersion: Value<int>(remote['min_schema_version'] as int),
+        ),
+      );
+
   /// Null for this user's own edits, rows the app filled in by itself and
   /// rows already here as they are.
   RemoteChange? _changeOf(
@@ -488,6 +587,11 @@ class SyncWorker {
     if (theirs == SyncedRepository.generated) return null;
     final DateTime? before = _editedAt(local?.data['client_edited_at']);
     if (before == theirs) return null;
+    if (local == null
+        ? theirs.isBefore(DateTime.now().subtract(_historyAge))
+        : _hasSameContent(table, remote, local)) {
+      return null;
+    }
 
     final bool gone = remote['is_deleted'] as bool;
     final bool wasGone = local != null && local.read<bool>('is_deleted');
@@ -523,6 +627,27 @@ class SyncWorker {
       theirs: theirs,
     );
   }
+
+  /// An entry that arrives for the first time this long after its last edit is
+  /// history sent again, not news. The server dates older edits 30 days back.
+  static const Duration _historyAge = Duration(days: 29);
+
+  /// The server stamps these anew with every upload.
+  static const Set<String> _stamps = <String>{
+    'created_at',
+    'client_edited_at',
+    'server_received_at',
+    'last_modified_by',
+  };
+
+  bool _hasSameContent(
+    String table,
+    Map<String, dynamic> remote,
+    QueryRow local,
+  ) => _toServer(table, local).entries.every(
+    (MapEntry<String, Object?> e) =>
+        _stamps.contains(e.key) || remote[e.key] == e.value,
+  );
 
   Future<List<QueryRow>> _pending(
     String table,

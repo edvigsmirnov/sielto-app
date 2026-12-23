@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/backup/backup_file.dart';
@@ -9,6 +9,7 @@ import 'package:sielto/core/backup/backup_service.dart';
 import 'package:sielto/core/crypto/kdf.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/category_repository.dart';
+import 'package:sielto/core/db/repositories/holiday_repository.dart';
 import 'package:sielto/core/db/repositories/payment_repository.dart';
 import 'package:sielto/core/db/repositories/space_repository.dart';
 import 'package:sielto/core/time/space_clock.dart';
@@ -127,10 +128,25 @@ void main() {
     );
   });
 
+  test('a day off marked on both devices stays one day', () async {
+    const CalendarDate day = CalendarDate(2026, 10, 2);
+    CustomNonWorkingDayRepository days(AppDatabase db) =>
+        CustomNonWorkingDayRepository(db: db, clock: clock);
+    await days(source).add(date: day, title: 'Day off');
+    final CustomNonWorkingDay here = await days(target).add(date: day);
+
+    await service(target)
+        .restore(await roundTrip(), const <String, RestoreChoice>{});
+
+    expect(await days(target).all(), <CustomNonWorkingDay>[here]);
+  });
+
   test('replace, copy and skip for a Space that already exists', () async {
     final BackupContents backup = await roundTrip();
     await service(target).restore(backup, const <String, RestoreChoice>{});
-    expect(await service(target).conflicts(backup), <String>{space.id});
+    expect(await service(target).conflicts(backup), <String, Object>{
+      space.id: RestoreChoice.values,
+    });
 
     await service(target).restore(backup, const <String, RestoreChoice>{});
     expect(await target.select(target.payments).get(), hasLength(1));
@@ -157,5 +173,50 @@ void main() {
       target.categories,
     )..where(($CategoriesTable c) => c.spaceId.equals(copyId))).getSingle();
     expect(copied.categoryId, copiedCategory.id);
+  });
+
+  group('a cloud Space', () {
+    Future<void> toCloud(AppDatabase db) =>
+        (db.update(
+          db.spaces,
+        )..where(($SpacesTable s) => s.id.equals(space.id))).write(
+          const SpacesCompanion(
+            storageMode: Value<StorageMode>(StorageMode.cloud),
+          ),
+        );
+
+    test('comes back as an own local archive under new ids', () async {
+      await (source.update(source.spaces))
+          .write(const SpacesCompanion(ownerId: Value<String>('partner')));
+      await toCloud(source);
+      await service(target)
+          .restore(await roundTrip(), const <String, RestoreChoice>{});
+
+      final Space restored = await target.select(target.spaces).getSingle();
+      expect(
+        (restored.storageMode, restored.isArchived, restored.ownerId),
+        (StorageMode.local, true, 'new-user'),
+      );
+      expect(restored.title, 'Household');
+      expect(restored.id, isNot(space.id));
+      final Payment payment = await target.select(target.payments).getSingle();
+      expect(payment.spaceId, restored.id);
+    });
+
+    test('that is here is never replaced', () async {
+      final BackupContents backup = await roundTrip();
+      await service(target).restore(backup, const <String, RestoreChoice>{});
+      await toCloud(target);
+
+      expect(await service(target).conflicts(backup), <String, Object>{
+        space.id: <RestoreChoice>[RestoreChoice.copy, RestoreChoice.skip],
+      });
+      await service(target).restore(backup, <String, RestoreChoice>{
+        space.id: RestoreChoice.replace,
+      });
+
+      final Space kept = await target.select(target.spaces).getSingle();
+      expect((kept.id, kept.storageMode), (space.id, StorageMode.cloud));
+    });
   });
 }

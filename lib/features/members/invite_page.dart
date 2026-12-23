@@ -25,6 +25,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
 
   ({CloudResult result, String? code, bool full})? _invite;
   DateTime _expires = DateTime.now();
+  bool _revoking = false;
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
   }
 
   Future<void> _revoke() async {
+    setState(() => _revoking = true);
     final bool done = await ref
         .read(syncProvider.notifier)
         .revokeInvites(widget.spaceId);
@@ -52,6 +54,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
     if (done) {
       Navigator.of(context).pop();
     } else {
+      setState(() => _revoking = false);
       ScaffoldMessenger.of(context).say(tr('storage.noNetwork'));
     }
   }
@@ -77,7 +80,11 @@ class _InvitePageState extends ConsumerState<InvitePage> {
                 onExpired: () => setState(() {}),
               ),
               const SizedBox(height: SageSpace.xl),
-              TextButton(onPressed: _revoke, child: Text(tr('members.revoke'))),
+              TextButton(
+                // A second click would pop the page below this one too.
+                onPressed: _revoking ? null : _revoke,
+                child: Text(tr('members.revoke')),
+              ),
             ],
           ),
           (full: true, result: _, code: _) => Text(

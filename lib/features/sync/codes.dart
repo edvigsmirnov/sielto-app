@@ -61,7 +61,7 @@ class _CodeEntryState extends State<CodeEntry> {
     super.dispose();
   }
 
-  bool get _ready => !widget.busy && _code.text.trim().length == codeLength;
+  bool get _ready => !widget.busy && _code.text.length == codeLength;
 
   void _submit() {
     if (_ready) widget.onSubmit(_code.text);
@@ -84,6 +84,10 @@ class _CodeEntryState extends State<CodeEntry> {
             autocorrect: false,
             enableSuggestions: false,
             maxLength: codeLength,
+            // Spaces from a pasted or spaced-out code would take letter slots.
+            inputFormatters: <TextInputFormatter>[
+              FilteringTextInputFormatter.deny(RegExp(r'\s')),
+            ],
             textCapitalization: TextCapitalization.characters,
             onSubmitted: (String _) => _submit(),
           ),

@@ -22,13 +22,18 @@ import 'package:sielto/features/sync/refused_mark.dart';
 double feedGrowth(BuildContext context) =>
     math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
 
-/// Minimum row height per density.
-double rowHeightFor(BuildContext context, FeedDensity density) =>
+/// Row height per density. A row's content always fits it: the Feed finds a
+/// day by adding these up.
+double rowHeightFor(
+  BuildContext context,
+  FeedDensity density, {
+  required bool hasNote,
+}) =>
     feedGrowth(context) *
     switch (density) {
       FeedDensity.compact => 56,
       FeedDensity.standard => 72,
-      FeedDensity.spacious => 100,
+      FeedDensity.spacious => hasNote ? 114 : 100,
     };
 
 /// Under a table or spacious row, on top of [rowHeightFor].
@@ -180,10 +185,13 @@ class FeedRowTile extends StatelessWidget {
                 : null,
           ),
           child: ConstrainedBox(
-            // A minimum: the spacious subtitle can be taller. Ink adds the
-            // border below it (rowBorder).
+            // Ink adds the border below it (rowBorder).
             constraints: BoxConstraints(
-              minHeight: rowHeightFor(context, density),
+              minHeight: rowHeightFor(
+                context,
+                density,
+                hasNote: record.note != null,
+              ),
             ),
             child: Row(
               crossAxisAlignment: align,
@@ -267,6 +275,7 @@ class FeedRowTile extends StatelessWidget {
                                 final FeedTableCells cells => _TableCells(
                                   record: record,
                                   isOverdue: isOverdue,
+                                  isFrozen: isFrozen,
                                   category: category,
                                   cells: cells,
                                   amount: feedAmountLabel(record, money),
@@ -584,6 +593,7 @@ class _TableCells extends StatelessWidget {
   const _TableCells({
     required this.record,
     required this.isOverdue,
+    required this.isFrozen,
     required this.category,
     required this.cells,
     required this.amount,
@@ -592,6 +602,7 @@ class _TableCells extends StatelessWidget {
 
   final FeedRecord record;
   final bool isOverdue;
+  final bool isFrozen;
   final Category? category;
   final FeedTableCells cells;
   final String amount;
@@ -672,12 +683,25 @@ class _TableCells extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
               ),
+              if (record.refused) RefusedMark(record),
+              if (isFrozen) const _LockMark(),
             ],
           ),
         );
       },
     );
   }
+}
+
+/// On an entry of a closed period.
+class _LockMark extends StatelessWidget {
+  const _LockMark();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: SageSpace.sm),
+    child: Icon(Icons.lock_outline, size: 16, color: context.sage.inkLabel),
+  );
 }
 
 /// The date column, the title in the remaining room, then the other columns.
@@ -726,6 +750,9 @@ class _RowBody extends StatelessWidget {
   /// Wider amounts go under the title.
   static const double _amountShare = 0.4;
 
+  /// The category's icon and its gap stay when the amount takes the rest.
+  static const double _categoryIconRoom = 20 + SageSpace.xs;
+
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
@@ -748,11 +775,7 @@ class _RowBody extends StatelessWidget {
 
     final List<Widget> marks = <Widget>[
       if (record.refused) RefusedMark(record),
-      if (isFrozen)
-        Padding(
-          padding: const EdgeInsets.only(left: SageSpace.sm),
-          child: Icon(Icons.lock_outline, size: 16, color: sage.inkLabel),
-        ),
+      if (isFrozen) const _LockMark(),
       if (note != null && !spacious)
         Semantics(
           label: tr('feed.a11y.showNote'),
@@ -782,8 +805,8 @@ class _RowBody extends StatelessWidget {
     final Widget title = ExcludeSemantics(
       child: Text(
         record.title,
-        // Spacious rows grow; the others keep the Feed's fixed heights.
-        maxLines: spacious ? 2 : 1,
+        // Two lines fit the fixed row height only where no note follows.
+        maxLines: spacious && note == null ? 2 : 1,
         overflow: TextOverflow.ellipsis,
         style: titleStyle,
       ),
@@ -832,57 +855,54 @@ class _RowBody extends StatelessWidget {
           children: <Widget>[
             // The amount sits on the row's middle, level with the circle and
             // the grip.
-            if (oneLine)
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Expanded(child: title),
-                            ...marks,
-                          ],
-                        ),
-                        if (meta != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: meta,
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: SageSpace.sm),
-                  amountText,
-                ],
-              )
-            else ...<Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(child: title),
-                  ...marks,
-                ],
-              ),
-              if (meta == null)
-                Align(alignment: Alignment.centerRight, child: amountText)
-              else
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Row(
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Expanded(child: meta),
-                      const SizedBox(width: SageSpace.sm),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: constraints.maxWidth * 0.7,
+                      title,
+                      if (oneLine && meta != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: meta,
                         ),
-                        child: amountText,
-                      ),
+                      if (!oneLine && meta == null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: amountText,
+                        ),
+                      if (!oneLine && meta != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(child: meta),
+                              const SizedBox(width: SageSpace.sm),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: math.min(
+                                    constraints.maxWidth * 0.7,
+                                    room - _categoryIconRoom,
+                                  ),
+                                ),
+                                child: amountText,
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
-            ],
+                // Beside both lines: a mark is taller than the title, and
+                // above the second line it would stretch the row.
+                ...marks,
+                if (oneLine) ...<Widget>[
+                  const SizedBox(width: SageSpace.sm),
+                  amountText,
+                ],
+              ],
+            ),
             if (spacious && note != null)
               Semantics(
                 label: tr('feed.a11y.showNote'),

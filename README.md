@@ -30,8 +30,10 @@ friends.
   that's it.
 - **Nothing is collected.** No telemetry, no ads, no analytics.
 - **Works offline.** Everything lives in an encrypted database on your device.
-- **Hard to lose.** A Recovery Key opens your data on a new device, and even we
-  can't open it without that key.
+- **Hard to lose.** A Recovery Key opens your backups on a new device. Only you
+  have that key.
+- **Shared only if you choose.** A Space set to Cloud syncs between your devices
+  and the people you invite. The server can read the Spaces you put there.
 
 What reaches the network, and only when you turn it on, is in the
 [privacy policy](PRIVACY.md).
@@ -60,8 +62,8 @@ don't get mixed up.
   holidays and busy spending days marked.
 - **Analytics.** Where the money went, by category or by name, over any range
   of dates you choose.
-- **Regular payments.** Monthly, weekly, on working days or on your own
-  schedule. Change one date or everything from now on.
+- **Regular payments.** Monthly or weekly. Change one date or everything from
+  now on.
 - **Holidays for 204 countries**, including regional ones, built in and
   available offline. Add your own days off too.
 
@@ -78,9 +80,8 @@ Available in English and Russian, in light and dark.
 
 ## Status
 
-Early development, version 0.7. There's no release yet, but every CI run
-builds test packages for Android, Windows and Linux. Next up is cloud sync, so
-you can share a Space with your family or friends.
+In testing before version 1.0. Test versions for Android, Windows and Linux are
+on the [Releases](https://github.com/edvigsmirnov/sielto-app/releases) page.
 
 Apple platforms are out of scope for now.
 
@@ -109,7 +110,7 @@ from a release bundle:
 
 ```sh
 flutter build linux --release
-tools/package_linux.sh 0.7.0 1
+tools/package_linux.sh 1.0.0 1
 ```
 
 You'll need `dpkg-deb` and `tar`. `rpmbuild` and `appimagetool` are optional,

@@ -245,12 +245,15 @@ class _TotalCard extends StatelessWidget {
             style: style.bodySmall?.copyWith(color: sage.inkLabel),
           ),
           const SizedBox(height: 2),
-          Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style.titleSmall?.copyWith(
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          // An amount without its last digits would be wrong.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              text,
+              maxLines: 1,
+              style: style.titleSmall?.copyWith(
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],

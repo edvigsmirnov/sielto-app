@@ -40,18 +40,25 @@ select pg_temp.act_as('00000000-0000-4000-a000-00000000000a');
 select delete_cloud_data();
 reset role;
 
-select is((select array_agg(title) from spaces), array['Theirs'],
+select is((select array_agg(title) from spaces where id in (
+    '33333333-3333-4333-8333-333333333331', '33333333-3333-4333-8333-333333333332')), array['Theirs'],
   'only the caller''s own Spaces go');
-select is((select count(*)::int from payments), 0, 'with their records');
-select is((select array_agg(user_id) from space_members),
+select is((select count(*)::int from payments
+  where space_id = '33333333-3333-4333-8333-333333333331'), 0, 'with their records');
+select is((select array_agg(user_id) from space_members where space_id in (
+    '33333333-3333-4333-8333-333333333331', '33333333-3333-4333-8333-333333333332')),
   array['22222222-2222-4222-8222-222222222222'::uuid],
   'the caller leaves other Spaces');
-select is((select array_agg(nickname) from user_profiles), array['Them'],
+select is((select array_agg(nickname) from user_profiles where user_id in (
+    '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222')),
+  array['Them'],
   'the profile goes');
 select is((select count(*)::int from user_devices
   where user_id = '11111111-1111-4111-8111-111111111111'), 0,
   'every device is unlinked');
-select is((select count(*)::int from auth.users), 1,
+select is((select count(*)::int from auth.users where id in (
+    '00000000-0000-4000-a000-00000000000a', '00000000-0000-4000-a000-00000000000b',
+    '00000000-0000-4000-a000-00000000000c')), 1,
   'and loses its sign-in');
 
 set local role authenticated;

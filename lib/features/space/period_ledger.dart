@@ -21,7 +21,7 @@ class PeriodLedger extends SpaceLedger {
     required super.totalPlanned,
     required super.totalPaid,
     required this.nearestIncome,
-    required this.unknownIncomeCount,
+    required this.anchorWithoutAmount,
     required this.hasIncome,
     required this.hasUnpaidExpense,
   });
@@ -35,8 +35,8 @@ class PeriodLedger extends SpaceLedger {
   /// period.
   final Income? nearestIncome;
 
-  /// Incomes in the period without an amount.
-  final int unknownIncomeCount;
+  /// This period's first anchor income without an amount.
+  final Income? anchorWithoutAmount;
 
   final bool hasIncome;
 
@@ -113,32 +113,27 @@ PeriodLedger buildPeriodLedger({
   // makes the cycle uncomputable.
   Decimal anchorTotal = Decimal.zero;
   bool anchorKnown = false;
-  bool anchorUnknown = false;
+  Income? anchorWithoutAmount;
   for (final Income i in inflows.where(isAnchor)) {
     final Decimal? amount = i.amount;
     if (amount == null) {
-      anchorUnknown = true;
+      anchorWithoutAmount ??= i;
       continue;
     }
     anchorTotal += amount;
     anchorKnown = true;
   }
-  final Decimal? anchorAmount = (anchorUnknown && !anchorKnown)
+  final Decimal? anchorAmount = (anchorWithoutAmount != null && !anchorKnown)
       ? null
       : anchorTotal;
 
-  int unknown = 0;
   final List<LedgerEntry> entries = <LedgerEntry>[
     for (final Payment p in ofPeriod) paymentEntry(p),
   ];
   for (final Income i in inflows) {
     if (isAnchor(i)) continue;
     final LedgerEntry? entry = incomeEntry(i);
-    if (entry == null) {
-      unknown++;
-      continue;
-    }
-    entries.add(entry);
+    if (entry != null) entries.add(entry);
   }
 
   Decimal planned = Decimal.zero;
@@ -170,7 +165,7 @@ PeriodLedger buildPeriodLedger({
     totalPlanned: planned,
     totalPaid: paid,
     nearestIncome: nearest,
-    unknownIncomeCount: unknown + (anchorUnknown && anchorKnown ? 1 : 0),
+    anchorWithoutAmount: anchorWithoutAmount,
     hasIncome: inflows.isNotEmpty,
     hasUnpaidExpense: ofPeriod.any((Payment p) => !p.isPaid),
   );

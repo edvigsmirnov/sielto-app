@@ -10,6 +10,8 @@
 #
 # Needs: dpkg-deb, tar. rpmbuild for the .rpm and appimagetool for the
 # AppImage — each format is skipped with a warning if its tool is missing.
+# APPIMAGE_RUNTIME names a runtime file for the AppImage; without it
+# appimagetool downloads the newest one.
 set -euo pipefail
 
 VERSION=${1:?usage: package_linux.sh <version> <build-number> [bundle-dir] [out-dir]}
@@ -60,7 +62,7 @@ Exec=$BIN
 Icon=$BIN
 Terminal=false
 Categories=Office;Finance;
-StartupWMClass=$BIN
+StartupWMClass=$APP_ID
 DESKTOP
 install -m 644 "$DESKTOP_FILE" \
   "$ROOT/usr/share/applications/$APP_ID.desktop"
@@ -107,6 +109,13 @@ install -m 644 "$METAINFO_FILE" "$ROOT/usr/share/metainfo/"
 
 SIZE_KB=$(du -sk "$ROOT/usr" | cut -f1)
 
+# The newest glibc any file of the bundle asks for. The packages require it, so
+# an older system refuses the install instead of failing at the start.
+GLIBC=$(find "$BUNDLE" \( -name '*.so' -o -name "$BIN" \) -type f \
+  -exec grep -aoh 'GLIBC_2\.[0-9]*' {} + | sort -uV | tail -1)
+GLIBC=${GLIBC#GLIBC_}
+[ -n "$GLIBC" ] || { echo "no glibc version found in $BUNDLE" >&2; exit 1; }
+
 # ------------------------------------------------------------------------ .deb
 # libgtk-3-0 was renamed libgtk-3-0t64 in the Ubuntu 24.04 time64 transition;
 # the alternative keeps one package installable on both.
@@ -117,9 +126,9 @@ cat > "$DEB/DEBIAN/control" <<CONTROL
 Package: $PKG
 Version: $PKG_VERSION+$BUILD
 Architecture: amd64
-Maintainer: Edvig Smirnov <edvig.smirnov@16-tons.com>
+Maintainer: Edvig Smirnov <sieltoapp@gmail.com>
 Installed-Size: $SIZE_KB
-Depends: libgtk-3-0t64 | libgtk-3-0, libsecret-1-0, libstdc++6, libc6
+Depends: libgtk-3-0t64 | libgtk-3-0, libsecret-1-0, libegl1, libgles2, libstdc++6, libc6 (>= $GLIBC)
 Section: misc
 Priority: optional
 Homepage: https://github.com/edvigsmirnov/sielto-app
@@ -153,7 +162,10 @@ BuildArch:      x86_64
 AutoReqProv:    no
 Requires:       libgtk-3.so.0()(64bit)
 Requires:       libsecret-1.so.0()(64bit)
+Requires:       libEGL.so.1()(64bit)
+Requires:       libGLESv2.so.2()(64bit)
 Requires:       libstdc++.so.6()(64bit)
+Requires:       libc.so.6(GLIBC_$GLIBC)(64bit)
 
 %description
 Sielto answers one question: how much can I actually spend? It subtracts every
@@ -211,10 +223,11 @@ Sielto $VERSION+$BUILD (linux-x64)
 
 Run ./sielto from this directory. Nothing needs installing.
 
-Requires GTK 3 and libsecret at runtime; both ship with any current desktop
-Linux. Debian/Ubuntu: libgtk-3-0 (or libgtk-3-0t64) and libsecret-1-0.
-Fedora: gtk3 and libsecret. libsecret holds the database key in the desktop
-keyring, so the app cannot start without it.
+Requires glibc $GLIBC or newer, GTK 3, libsecret, libEGL and libGLESv2 at runtime.
+Debian/Ubuntu: libgtk-3-0 (or libgtk-3-0t64), libsecret-1-0, libegl1 and
+libgles2. Fedora: gtk3, libsecret, libglvnd-egl and libglvnd-gles. libsecret
+holds the database key in the desktop keyring, so the app cannot start without
+it.
 
 To add a menu entry, copy $APP_ID.desktop into
 ~/.local/share/applications/ and set Exec= to the absolute path of ./sielto,
@@ -246,8 +259,9 @@ APPRUN
   APPIMAGE_FILE="$OUT/sielto-app-$VERSION+$BUILD-x86_64.AppImage"
   # --appimage-extract-and-run: CI runners have no FUSE to mount the tool.
   # stdout is noise; stderr is kept, or a failure here has no explanation.
-  ARCH=x86_64 appimagetool --appimage-extract-and-run "$APPDIR" "$APPIMAGE_FILE" \
-    >/dev/null
+  ARCH=x86_64 appimagetool --appimage-extract-and-run \
+    ${APPIMAGE_RUNTIME:+--runtime-file "$APPIMAGE_RUNTIME"} \
+    "$APPDIR" "$APPIMAGE_FILE" >/dev/null
   echo "AppImage $(basename "$APPIMAGE_FILE")"
 else
   echo "AppImage skipped: appimagetool not found" >&2

@@ -41,7 +41,7 @@ class _FakeApi extends NagerHolidayApi {
   }
 }
 
-/// Holiday resolution order: cache, bundle, network.
+/// Holiday resolution order: bundle, cache, network.
 void main() {
   late AppDatabase db;
   late HolidayRepository holidays;
@@ -73,7 +73,7 @@ void main() {
   );
 
   group('sources', () {
-    test('the cache is used and nothing else is consulted', () async {
+    test('a cached year is not fetched again', () async {
       await holidays.store('DE', 2026, <CalendarDate>[d('2026-01-01')]);
       final _FakeApi api = _FakeApi(<String, Map<int, List<CalendarDate>>>{
         'DE': <int, List<CalendarDate>>{
@@ -105,6 +105,21 @@ void main() {
       expect(api.calls, 0);
       expect(resolved.isComplete, isTrue);
       expect(await holidays.has('DE', 2026), isTrue);
+    });
+
+    test('corrected shipped data replaces what was cached', () async {
+      await holidays.store('DE', 2026, <CalendarDate>[d('2026-05-01')]);
+
+      final ResolvedCalendar resolved = await serviceWith(
+        bundle: <String, Map<int, List<CalendarDate>>>{
+          'DE': <int, List<CalendarDate>>{
+            2026: <CalendarDate>[d('2026-05-04')],
+          },
+        },
+      ).resolve(countryCode: 'DE', years: <int>{2026}, mayFetch: false);
+
+      expect(resolved.calendar.isDayOff(d('2026-05-04')), isTrue);
+      expect(resolved.calendar.isDayOff(d('2026-05-01')), isFalse);
     });
 
     test('a region is resolved and cached apart from its country', () async {

@@ -40,9 +40,8 @@ void main() {
       final ProviderContainer container = ProviderContainer(
         overrides: <Override>[
           currentSpaceProvider.overrideWithValue(space),
-          spacePeriodsProvider.overrideWith(
-            (Ref ref) =>
-                Stream<List<BudgetPeriod>>.value(const <BudgetPeriod>[]),
+          spacePeriodsProvider.overrideWithValue(
+            const AsyncData<List<BudgetPeriod>>(<BudgetPeriod>[]),
           ),
           highLoadThresholdProvider.overrideWith((Ref ref) async => null),
           // Each year knows only its own holidays.

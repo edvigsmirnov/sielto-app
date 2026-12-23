@@ -7,12 +7,16 @@ import 'package:sielto/core/format/money_input.dart';
 /// Groups thousands as an amount is typed and keeps the caret after the same
 /// digit. A typed `.` or `,` starts the cents.
 class AmountFormatter extends TextInputFormatter {
-  AmountFormatter(String locale)
+  AmountFormatter(String locale, {this.cents = true})
     : _whole = NumberFormat.decimalPattern(locale),
       _decimal = NumberFormat.decimalPattern(locale).symbols.DECIMAL_SEP;
 
   static const int maxWholeDigits = 12;
   static const int maxFractionDigits = 2;
+
+  /// False refuses typed cents. Cents the text already has, such as after a
+  /// change of the currency, stay editable.
+  final bool cents;
 
   final NumberFormat _whole;
   final String _decimal;
@@ -34,8 +38,14 @@ class AmountFormatter extends TextInputFormatter {
     final String after = newValue.text;
     if (before == after) return newValue;
 
-    final int prefix = _commonPrefix(before, after);
-    final int suffix = _commonSuffix(before, after, prefix);
+    // An edit ends at the caret, so the text behind it is the old text.
+    final TextSelection caret = newValue.selection;
+    final String behind = caret.isValid ? after.substring(caret.end) : '';
+    final int suffix = before.endsWith(behind) ? behind.length : 0;
+    final int prefix = _commonPrefix(
+      before.substring(0, before.length - suffix),
+      after.substring(0, after.length - suffix),
+    );
     final String removed = before.substring(prefix, before.length - suffix);
     final String inserted = after.substring(prefix, after.length - suffix);
 
@@ -57,6 +67,7 @@ class AmountFormatter extends TextInputFormatter {
     final String units = head + typed + tail;
     final int point = units.indexOf('.');
     if (point != units.lastIndexOf('.')) return oldValue;
+    if (!cents && point >= 0 && !_units(before).contains('.')) return oldValue;
     final String whole = point < 0 ? units : units.substring(0, point);
     final String? fraction = point < 0 ? null : units.substring(point + 1);
     if (whole.length > maxWholeDigits) return oldValue;
@@ -125,15 +136,6 @@ class AmountFormatter extends TextInputFormatter {
     final int limit = min(a.length, b.length);
     int i = 0;
     while (i < limit && a[i] == b[i]) {
-      i++;
-    }
-    return i;
-  }
-
-  static int _commonSuffix(String a, String b, int prefix) {
-    final int limit = min(a.length, b.length) - prefix;
-    int i = 0;
-    while (i < limit && a[a.length - 1 - i] == b[b.length - 1 - i]) {
       i++;
     }
     return i;

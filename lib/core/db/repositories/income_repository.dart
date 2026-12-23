@@ -287,6 +287,7 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
     String? budgetPeriodId,
     String? notes,
     bool isPaid = false,
+    CalendarDate? actualDate,
     String? id,
     bool generated = false,
   }) async {
@@ -306,6 +307,7 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
             budgetPeriodId: Value<String?>(budgetPeriodId),
             notes: Value<String?>(notes),
             isPaid: Value<bool>(isPaid),
+            actualDate: Value<CalendarDate?>(actualDate),
             syncStatus: const Value<SyncStatus>(SyncStatus.pending),
             lastModifiedBy: Value<String?>(s.author),
             clientEditedAt: generated ? SyncedRepository.generated : s.editedAt,
@@ -335,7 +337,9 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
       if (protected || !FreezeEvaluator.onlyAppends(row?.notes, notes.value)) {
         await _freeze.refuseIfFrozen(row?.budgetPeriodId);
       }
-      if (expectedDate.present && row != null) {
+      if (expectedDate.present &&
+          row != null &&
+          expectedDate.value != row.expectedDate) {
         await _deadline.refuseIfBeyondDeadline(row.spaceId, expectedDate.value);
       }
     }
@@ -363,13 +367,18 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
     db.incomes,
   )..where(($IncomesTable t) => t.recurrenceRuleId.equals(ruleId))).get();
 
-  Future<int> setPeriod(String id, String? periodId) {
-    return (db.update(
-      db.incomes,
-    )..where(($IncomesTable t) => t.id.equals(id))).write(
-      stamped(IncomesCompanion(budgetPeriodId: Value<String?>(periodId))),
-    );
-  }
+  /// Files the income by its date. Every device derives the same period, so
+  /// this is no edit of the user's: it keeps the time of the last edit and
+  /// never wins over another member's change.
+  Future<int> rebind(String id, String? periodId) =>
+      (db.update(
+        db.incomes,
+      )..where(($IncomesTable t) => t.id.equals(id))).write(
+        IncomesCompanion(
+          budgetPeriodId: Value<String?>(periodId),
+          syncStatus: const Value<SyncStatus>(SyncStatus.pending),
+        ),
+      );
 
   /// Unreceived occurrences dated [from] or later, outside frozen periods.
   Future<int> updateFutureAmounts(

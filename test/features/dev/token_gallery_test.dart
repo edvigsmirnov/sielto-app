@@ -1,77 +1,34 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
-import 'package:sielto/core/l10n/pseudo_asset_loader.dart';
 import 'package:sielto/core/l10n/pseudolocalize.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/features/dev/token_gallery_page.dart';
 
-/// Reads dictionaries from disk: rootBundle loads never complete after the
-/// first widget test in a file.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 void main() {
   late LocalSettings settings;
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    // Fresh store per test.
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
   });
 
   Widget harness({
     ThemeMode mode = ThemeMode.light,
     Locale locale = AppLocales.en,
   }) {
-    return EasyLocalization(
-      supportedLocales: AppLocales.supported,
-      path: AppLocales.path,
-      fallbackLocale: AppLocales.fallback,
-      startLocale: locale,
-      saveLocale: false,
-      ignorePluralRules: false,
-      assetLoader: const PseudoAssetLoader(base: _FileAssetLoader()),
-      child: ProviderScope(
-        overrides: [localSettingsProvider.overrideWithValue(settings)],
-        child: Builder(
-          builder: (BuildContext context) => MaterialApp(
-            theme: SageTheme.light,
-            darkTheme: SageTheme.dark,
-            themeMode: mode,
-            locale: context.locale,
-            supportedLocales: context.supportedLocales,
-            localizationsDelegates: context.localizationDelegates,
-            // Holds the loader still so pumpAndSettle can settle.
-            builder: (BuildContext context, Widget? child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(disableAnimations: true),
-              child: child!,
-            ),
-            home: const TokenGalleryPage(),
-          ),
-        ),
-      ),
+    return testApp(
+      locale: locale,
+      darkTheme: SageTheme.dark,
+      themeMode: mode,
+      disableAnimations: true,
+      overrides: [localSettingsProvider.overrideWithValue(settings)],
+      home: const TokenGalleryPage(),
     );
   }
 

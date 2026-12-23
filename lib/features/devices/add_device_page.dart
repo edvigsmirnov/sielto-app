@@ -76,8 +76,13 @@ class _AddDevicePageState extends ConsumerState<AddDevicePage> {
 
   Future<void> _answer({required bool allow}) async {
     final LinkClaim? claim = _claim;
-    if (claim == null) return;
-    if (allow && !await confirmIdentity(context, ref)) return;
+    // The server takes one answer; a second tap would report it as expired.
+    if (claim == null || _stage != _Stage.asking) return;
+    setState(() => _stage = _Stage.loading);
+    if (allow && !await confirmIdentity(context, ref)) {
+      if (mounted) setState(() => _stage = _Stage.asking);
+      return;
+    }
     final bool answered = await ref
         .read(syncProvider.notifier)
         .answerClaim(claim, allow: allow);

@@ -5,7 +5,8 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:meta/meta.dart';
 
-/// Argon2id: a slow profile for the Recovery Key, a fast one for the PIN.
+/// Argon2id: a slow profile for the Recovery Key and the database password, a
+/// fast one for the PIN.
 abstract final class Kdf {
   static const int saltLength = 16;
 
@@ -14,7 +15,7 @@ abstract final class Kdf {
   static bool cheap = false;
 
   /// m=64 MiB, t=3, p=4.
-  static Future<Uint8List> recoveryKey(String passphrase, List<int> salt) =>
+  static Future<Uint8List> passphrase(String passphrase, List<int> salt) =>
       _derive(passphrase, salt, memory: 64 * 1024, iterations: 3, lanes: 4);
 
   /// m=19 MiB, t=2, p=1.

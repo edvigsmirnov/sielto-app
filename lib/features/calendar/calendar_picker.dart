@@ -118,14 +118,22 @@ class _GrainPickerState extends State<_GrainPicker> {
         ),
         const SizedBox(height: SageSpace.sm),
         if (widget.weeks)
-          for (final CalendarDate monday in _weeksOf(_page))
-            _Choice(
-              label:
-                  '${dates.dayMonth(monday)} – '
-                  '${dates.dayMonth(monday.addDays(6))}',
-              isSelected: widget.selected.startOfWeek == monday,
-              onTap: () => Navigator.of(context).pop(monday),
-            )
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                children: <Widget>[
+                  for (final CalendarDate monday in _weeksOf(_page))
+                    _Choice(
+                      label:
+                          '${dates.dayMonth(monday)} – '
+                          '${dates.dayMonth(monday.addDays(6))}',
+                      isSelected: widget.selected.startOfWeek == monday,
+                      onTap: () => Navigator.of(context).pop(monday),
+                    ),
+                ],
+              ),
+            ),
+          )
         else
           GridView.count(
             crossAxisCount: 3,
@@ -190,16 +198,21 @@ class _Choice extends StatelessWidget {
       child: Material(
         color: isSelected ? sage.accent : Colors.transparent,
         borderRadius: BorderRadius.circular(SageRadius.chip),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(SageRadius.chip),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: SageSpace.sm),
-            child: Center(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: isSelected ? sage.accentOn : sage.ink),
+        child: Semantics(
+          button: true,
+          selected: isSelected,
+          inMutuallyExclusiveGroup: true,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(SageRadius.chip),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: SageSpace.sm),
+              child: Center(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: isSelected ? sage.accentOn : sage.ink),
+                ),
               ),
             ),
           ),

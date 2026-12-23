@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -20,15 +21,13 @@ void main() {
       expect(DatabaseKey.generate(), isNot(DatabaseKey.generate()));
     });
 
-    test('survives base64', () {
-      final DatabaseKey key = DatabaseKey.generate();
-      expect(DatabaseKey.fromBase64(key.toBase64()), key);
-    });
-
     test('never prints its material', () {
       final DatabaseKey key = DatabaseKey.generate();
       expect(key.toString(), 'DatabaseKey(32 bytes)');
-      expect(key.toString(), isNot(contains(key.toBase64().substring(0, 6))));
+      expect(
+        key.toString(),
+        isNot(contains(base64Encode(key.bytes).substring(0, 6))),
+      );
     });
 
     test('renders the raw-key pragma literal', () {

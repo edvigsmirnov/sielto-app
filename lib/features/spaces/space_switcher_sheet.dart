@@ -61,6 +61,32 @@ class ChooseSpacePage extends StatelessWidget {
   );
 }
 
+/// In place of the shell when the open Space needs a newer app. The other
+/// Spaces stay within reach.
+class NewerSpacePage extends StatelessWidget {
+  const NewerSpacePage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.sage.surface,
+    appBar: sageAppBar(context, title: Text(tr('space.choose'))),
+    body: Readable(
+      maxWidth: 560,
+      child: Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.all(SageSpace.gutter),
+            child: Text(tr('space.needsNewerApp')),
+          ),
+          const Expanded(
+            child: _SpaceSwitcher(heading: false, settings: false),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _SpaceSwitcher extends ConsumerStatefulWidget {
   const _SpaceSwitcher({this.heading = true, this.settings = true});
 
@@ -121,6 +147,15 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
               onChanged: (String value) => setState(() => _query = value),
             ),
             const SizedBox(height: SageSpace.md),
+            if (shown.isEmpty && spaces.isNotEmpty)
+              Center(
+                heightFactor: 2,
+                child: Text(
+                  tr('space.noneFound'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
@@ -137,6 +172,7 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
             ),
             if (archived.isNotEmpty)
               ExpansionTile(
+                initiallyExpanded: spaces.isEmpty,
                 tilePadding: EdgeInsets.zero,
                 shape: const Border(),
                 collapsedShape: const Border(),
@@ -250,6 +286,9 @@ class _SpaceRow extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       onTap: onOpen,
+      // For screen readers; the avatar's ring and the weight show it.
+      selected: isCurrent,
+      selectedColor: sage.ink,
       leading: SpaceAvatar(
         spaceId: space.id,
         title: space.title,
@@ -291,7 +330,7 @@ class _SpaceRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (coverage != null) ...<Widget>[
-            CoverageDot(coverage!, size: 10),
+            CoverageDot(coverage!),
             const SizedBox(width: SageSpace.md),
           ],
           // Opens that Space's settings without switching.

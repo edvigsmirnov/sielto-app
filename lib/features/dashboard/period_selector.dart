@@ -77,7 +77,7 @@ class PeriodSelector extends ConsumerWidget {
                   children: <Widget>[
                     Flexible(
                       child: Text(
-                        _label(current, dates),
+                        _label(current, dates, today),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
@@ -122,9 +122,10 @@ class PeriodSelector extends ConsumerWidget {
     onJump?.call(period);
   }
 
-  String _label(BudgetPeriod period, DateLabels dates) {
+  String _label(BudgetPeriod period, DateLabels dates, CalendarDate today) {
+    final String start = dates.dayMonth(period.startDate, reference: today);
     final CalendarDate? end = period.endDate;
-    if (end == null) return dates.dayMonth(period.startDate);
-    return '${dates.dayMonth(period.startDate)} — ${dates.dayMonth(end)}';
+    if (end == null) return start;
+    return '$start — ${dates.dayMonth(end, reference: today)}';
   }
 }

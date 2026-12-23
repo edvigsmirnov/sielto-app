@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:meta/meta.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/holiday_repository.dart';
@@ -27,8 +28,8 @@ class ResolvedCalendar {
 /// The holiday cache row: the region when one is chosen, else the country.
 String cacheKey(String countryCode, String? region) => region ?? countryCode;
 
-/// Builds the working-day calendar. Holidays come from the cache, then the
-/// bundle, then the network. Missing years are reported, not hidden.
+/// Builds the working-day calendar. Holidays come from the bundle, then the
+/// cache, then the network. Missing years are reported, not hidden.
 class HolidayService {
   const HolidayService({
     required this.holidays,
@@ -68,17 +69,20 @@ class HolidayService {
     final String key = cacheKey(countryCode, region);
     final Set<int> missing = <int>{};
     for (final int year in years) {
-      if (await holidays.has(key, year)) continue;
-
       final List<CalendarDate>? bundled = await bundle.datesFor(
         countryCode,
         year,
         region: region,
       );
+      final List<CalendarDate>? cached = await holidays.cached(key, year);
       if (bundled != null) {
-        await holidays.store(key, year, bundled);
+        // An update of the app may correct a year stored earlier.
+        if (cached == null || !setEquals(cached.toSet(), bundled.toSet())) {
+          await holidays.store(key, year, bundled);
+        }
         continue;
       }
+      if (cached != null) continue;
 
       if (!mayFetch) {
         missing.add(year);

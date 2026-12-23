@@ -22,10 +22,13 @@ abstract final class DeviceRegion {
   static String numberLocale(Locale language) {
     final String? country = _locale?.countryCode;
     if (country == null) return language.toString();
+    final String? regionLanguage = regionDefaults[country]?.$1;
     final List<String> candidates = <String>[
       '${language.languageCode}_$country',
       '${_locale!.languageCode}_$country',
-      ?regionDefaults[country]?.$1,
+      '${regionLanguage}_$country',
+      ?regionNumberLocales[country],
+      ?regionLanguage,
     ];
     return candidates.firstWhere(
       _writesLatinDigits,

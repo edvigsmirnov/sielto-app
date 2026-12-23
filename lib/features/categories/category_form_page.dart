@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,15 +92,15 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
       );
     } else {
       // The title is editable only while no visible payment uses the category.
-      await repo.updateAppearance(
+      final bool renamed =
+          (_canRename ?? false) && _title.text.trim() != existing.shownTitle;
+      await repo.edit(
         existing.id,
-        color: Value<String?>(_color),
-        icon: Value<String?>(_icon),
-        expenseType: Value<ExpenseType>(_type),
+        newTitle: renamed ? _title.text : null,
+        color: _color,
+        icon: _icon,
+        expenseType: _type,
       );
-      if ((_canRename ?? false) && _title.text.trim() != existing.shownTitle) {
-        await repo.rename(existing.id, _title.text);
-      }
     }
   }
 

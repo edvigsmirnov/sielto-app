@@ -39,6 +39,23 @@ void main() {
     }
   });
 
+  test('a file from a newer app is refused and keeps its version', () async {
+    const int newer = AppDatabase.currentSchemaVersion + 1;
+    final InitializedSchema schema = await verifier.schemaAt(
+      AppDatabase.currentSchemaVersion,
+    );
+    schema.rawDatabase.execute('PRAGMA user_version = $newer');
+    final AppDatabase db = AppDatabase(schema.newConnection());
+    addTearDown(db.close);
+
+    await expectLater(
+      db.customSelect('SELECT 1').get(),
+      throwsA(isA<StateError>()),
+    );
+    expect(db.isFromNewerApp, isTrue);
+    expect(schema.rawDatabase.userVersion, newer);
+  });
+
   test('upgrading from v1 creates the indexes v2 added', () async {
     // Snapshots carry no indexes, so this checks it directly.
     final InitializedSchema schema = await verifier.schemaAt(1);

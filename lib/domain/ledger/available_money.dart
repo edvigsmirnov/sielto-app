@@ -109,11 +109,4 @@ class BudgetContext {
     if (deadline == null || !deadlineIsHard) return const <LedgerEntry>[];
     return entries.where((LedgerEntry e) => e.date.isAfter(deadline)).toList();
   }
-
-  /// A soft deadline never blocks input.
-  bool acceptsEntryOn(CalendarDate date) {
-    final CalendarDate? deadline = deadlineDate;
-    if (deadline == null || !deadlineIsHard) return true;
-    return !date.isAfter(deadline);
-  }
 }

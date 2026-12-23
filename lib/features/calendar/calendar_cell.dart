@@ -41,8 +41,8 @@ List<String> describeTotals(DayTotals? totals, MoneyFormat money) => <String>[
     tr('calendar.legend.noAmount'),
 ];
 
-/// A day cell's tap, long-press and spoken [label]. The menu opens at the
-/// finger, or mid-cell for a screen reader.
+/// A day cell's tap, long-press and spoken [label]. A right-click counts as a
+/// long press.
 class DayCellTap extends StatefulWidget {
   const DayCellTap({
     required this.label,
@@ -57,7 +57,7 @@ class DayCellTap extends StatefulWidget {
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
-  final ValueChanged<Offset> onHold;
+  final VoidCallback onHold;
   final double radius;
   final Widget child;
 
@@ -73,14 +73,10 @@ class _DayCellTapState extends State<DayCellTap> {
     final String label = widget.label;
     final bool isSelected = widget.isSelected;
     final VoidCallback onTap = widget.onTap;
-    final ValueChanged<Offset> onHold = widget.onHold;
     final double radius = widget.radius;
-    Offset? down;
     void hold() {
       HapticFeedback.mediumImpact();
-      final RenderBox box = context.findRenderObject()! as RenderBox;
-      onHold(down ?? box.localToGlobal(box.size.center(Offset.zero)));
-      down = null;
+      widget.onHold();
     }
 
     return Semantics(
@@ -92,12 +88,8 @@ class _DayCellTapState extends State<DayCellTap> {
       onLongPress: hold,
       child: InkWell(
         onTap: onTap,
-        onTapDown: (TapDownDetails d) => down = d.globalPosition,
         onLongPress: hold,
-        onSecondaryTapUp: (TapUpDetails d) {
-          down = d.globalPosition;
-          hold();
-        },
+        onSecondaryTapUp: (TapUpDetails _) => hold(),
         onHover: (bool hover) => setState(() => _hover = hover),
         borderRadius: BorderRadius.circular(radius),
         // Over the cell's own background, which hides the ink below it.

@@ -22,6 +22,10 @@ class Posted<T> extends Notifier<List<T>> {
 final NotifierProvider<Posted<Activity>, List<Activity>> activityProvider =
     NotifierProvider<Posted<Activity>, List<Activity>>(Posted<Activity>.new);
 
+/// Titles of the payments that lost the period chosen for them.
+final NotifierProvider<Posted<String>, List<String>> releasedPinsProvider =
+    NotifierProvider<Posted<String>, List<String>>(Posted<String>.new);
+
 typedef RemoteEdit = ({String spaceId, DateTime at});
 
 class RemoteEditController extends Notifier<RemoteEdit?> {
@@ -37,8 +41,11 @@ final NotifierProvider<RemoteEditController, RemoteEdit?> remoteEditProvider =
       RemoteEditController.new,
     );
 
-/// Conflicts always show. Other changes show for the open Space unless it is
-/// quiet, one by one or as a count.
+/// More conflicts than this show as a count: each message stays for 5 s.
+const int _conflictsOneByOne = 3;
+
+/// Conflicts always show, one by one or as a count. Other changes show for the
+/// open Space unless it is quiet, one by one or as a count.
 void showActivity(
   BuildContext context,
   WidgetRef ref,
@@ -65,13 +72,25 @@ void showActivity(
     ),
   );
 
-  for (final Activity a in batch) {
-    final RemoteChange c = a.change;
-    final ConflictKind? conflict = c.conflict;
-    if (conflict == null) continue;
+  final List<Activity> conflicts = <Activity>[
+    for (final Activity a in batch)
+      if (a.change.conflict != null) a,
+  ];
+  if (conflicts.length > _conflictsOneByOne) {
     toast(
       tr(
-        'activity.${conflict.name}',
+        'activity.manyConflicts',
+        namedArgs: <String, String>{'count': '${conflicts.length}'},
+      ),
+      null,
+    );
+    conflicts.clear();
+  }
+  for (final Activity a in conflicts) {
+    final RemoteChange c = a.change;
+    toast(
+      tr(
+        'activity.${c.conflict!.name}',
         namedArgs: <String, String>{
           'title': c.title,
           'who': nameOf(a),

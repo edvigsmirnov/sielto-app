@@ -11,7 +11,7 @@ import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/shell/app_header.dart';
 import 'package:sielto/features/spaces/space_avatar.dart';
 
-/// Above the wide layouts: the Space, its period, Space settings, profile.
+/// Above the wide layouts: the Space, its period and the profile.
 class ColumnsBar extends ConsumerWidget {
   const ColumnsBar({
     required this.onOpen,

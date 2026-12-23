@@ -79,12 +79,12 @@ void main() {
     );
   });
 
-  test('a missing envelope is reported separately', () async {
+  test('a missing envelope beside a database is reported separately', () async {
     await manager().resolve();
     manager().envelopeAFile.deleteSync();
 
     expect(
-      manager().resolve(),
+      manager().resolve(firstRun: false),
       throwsA(
         isA<DatabaseKeyUnavailable>().having(
           (DatabaseKeyUnavailable e) => e.reason,
@@ -94,6 +94,20 @@ void main() {
       ),
     );
   });
+
+  test(
+    'without a database, a key left by an earlier install is replaced',
+    () async {
+      await manager().resolve();
+      final List<int> earlier = (await keyStore.read())!.toList();
+      manager().envelopeAFile.deleteSync();
+
+      final DatabaseKey key = await manager().resolve();
+
+      expect(await manager().resolve(), key);
+      expect((await keyStore.read())!.toList(), isNot(earlier));
+    },
+  );
 
   test('a corrupted envelope is reported as unreadable', () async {
     await manager().resolve();

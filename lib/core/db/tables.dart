@@ -40,7 +40,7 @@ class Spaces extends Table {
   /// Defines "today" for every member.
   TextColumn get timezone => text()();
 
-  /// Frozen after the first record.
+  /// Only a label: a change converts no amounts.
   TextColumn get currencyCode => text().named('currency_code')();
 
   /// 0 disables invites; null means no limit.

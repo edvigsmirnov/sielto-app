@@ -9,11 +9,15 @@ class DriveSnapshot {
     required this.id,
     required this.createdAt,
     required this.size,
+    required this.device,
   });
 
   final String id;
   final DateTime createdAt;
   final int size;
+
+  /// The device that made it; null on a snapshot without the mark.
+  final String? device;
 }
 
 class DriveException implements Exception {
@@ -25,13 +29,15 @@ class DriveException implements Exception {
   String toString() => 'DriveException: HTTP $status';
 }
 
-/// Snapshots in Drive's hidden app folder, newest first.
+/// Snapshots in Drive's hidden app folder, newest first. Every device of the
+/// Google account writes to the same folder.
 class DriveBackups {
   const DriveBackups(this.client);
 
   static const String scope = 'https://www.googleapis.com/auth/drive.appdata';
   static const int keep = 7;
 
+  static const String _device = 'device';
   static const String _api = 'https://www.googleapis.com/drive/v3';
 
   /// Authorized for [scope].
@@ -50,7 +56,7 @@ class DriveBackups {
         Uri.parse('$_api/files').replace(
           queryParameters: <String, String>{
             'spaces': 'appDataFolder',
-            'fields': 'files(id,createdTime,size)',
+            'fields': 'files(id,createdTime,size,appProperties)',
             'orderBy': 'createdTime desc',
             'pageSize': '100',
           },
@@ -64,6 +70,9 @@ class DriveBackups {
           id: f['id']! as String,
           createdAt: DateTime.parse(f['createdTime']! as String),
           size: int.tryParse(f['size'] as String? ?? '') ?? 0,
+          device:
+              (f['appProperties'] as Map<String, Object?>?)?[_device]
+                  as String?,
         ),
     ];
   }
@@ -76,8 +85,13 @@ class DriveBackups {
     return response.bodyBytes;
   }
 
-  /// Uploads [bytes], then deletes all but the newest [keep].
-  Future<void> upload(Uint8List bytes, DateTime now) async {
+  /// Uploads [bytes], then deletes all but the newest [keep] of [device].
+  /// Throws only when the upload fails.
+  Future<void> upload(
+    Uint8List bytes,
+    DateTime now, {
+    required String device,
+  }) async {
     const String boundary = 'sielto-backup-boundary';
     final String stamp = now.toUtc().toIso8601String().replaceAll(':', '-');
     final List<int> body = <int>[
@@ -87,6 +101,7 @@ class DriveBackups {
         '${jsonEncode(<String, Object>{
           'name': 'sielto_$stamp.${BackupFile.extension}',
           'parents': <String>['appDataFolder'],
+          'appProperties': <String, String>{_device: device},
         })}\r\n'
         '--$boundary\r\n'
         'Content-Type: application/octet-stream\r\n\r\n',
@@ -106,9 +121,15 @@ class DriveBackups {
         body: body,
       ),
     );
-    final List<DriveSnapshot> all = await list();
-    for (final DriveSnapshot old in all.skip(keep)) {
-      _check(await client.delete(Uri.parse('$_api/files/${old.id}')));
+    try {
+      final Iterable<DriveSnapshot> own = (await list()).where(
+        (DriveSnapshot s) => s.device == device,
+      );
+      for (final DriveSnapshot old in own.skip(keep)) {
+        _check(await client.delete(Uri.parse('$_api/files/${old.id}')));
+      }
+    } on Exception {
+      // The snapshot is stored; the next upload deletes what is left over.
     }
   }
 

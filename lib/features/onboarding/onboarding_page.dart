@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/character_limit.dart';
 import 'package:sielto/core/ui/choice_field.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/form_fields.dart';
@@ -41,6 +42,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   int _page = 0;
   bool _forward = true;
 
+  final SpaceDraft _firstSpace = SpaceDraft();
+
   final GlobalKey _welcome = GlobalKey();
 
   /// Snapshot of the welcome screen while it scatters.
@@ -50,6 +53,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
   @override
   void dispose() {
     _leaving?.dispose();
+    _firstSpace.dispose();
     super.dispose();
   }
 
@@ -75,7 +79,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     _page = page;
   });
 
-  void _next() => _go(_page + 1);
+  /// A second tap reaches [page] when the step has already left, and then
+  /// changes nothing.
+  void _leave(int page) {
+    if (page == _page) _go(page + 1);
+  }
 
   /// Narrow, steps slide sideways; wide, the card changes in place.
   Widget _transition(Widget child, Animation<double> animation) {
@@ -113,15 +121,17 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 
     final ui.Image? leaving = _leaving;
     final List<Widget> pages = <Widget>[
-      _ProfileStep(stepCount: _stepCount, onContinue: _next),
-      if (_protectStep) _ProtectStep(stepCount: _stepCount, onContinue: _next),
+      _ProfileStep(stepCount: _stepCount, onContinue: () => _leave(0)),
+      if (_protectStep)
+        _ProtectStep(stepCount: _stepCount, onContinue: () => _leave(1)),
       _RecoveryKeyStep(
         step: _stepCount - 1,
         stepCount: _stepCount,
-        onContinue: _next,
+        onContinue: () => _leave(_stepCount - 2),
       ),
       SpaceFormPage(
         isFirstSpace: true,
+        draft: _firstSpace,
         step: _stepCount,
         stepCount: _stepCount,
       ),
@@ -177,7 +187,8 @@ class _ProfileStepState extends ConsumerState<_ProfileStep> {
   );
   String? _currency;
   bool _restoreOpen = false;
-  bool _updateChecks = false;
+  late bool _updateChecks =
+      ref.read(localSettingsProvider).updateChecks ?? false;
 
   @override
   void dispose() {
@@ -189,7 +200,7 @@ class _ProfileStepState extends ConsumerState<_ProfileStep> {
     await ref.read(nameProvider.notifier).set(_name.text);
     await ref.read(localSettingsProvider).setCurrencyCode(currency);
     await ref.read(updateProvider.notifier).setEnabled(value: _updateChecks);
-    widget.onContinue();
+    if (mounted) widget.onContinue();
   }
 
   @override
@@ -219,6 +230,8 @@ class _ProfileStepState extends ConsumerState<_ProfileStep> {
           child: TextField(
             controller: _name,
             maxLength: TextLimits.name,
+            inputFormatters: nameLimit,
+            buildCounter: characterCounter(_name),
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(hintText: tr('onboarding.nameHint')),
           ),

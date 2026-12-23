@@ -4,11 +4,11 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pub_semver/pub_semver.dart';
+import 'package:sielto/core/network/timed_client.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/update/update_service.dart';
@@ -73,10 +73,11 @@ class UpdateController extends Notifier<UpdateState> {
     );
   }
 
+  /// Returns once the answer is stored; the check it starts runs on.
   Future<void> setEnabled({required bool value}) async {
     await _settings.setUpdateChecks(value: value);
     state = state.copyWith(enabled: value);
-    if (value) await _autoCheck();
+    unawaited(_autoCheck());
   }
 
   Future<void> dismiss(Release release) async {
@@ -89,7 +90,7 @@ class UpdateController extends Notifier<UpdateState> {
   Future<void> check() async {
     if (state.checking || ref.read(offlineModeProvider)) return;
     state = state.copyWith(checking: true, failed: false);
-    final http.Client client = http.Client();
+    final TimedClient client = TimedClient();
     try {
       final Version current = Version.parse(
         (await ref.read(appVersionProvider.future)).version,
@@ -174,12 +175,14 @@ class UpdateDownloadController extends Notifier<double?> {
   double? build() => null;
 
   /// Downloads into the cache and hands the APK to the installer. False
-  /// when the download or the hand-over failed.
+  /// when the download or the hand-over failed, and in fully offline mode.
   Future<bool> install(Release release) async {
     final Uri? apk = release.apk;
-    if (apk == null || state != null) return false;
+    if (apk == null || state != null || ref.read(offlineModeProvider)) {
+      return false;
+    }
     state = 0;
-    final http.Client client = http.Client();
+    final TimedClient client = TimedClient();
     try {
       final File file = File(
         p.join((await getTemporaryDirectory()).path, 'updates', 'sielto.apk'),

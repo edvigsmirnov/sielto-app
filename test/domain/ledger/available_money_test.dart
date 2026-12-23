@@ -27,7 +27,7 @@ LedgerEntry expense(
 
 void main() {
   group('income-driven', () {
-    test('available is the anchor plus arrived secondary inflows', () {
+    test('an empty period without a salary amount is not computable', () {
       final IncomeDrivenContext ctx = IncomeDrivenContext(
         anchorAmount: null,
         arrivedSecondary: Decimal.zero,
@@ -176,28 +176,6 @@ void main() {
       );
       expect(ctx.hasFund, isFalse);
       expect(ctx.toLedgerContext(), isNull);
-    });
-
-    test('a hard deadline refuses later entries', () {
-      final BudgetContext ctx = BudgetContext(
-        budgetTarget: m('2000'),
-        contributions: Decimal.zero,
-        entries: const <LedgerEntry>[],
-        deadlineDate: d('2026-08-15'),
-        deadlineIsHard: true,
-      );
-      expect(ctx.acceptsEntryOn(d('2026-08-15')), isTrue);
-      expect(ctx.acceptsEntryOn(d('2026-08-16')), isFalse);
-    });
-
-    test('a soft deadline never blocks input', () {
-      final BudgetContext ctx = BudgetContext(
-        budgetTarget: m('2000'),
-        contributions: Decimal.zero,
-        entries: const <LedgerEntry>[],
-        deadlineDate: d('2026-08-15'),
-      );
-      expect(ctx.acceptsEntryOn(d('2026-12-31')), isTrue);
     });
 
     test('pulling a deadline back marks entries, never deletes them', () {

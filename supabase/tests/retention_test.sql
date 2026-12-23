@@ -42,7 +42,9 @@ select is((select count(*)::int from payments
 select is((select min(due_date) from payments
   where space_id = '33333333-3333-4333-8333-333333333331'), current_date - 5,
   'a recent payment stays');
-select is((select count(*)::int from incomes), 0, 'old incomes leave as well');
+select is((select count(*)::int from incomes
+  where space_id = '33333333-3333-4333-8333-333333333331'), 0,
+  'old incomes leave as well');
 select is((select count(*)::int from payments
   where space_id = '33333333-3333-4333-8333-333333333332'), 2,
   'a Space waits for a member away 20 to 90 days');

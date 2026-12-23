@@ -1,10 +1,37 @@
+import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/freeze_guard.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/feed/feed_model.dart';
+import 'package:sielto/features/incomes/income_scope_dialog.dart';
 import 'package:sielto/features/payments/series_scope_dialog.dart';
+
+/// What the expense form fills in.
+typedef PaymentFields = ({
+  String title,
+  Decimal amount,
+  CalendarDate dueDate,
+  ExpenseType expenseType,
+  String? categoryId,
+  String? notes,
+  bool isPaid,
+});
+
+/// What the income form fills in. [actualDate] is null until received.
+typedef IncomeFields = ({
+  String title,
+  Decimal? amount,
+  CalendarDate expectedDate,
+  String? notes,
+  bool isReceived,
+  CalendarDate? actualDate,
+});
+
+/// The period an expense is filed under, and whether by hand.
+typedef PeriodPin = ({String periodId, PeriodAssignment assignment});
 
 /// Writes to a Feed record, payment or income alike.
 extension RecordWrites on Repositories {
@@ -30,6 +57,95 @@ extension RecordWrites on Repositories {
   Future<int> setRecordOrder(FeedRecord r, int order) => r.isIncome
       ? incomes.setSortOrder(r.id, order)
       : payments.update(r.id, sortOrder: Value<int>(order));
+
+  /// Adds one expense, filed under [pin] when given, else by its date.
+  Future<void> addPayment(
+    String spaceId,
+    PaymentFields fields, {
+    PeriodPin? pin,
+  }) => db.transaction(() async {
+    final Payment created = await payments.create(
+      spaceId: spaceId,
+      title: fields.title,
+      amount: fields.amount,
+      dueDate: fields.dueDate,
+      expenseType: fields.expenseType,
+      categoryId: fields.categoryId,
+      notes: fields.notes,
+      isPaid: fields.isPaid,
+    );
+    if (pin != null) await _pin(created.id, pin);
+  });
+
+  /// Saves [fields] over [before], all or nothing. [scope] carries what a
+  /// series shares to its other dates, [paidScope] the paid status.
+  Future<void> editPayment(
+    Payment before,
+    PaymentFields fields, {
+    SeriesScope scope = SeriesScope.thisOne,
+    StatusScope paidScope = StatusScope.thisOne,
+    PeriodPin? pin,
+  }) => db.transaction(() async {
+    if (scope != SeriesScope.thisOne) {
+      await payments.updateSeries(
+        before.groupRecurringId!,
+        from: scope == SeriesScope.allFuture ? before.dueDate : null,
+        title: Value<String>(fields.title),
+        amount: Value<Decimal>(fields.amount),
+        expenseType: Value<ExpenseType>(fields.expenseType),
+        categoryId: Value<String?>(fields.categoryId),
+        notes: Value<String?>(fields.notes),
+      );
+    }
+    // In every scope: the series update leaves out paid occurrences, and
+    // date, paid status and period belong to this one alone.
+    await payments.update(
+      before.id,
+      title: Value<String>(fields.title),
+      amount: Value<Decimal>(fields.amount),
+      dueDate: fields.dueDate == before.dueDate
+          ? const Value<CalendarDate>.absent()
+          : Value<CalendarDate>(fields.dueDate),
+      expenseType: Value<ExpenseType>(fields.expenseType),
+      categoryId: Value<String?>(fields.categoryId),
+      notes: Value<String?>(fields.notes),
+      isPaid: Value<bool>(fields.isPaid),
+    );
+    if (pin != null) await _pin(before.id, pin);
+    await spreadPaid(before, paidScope, paid: fields.isPaid);
+  });
+
+  Future<void> _pin(String paymentId, PeriodPin pin) =>
+      payments.setPeriod(paymentId, pin.periodId, assignment: pin.assignment);
+
+  /// Saves [fields] over [before], all or nothing. [scope] carries the amount
+  /// to the regular income and its later dates, [receivedScope] the received
+  /// status.
+  Future<void> editIncome(
+    Income before,
+    IncomeFields fields, {
+    IncomeScope scope = IncomeScope.thisOne,
+    StatusScope receivedScope = StatusScope.thisOne,
+  }) => db.transaction(() async {
+    await incomes.update(
+      before.id,
+      title: Value<String>(fields.title),
+      amount: Value<Decimal?>(fields.amount),
+      expectedDate: Value<CalendarDate>(fields.expectedDate),
+      notes: Value<String?>(fields.notes),
+      isPaid: Value<bool>(fields.isReceived),
+      actualDate: Value<CalendarDate?>(fields.actualDate),
+    );
+    await spreadReceived(before, receivedScope, received: fields.isReceived);
+    if (scope != IncomeScope.allFuture) return;
+    final String ruleId = before.recurrenceRuleId!;
+    await incomeRules.setAmount(ruleId, fields.amount);
+    await incomes.updateFutureAmounts(
+      ruleId,
+      fields.amount,
+      from: before.expectedDate,
+    );
+  });
 
   /// Gives the dates of [pivot]'s series that [scope] reaches its paid status.
   /// Frozen ones keep theirs.

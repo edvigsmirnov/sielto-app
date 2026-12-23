@@ -1,24 +1,22 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pub_semver/pub_semver.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/backup/backup_service.dart';
+import 'package:sielto/core/crypto/kdf.dart';
 import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/db/repositories/analytics_repository.dart';
 import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
-import 'package:sielto/core/l10n/pseudo_asset_loader.dart';
 import 'package:sielto/core/l10n/pseudolocalize.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
@@ -28,6 +26,7 @@ import 'package:sielto/core/update/update_service.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/analytics/analytics_page.dart';
+import 'package:sielto/features/analytics/category_breakdown_page.dart';
 import 'package:sielto/features/backup/backup_page.dart';
 import 'package:sielto/features/calendar/calendar_page.dart';
 import 'package:sielto/features/categories/categories_page.dart';
@@ -44,8 +43,10 @@ import 'package:sielto/features/onboarding/onboarding_page.dart';
 import 'package:sielto/features/onboarding/welcome_page.dart';
 import 'package:sielto/features/overdue/overdue.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
+import 'package:sielto/features/security/app_lock.dart';
 import 'package:sielto/features/security/decryption_failure_page.dart';
 import 'package:sielto/features/security/passphrase_page.dart';
+import 'package:sielto/features/security/pin_store.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/security/security_page.dart';
 import 'package:sielto/features/settings/about_page.dart';
@@ -58,18 +59,10 @@ import 'package:sielto/features/spaces/space_form_page.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
 import 'package:sielto/features/update/update_ui.dart';
 
+import '../support/test_app.dart';
+
 /// Tap targets, labels and contrast on every main screen, in both themes and
 /// at text scale 2.0.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
-
 void main() {
   late AppDatabase db;
   late LocalSettings settings;
@@ -77,10 +70,8 @@ void main() {
   late IncomeRecurrenceRule salary;
 
   setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
+    await initializeTestApp();
+    Kdf.cheap = true;
     PackageInfo.setMockInitialValues(
       appName: 'Sielto',
       packageName: 'dev.edvig.sielto',
@@ -91,8 +82,8 @@ void main() {
   });
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    settings = await freshSettings();
     db = inMemoryDatabase();
     final Repositories repos = Repositories(
       db: db,
@@ -147,56 +138,70 @@ void main() {
     ThemeData theme,
     double scale, {
     Locale locale = AppLocales.en,
-  }) => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: locale,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const PseudoAssetLoader(base: _FileAssetLoader()),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-        recoveryKeySetProvider.overrideWithBuild((_, _) => true),
-        keyManagerProvider.overrideWithValue(
-          DatabaseKeyManager(directory: Directory.systemTemp),
-        ),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: theme,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          builder: (BuildContext context, Widget? child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(scale),
-              disableAnimations: true,
-            ),
-            child: child!,
-          ),
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : page,
-          ),
-        ),
+  }) => testApp(
+    locale: locale,
+    theme: theme,
+    textScale: scale,
+    disableAnimations: true,
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+      recoveryKeySetProvider.overrideWithBuild((_, _) => true),
+      keyManagerProvider.overrideWithValue(
+        DatabaseKeyManager(directory: Directory.systemTemp),
       ),
-    ),
+    ],
+    home: WithSpace(page),
   );
 
+  Finder labelled(String label) => find.byWidgetPredicate(
+    (Widget w) =>
+        w is Text && (w.data == label || w.data == pseudolocalize(label)),
+  );
   Future<void> Function(WidgetTester) tap(String label) =>
-      (WidgetTester t) => t.tap(
-        find.byWidgetPredicate(
-          (Widget w) =>
-              w is Text && (w.data == label || w.data == pseudolocalize(label)),
-        ),
-      );
+      (WidgetTester t) => t.tap(labelled(label));
+  Future<void> waitFor(WidgetTester t, String label) => pumpUntil(
+    t,
+    () => labelled(label).evaluate().isNotEmpty,
+    awaited: '"$label"',
+  );
   Future<void> Function(WidgetTester) density(FeedDensity d) =>
       (WidgetTester _) => settings.setFeedDensity(d);
+
+  const String recoveryKey = 'ABCD-EFGH';
+  late Uint8List backupFile;
+  BackupService backups() => BackupService(
+    db: db,
+    clock: SpaceClock(timezone: 'UTC'),
+    userId: 'user-1',
+  );
+  Future<void> makeBackup(WidgetTester _) async =>
+      backupFile = await backups().sealed(recoveryKey);
+  Widget restorePage() => RestorePage(
+    bytes: backupFile,
+    conflictsOf: backups().conflicts,
+    onRestore: (_, _, _) async {},
+  );
+  Future<void> openBackup(WidgetTester t) async {
+    await t.enterText(find.byType(TextField), recoveryKey);
+    await t.pump();
+    await t.tap(find.byType(FilledButton));
+    await waitFor(t, space.title);
+  }
+
+  Future<void> lockWithPin(WidgetTester _) async {
+    await const PinStore().set('1234');
+    await settings.setAppLockEnabled(value: true);
+  }
+
+  Future<void> enterWrongPin(WidgetTester t) async {
+    for (int i = 0; i < pinMinLength; i++) {
+      await t.tap(find.text('0'));
+      await t.pump();
+    }
+    await t.tap(find.byIcon(Icons.check));
+    await waitFor(t, 'Wrong PIN');
+  }
 
   final Map<
     String,
@@ -240,6 +245,14 @@ void main() {
       then: tap('Year'),
     ),
     'analytics': (page: () => const AnalyticsPage(), before: null, then: null),
+    'analytics, one category': (
+      page: () => const CategoryBreakdownPage(
+        categoryKey: AnalyticsRepository.uncategorisedKey,
+        title: 'No category',
+      ),
+      before: null,
+      then: (WidgetTester t) => waitFor(t, 'Groceries'),
+    ),
     'settings': (page: () => const SettingsPage(), before: null, then: null),
     'space settings': (
       page: () => SpaceSettingsPage(space: space),
@@ -280,7 +293,28 @@ void main() {
       before: null,
       then: null,
     ),
+    'newer space': (
+      page: () => const NewerSpacePage(),
+      before: null,
+      then: null,
+    ),
     'backup': (page: () => const BackupPage(), before: null, then: null),
+    'restore': (page: restorePage, before: makeBackup, then: null),
+    'restore, choices': (
+      page: restorePage,
+      before: makeBackup,
+      then: openBackup,
+    ),
+    'app lock': (
+      page: () => const AppLockGate(child: SizedBox.shrink()),
+      before: lockWithPin,
+      then: (WidgetTester t) => waitFor(t, 'Enter your PIN'),
+    ),
+    'app lock, wrong PIN': (
+      page: () => const AppLockGate(child: SizedBox.shrink()),
+      before: lockWithPin,
+      then: enterWrongPin,
+    ),
     'security': (page: () => const SecurityPage(), before: null, then: null),
     'recovery key': (
       page: () => const RecoveryKeyPage(),
@@ -345,8 +379,32 @@ void main() {
       before: null,
       then: null,
     ),
+    'locked keyring': (
+      page: () => PassphrasePage(
+        firstRun: false,
+        canRecover: true,
+        onSubmit: (String _) async => true,
+        onRecover: (String _, String _) async => true,
+        onStartOver: () async {},
+        onRetryKeyring: () async {},
+      ),
+      before: null,
+      then: null,
+    ),
     'decryption failure': (
       page: () => DecryptionFailurePage(
+        onRetry: null,
+        canRecover: true,
+        onRecover: (String _) async => true,
+        onRestore: (BackupContents _, String _) async {},
+        onStartOver: () async {},
+      ),
+      before: null,
+      then: null,
+    ),
+    'unreadable key': (
+      page: () => DecryptionFailurePage(
+        onRetry: () async {},
         canRecover: true,
         onRecover: (String _) async => true,
         onRestore: (BackupContents _, String _) async {},
@@ -382,22 +440,20 @@ void main() {
         tester.view.devicePixelRatio = 2.625;
         addTearDown(tester.view.reset);
         final SemanticsHandle handle = tester.ensureSemantics();
-        Future<void> settle() async {
-          for (int i = 0; i < 20; i++) {
-            await tester.pump(const Duration(milliseconds: 50));
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-          }
-        }
 
         await tester.runAsync(() async {
           await before?.call(tester);
-          await tester.pumpWidget(
-            harness(page(), theme, scale, locale: locale),
+          final Widget shown = page();
+          await tester.pumpWidget(harness(shown, theme, scale, locale: locale));
+          await pumpUntil(
+            tester,
+            () => find.byWidget(shown).evaluate().isNotEmpty,
+            awaited: 'the screen',
           );
-          await settle();
+          await pumpUntilIdle(tester);
           if (then != null) {
             await then(tester);
-            await settle();
+            await pumpUntilIdle(tester);
           }
         });
         final List<String> misses = <String>[
@@ -410,8 +466,7 @@ void main() {
               e.reason!,
         ];
         handle.dispose();
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(Duration.zero);
+        await unmount(tester);
         debugDefaultTargetPlatformOverride = null;
         expect(misses, isEmpty, reason: misses.join('\n'));
       });

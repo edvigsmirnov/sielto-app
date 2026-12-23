@@ -20,7 +20,7 @@ Future<void> editBudgetFund(
   context,
   title: tr('budget.fundSheetTitle'),
   body: tr('budget.fundSheetBody'),
-  symbol: context.moneyIn(ref.space.currencyCode).symbol,
+  money: context.moneyIn(ref.space.currencyCode),
   initial: ledger.target,
   optional: true,
   hint: tr('budget.targetHint'),
@@ -52,6 +52,7 @@ class _DeadlineSheet extends ConsumerStatefulWidget {
 class _DeadlineSheetState extends ConsumerState<_DeadlineSheet> {
   late CalendarDate? _date = widget.ledger.deadline;
   late bool _isHard = widget.ledger.deadlineIsHard;
+  bool _saving = false;
 
   Future<void> _pick() async {
     final CalendarDate start = _date ?? widget.ledger.today;
@@ -61,10 +62,15 @@ class _DeadlineSheetState extends ConsumerState<_DeadlineSheet> {
   }
 
   Future<void> _save() async {
-    await ref
-        .read(repositoriesProvider)
-        .periods
-        .setDeadline(widget.ledger.period.id, date: _date, isHard: _isHard);
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(repositoriesProvider)
+          .periods
+          .setDeadline(widget.ledger.period.id, date: _date, isHard: _isHard);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -77,7 +83,10 @@ class _DeadlineSheetState extends ConsumerState<_DeadlineSheet> {
     return FormSheet(
       title: tr('budget.deadlineSheetTitle'),
       body: tr('budget.deadlineSheetBody'),
-      action: FilledButton(onPressed: _save, child: Text(tr('common.save'))),
+      action: FilledButton(
+        onPressed: _saving ? null : _save,
+        child: Text(tr('common.save')),
+      ),
       children: <Widget>[
         Row(
           children: <Widget>[

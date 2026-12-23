@@ -135,11 +135,6 @@ class BudgetPeriodRepository
     ),
   );
 
-  Future<BudgetPeriod?> containing(String spaceId, CalendarDate date) async {
-    final List<BudgetPeriod> periods = await inSpace(spaceId);
-    return periodOn(periods, date);
-  }
-
   /// Null clears the fund target.
   Future<int> setBudgetTarget(String periodId, Decimal? target) => _write(
     periodId,

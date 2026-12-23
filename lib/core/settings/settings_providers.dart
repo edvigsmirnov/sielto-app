@@ -182,6 +182,15 @@ class ColumnsLayout {
   final bool dashboardCollapsed;
   final bool calendarCollapsed;
 
+  /// Both widths narrowed in proportion until they fit into [room] together,
+  /// none below [min]. [room] holds at least two columns of [min].
+  ColumnsLayout fittedTo(double room) {
+    final double wanted = dashboard + calendar;
+    if (wanted <= room) return this;
+    final double left = (dashboard * room / wanted).clamp(min, room - min);
+    return copyWith(dashboard: left, calendar: room - left);
+  }
+
   ColumnsLayout copyWith({
     double? dashboard,
     double? calendar,
@@ -208,11 +217,8 @@ class ColumnsLayoutController extends Notifier<ColumnsLayout> {
       ColumnsLayout.decode(ref.watch(localSettingsProvider).columnsLayout);
 
   /// While dragging; [save] keeps it.
-  void drag({double dashboard = 0, double calendar = 0}) =>
-      state = state.copyWith(
-        dashboard: state.dashboard + dashboard,
-        calendar: state.calendar + calendar,
-      );
+  void resize({required double dashboard, required double calendar}) =>
+      state = state.copyWith(dashboard: dashboard, calendar: calendar);
 
   Future<void> toggleDashboard() {
     state = state.copyWith(dashboardCollapsed: !state.dashboardCollapsed);
@@ -253,19 +259,6 @@ final NotifierProvider<CompactSidebarController, bool> compactSidebarProvider =
     NotifierProvider<CompactSidebarController, bool>(
       CompactSidebarController.new,
     );
-
-class TickHintSeenController extends Notifier<bool> {
-  @override
-  bool build() => ref.watch(localSettingsProvider).tickHintSeen;
-
-  Future<void> dismiss() async {
-    await ref.read(localSettingsProvider).setTickHintSeen();
-    state = true;
-  }
-}
-
-final NotifierProvider<TickHintSeenController, bool> tickHintSeenProvider =
-    NotifierProvider<TickHintSeenController, bool>(TickHintSeenController.new);
 
 class BackupPlateClosedController extends Notifier<bool> {
   @override

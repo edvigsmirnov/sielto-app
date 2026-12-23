@@ -16,7 +16,7 @@ class SageCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(SageSpace.gutter),
     this.onTap,
-    this.selected = false,
+    this.selected,
     this.color,
     super.key,
   });
@@ -25,7 +25,8 @@ class SageCard extends StatelessWidget {
   final EdgeInsets padding;
   final VoidCallback? onTap;
 
-  final bool selected;
+  /// Null when the card is not one choice of several.
+  final bool? selected;
 
   final Color? color;
 
@@ -33,18 +34,20 @@ class SageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final Widget body = Padding(padding: padding, child: child);
-    return Semantics(
-      selected: selected ? true : null,
-      child: Card(
-        color: color ?? (selected ? sage.accentTint : sage.card),
-        child: onTap == null
-            ? body
-            : InkWell(
+    return Card(
+      color: color ?? ((selected ?? false) ? sage.accentTint : sage.card),
+      child: onTap == null
+          ? body
+          : Semantics(
+              button: true,
+              selected: selected,
+              inMutuallyExclusiveGroup: selected == null ? null : true,
+              child: InkWell(
                 onTap: onTap,
                 borderRadius: BorderRadius.circular(SageRadius.card),
                 child: body,
               ),
-      ),
+            ),
     );
   }
 }
@@ -301,9 +304,10 @@ class _Segment<T> extends StatelessWidget {
   }
 }
 
-/// Coverage: green spare, orange exact, red short.
+/// Coverage: a green tick for spare, an orange equals sign for exact, a red
+/// exclamation mark for short.
 class CoverageDot extends StatelessWidget {
-  const CoverageDot(this.coverage, {this.size = 10, super.key});
+  const CoverageDot(this.coverage, {this.size = 16, super.key});
 
   final Coverage coverage;
   final double size;
@@ -312,23 +316,39 @@ class CoverageDot extends StatelessWidget {
   static Color colorOf(BuildContext context, Coverage? coverage) =>
       switch (coverage) {
         Coverage.covered => context.sage.accentStrong,
-        Coverage.exact => context.sage.warningAccent,
+        Coverage.exact => context.sage.warning,
         Coverage.short => context.sage.danger,
         null => context.sage.ink,
       };
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: tr('coverage.${coverage.name}'),
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: colorOf(context, coverage),
-        shape: BoxShape.circle,
+  Widget build(BuildContext context) {
+    final String label = tr('coverage.${coverage.name}');
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        label: label,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: colorOf(context, coverage),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            switch (coverage) {
+              Coverage.covered => Icons.check,
+              Coverage.exact => Icons.drag_handle,
+              Coverage.short => Icons.priority_high,
+            },
+            size: size * 0.75,
+            color: context.sage.card,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 1px row divider.
@@ -438,22 +458,25 @@ class DashedButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(SageRadius.card),
-      child: CustomPaint(
-        painter: _DashedBorderPainter(
-          color: sage.border,
-          radius: SageRadius.card,
-        ),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: sage.inkSecondary),
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(SageRadius.card),
+        child: CustomPaint(
+          painter: _DashedBorderPainter(
+            color: sage.border,
+            radius: SageRadius.card,
+          ),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: sage.inkSecondary),
+            ),
           ),
         ),
       ),
@@ -555,7 +578,8 @@ class StatRow extends StatelessWidget {
   }
 }
 
-/// Animates between values. Frames are doubles; endpoints stay [Decimal].
+/// Animates between values. For display only: every frame, the last one too, is
+/// rounded to two decimal places.
 class AnimatedMoney extends StatelessWidget {
   const AnimatedMoney({
     required this.value,
@@ -586,12 +610,30 @@ class AnimatedMoney extends StatelessWidget {
   );
 }
 
+/// A button's label; while its action runs, the loader.
+class ActionLabel extends StatelessWidget {
+  const ActionLabel(this.label, {required this.running, super.key});
+
+  final String label;
+  final bool running;
+
+  @override
+  Widget build(BuildContext context) =>
+      running ? const LeafLoader(size: 24) : Text(label);
+}
+
 /// Destructive action on a tinted button.
 class DangerButton extends StatelessWidget {
-  const DangerButton({required this.label, required this.onPressed, super.key});
+  const DangerButton({
+    required this.label,
+    required this.onPressed,
+    this.running = false,
+    super.key,
+  });
 
   final String label;
   final VoidCallback? onPressed;
+  final bool running;
 
   static ButtonStyle styleOf(BuildContext context) => FilledButton.styleFrom(
     backgroundColor: context.sage.dangerTint,
@@ -602,7 +644,7 @@ class DangerButton extends StatelessWidget {
   Widget build(BuildContext context) => FilledButton(
     onPressed: onPressed,
     style: styleOf(context),
-    child: Text(label),
+    child: ActionLabel(label, running: running),
   );
 }
 

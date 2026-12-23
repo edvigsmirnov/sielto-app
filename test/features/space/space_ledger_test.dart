@@ -144,6 +144,37 @@ void main() {
       expect(ledger.lastCoveredDay, d('2026-03-14'));
     });
 
+    test('an income past its date and not received is not money', () async {
+      await spaces.setManualBalance(space.id, m('100'));
+      await incomes.create(
+        spaceId: space.id,
+        title: 'salary',
+        expectedDate: today.addDays(-1),
+        amount: m('900'),
+      );
+      await addExpense('rent', '2026-03-15', '500');
+
+      final FlowLedger ledger = await build();
+      expect(ledger.available, m('100'));
+      expect(ledger.coverage, Coverage.short);
+      expect(ledger.lastCoveredDay, d('2026-03-14'));
+      expect(ledger.projection.balances.first, m('100'));
+    });
+
+    test('an income due today and not received still joins today', () async {
+      await spaces.setManualBalance(space.id, m('100'));
+      await incomes.create(
+        spaceId: space.id,
+        title: 'salary',
+        expectedDate: today,
+        amount: m('900'),
+      );
+      await addExpense('rent', '2026-03-15', '500');
+
+      final FlowLedger ledger = await build();
+      expect(ledger.freeCash, m('500'));
+    });
+
     test('an income with no amount contributes nothing', () async {
       await spaces.setManualBalance(space.id, m('100'));
       await incomes.create(

@@ -48,7 +48,7 @@ class SpaceAvatar extends StatelessWidget {
             (size >= 48
                     ? Theme.of(context).textTheme.titleMedium
                     : Theme.of(context).textTheme.titleSmall)
-                ?.copyWith(color: Colors.white),
+                ?.copyWith(color: SageBrand.avatarInk),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
@@ -48,10 +49,35 @@ void main() {
   testWidgets('an amount stops at 12 whole digits', (WidgetTester t) async {
     final TextEditingController c = TextEditingController();
     addTearDown(c.dispose);
-    await pump(t, MoneyField(controller: c, symbol: '€'));
+    await pump(
+      t,
+      MoneyField(
+        controller: c,
+        money: MoneyFormat(locale: 'en', currencyCode: 'EUR'),
+      ),
+    );
     await t.enterText(find.byType(TextField), '123 456 789 012,34');
     expect(c.text, '123,456,789,012.34');
     await t.enterText(find.byType(TextField), '1234567890123');
     expect(c.text, '123,456,789,012.34');
+  });
+
+  testWidgets('an amount set by the form is grouped like a typed one', (
+    WidgetTester t,
+  ) async {
+    final TextEditingController c = TextEditingController(text: '1234.5');
+    addTearDown(c.dispose);
+    await pump(
+      t,
+      MoneyField(
+        controller: c,
+        money: MoneyFormat(locale: 'en', currencyCode: 'EUR'),
+      ),
+    );
+    expect(c.text, '1,234.5');
+
+    c.text = '9876543';
+
+    expect(c.text, '9,876,543');
   });
 }

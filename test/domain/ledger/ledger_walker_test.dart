@@ -50,6 +50,19 @@ void main() {
       expect(run.coverage, Coverage.covered);
     });
 
+    test('income and spending are summed apart', () {
+      final LedgerRun run = LedgerWalker.walk(
+        available: m('1000'),
+        entries: <LedgerEntry>[
+          expense('rent', '2026-03-01', '600'),
+          income('bonus', '2026-03-03', '150'),
+          expense('internet', '2026-03-05', '40'),
+        ],
+      );
+      expect(run.incoming, m('150'));
+      expect(run.outgoing, m('640'));
+    });
+
     test('landing exactly on zero is covered, not short', () {
       final LedgerRun run = LedgerWalker.walk(
         available: m('640'),
@@ -155,6 +168,33 @@ void main() {
       expect(run.cutoffEntryId, 'card');
       expect(run.moneyEndsAt, (entryId: 'rent', below: true));
       expect(run.lastCoveredDay, d('2026-03-09'));
+    });
+
+    test('zero before an income that covers the rest is not an ending', () {
+      final LedgerRun run = LedgerWalker.walk(
+        available: m('500'),
+        entries: <LedgerEntry>[
+          expense('rent', '2026-03-05', '500'),
+          income('salary', '2026-03-08', '2000'),
+          expense('card', '2026-03-20', '300'),
+        ],
+      );
+      expect(run.moneyEndsAt, isNull);
+      expect(run.lastCoveredDay, isNull);
+      expect(run.freeCash, m('1700'));
+    });
+
+    test('after such an income the money ends at the next expense short', () {
+      final LedgerRun run = LedgerWalker.walk(
+        available: m('500'),
+        entries: <LedgerEntry>[
+          expense('rent', '2026-03-05', '500'),
+          income('salary', '2026-03-08', '200'),
+          expense('card', '2026-03-20', '300'),
+        ],
+      );
+      expect(run.moneyEndsAt, (entryId: 'card', below: false));
+      expect(run.lastCoveredDay, d('2026-03-19'));
     });
 
     test('money left over draws no line at all', () {

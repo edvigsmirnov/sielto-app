@@ -56,7 +56,8 @@ class LedgerRun {
 
   final CalendarDate? cutoffDate;
 
-  /// Expense that takes the money to exactly zero, before any cutoff.
+  /// Expense that takes the money to exactly zero, before any cutoff and with
+  /// no income in between.
   final String? exhaustedEntryId;
 
   final CalendarDate? exhaustedDate;
@@ -111,6 +112,10 @@ abstract final class LedgerWalker {
     for (final LedgerEntry entry in ordered) {
       if (entry.isIncome) {
         balance += entry.amount;
+        if (cutoffEntryId == null && balance > Decimal.zero) {
+          exhaustedEntryId = null;
+          exhaustedDate = null;
+        }
         steps.add(
           LedgerStep(entry: entry, balanceAfter: balance, isCovered: true),
         );

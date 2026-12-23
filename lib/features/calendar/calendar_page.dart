@@ -431,8 +431,7 @@ class _Body extends ConsumerWidget {
       if (!wide) ref.read(calendarViewProvider.notifier).open(CalendarView.day);
     }
 
-    void holdDay(CalendarDate date, Offset at) =>
-        showDayMenu(context, ref, date: date);
+    void holdDay(CalendarDate date) => showDayMenu(context, ref, date: date);
 
     final Widget grid = view == CalendarView.week
         ? WeekView(
@@ -460,7 +459,18 @@ class _Body extends ConsumerWidget {
             onOpenDay: openDay,
             onHoldDay: holdDay,
           );
-    if (!wide) return grid;
+    if (!wide) {
+      if (view == CalendarView.week) return grid;
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) =>
+            SingleChildScrollView(
+              child: SizedBox(
+                height: math.max(box.maxHeight, MonthView.minHeight(context)),
+                child: grid,
+              ),
+            ),
+      );
+    }
     final Widget pane = _DayPane(
       day: selected,
       today: today,
@@ -487,7 +497,7 @@ class _Body extends ConsumerWidget {
                 SizedBox(
                   width: paneWidth,
                   height: math.min(box.maxHeight, 620),
-                  child: pane,
+                  child: _OwnWheel(child: pane),
                 ),
               ],
             )
@@ -518,16 +528,18 @@ class _Body extends ConsumerWidget {
         children: <Widget>[
           SizedBox(height: gridHeight, child: grid),
           const SizedBox(height: SageSpace.md),
-          Expanded(child: pane),
+          Expanded(child: _OwnWheel(child: pane)),
         ],
       );
     }
-    return ListView(
-      children: <Widget>[
-        SizedBox(height: gridHeight, child: grid),
-        const SizedBox(height: SageSpace.md),
-        SizedBox(height: box.maxHeight, child: pane),
-      ],
+    return _OwnWheel(
+      child: ListView(
+        children: <Widget>[
+          SizedBox(height: gridHeight, child: grid),
+          const SizedBox(height: SageSpace.md),
+          SizedBox(height: box.maxHeight, child: pane),
+        ],
+      ),
     );
   }
 
@@ -540,6 +552,23 @@ class _Body extends ConsumerWidget {
 
   /// The grid, the gap and the day pane side by side.
   static const double wideWidth = 760 + SageSpace.lg + paneWidth;
+}
+
+/// Keeps the wheel for the lists in [child], also at their ends, where the
+/// Calendar would step.
+class _OwnWheel extends StatelessWidget {
+  const _OwnWheel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerSignal: (PointerSignalEvent event) => GestureBinding
+        .instance
+        .pointerSignalResolver
+        .register(event, (PointerSignalEvent _) {}),
+    child: child,
+  );
 }
 
 /// The selected day beside or under the month, with an add button.
@@ -586,8 +615,9 @@ class _DayPane extends ConsumerWidget {
   );
 }
 
-/// Desktop keys: arrows move the day, PageUp and PageDown step the view, T
-/// goes to today, W, M and Y switch views. The wheel steps the view too.
+/// Desktop keys: arrows move the day, or the month in the Year view, PageUp and
+/// PageDown step the view, T goes to today, W, M and Y switch views. The wheel
+/// steps the view too, unless a list under the pointer takes it.
 class _Keys extends ConsumerStatefulWidget {
   const _Keys({required this.view, required this.enabled, required this.child});
 
@@ -626,10 +656,23 @@ class _KeysState extends ConsumerState<_Keys> {
   void _step(int by) =>
       ref.read(selectedDateProvider.notifier).step(widget.view, by);
 
-  void _move(int days) {
-    final SelectedDateController date = ref.read(selectedDateProvider.notifier);
-    date.select(ref.read(selectedDateProvider).addDays(days));
+  void _moveAside(int by) {
+    final CalendarDate date = ref.read(selectedDateProvider);
+    ref
+        .read(selectedDateProvider.notifier)
+        .select(
+          widget.view == CalendarView.year
+              ? date.addMonths(by)
+              : date.addDays(by),
+        );
   }
+
+  void _moveRow(int by) => _moveAside(
+    by *
+        (widget.view == CalendarView.year
+            ? YearView.monthsPerRow(context.size!.width)
+            : 7),
+  );
 
   void _show(CalendarView view) =>
       ref.read(calendarViewProvider.notifier).select(view);
@@ -637,10 +680,15 @@ class _KeysState extends ConsumerState<_Keys> {
   // A trackpad sends a burst per swipe: one step per burst.
   void _wheel(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
-    final DateTime now = DateTime.now();
-    if (now.difference(_lastWheel) < const Duration(milliseconds: 350)) return;
-    _lastWheel = now;
-    _step(event.scrollDelta.dy > 0 ? 1 : -1);
+    // A list under the pointer registers first and wins.
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final DateTime now = DateTime.now();
+      if (now.difference(_lastWheel) < const Duration(milliseconds: 350)) {
+        return;
+      }
+      _lastWheel = now;
+      _step(event.scrollDelta.dy > 0 ? 1 : -1);
+    });
   }
 
   @override
@@ -651,10 +699,12 @@ class _KeysState extends ConsumerState<_Keys> {
     });
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-1),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(1),
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-7),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(7),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _moveAside(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _moveAside(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _moveRow(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _moveRow(1),
         const SingleActivator(LogicalKeyboardKey.pageUp): () => _step(-1),
         const SingleActivator(LogicalKeyboardKey.pageDown): () => _step(1),
         const SingleActivator(LogicalKeyboardKey.keyT): () => ref

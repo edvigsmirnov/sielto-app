@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
+import 'package:sielto/app/save_errors.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/backup/backup_service.dart';
 import 'package:sielto/core/crypto/envelope.dart';
@@ -32,6 +35,7 @@ import 'package:sielto/features/sync/vanished_prompt.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   trackPointer();
+  WidgetsBinding.instance.platformDispatcher.onError = reportUncaughtError;
   await EasyLocalization.ensureInitialized();
 
   final LocalSettings settings = await LocalSettings.load();
@@ -65,8 +69,16 @@ class BudgetAppRoot extends StatefulWidget {
 class _BudgetAppRootState extends State<BudgetAppRoot> {
   late Startup _startup = widget.startup;
 
-  Future<void> _startOver(StartupLocked locked) async {
+  /// The deleted database held the cloud session, and the server ties the user
+  /// id to it: the fresh install needs an id of its own.
+  Future<Startup> _freshStart(StartupLocked locked) async {
     final Startup next = await startOver(locked.manager);
+    await widget.settings.startOver();
+    return next;
+  }
+
+  Future<void> _startOver(StartupLocked locked) async {
+    final Startup next = await _freshStart(locked);
     if (mounted) setState(() => _startup = next);
   }
 
@@ -75,7 +87,7 @@ class _BudgetAppRootState extends State<BudgetAppRoot> {
     BackupContents backup,
     String recoveryKey,
   ) async {
-    final StartupReady next = await startOver(locked.manager) as StartupReady;
+    final StartupReady next = await _freshStart(locked) as StartupReady;
     await BackupService(
       db: next.database,
       clock: SpaceClock(timezone: 'UTC'),
@@ -100,6 +112,11 @@ class _BudgetAppRootState extends State<BudgetAppRoot> {
     }
     if (mounted) setState(() => _startup = next);
     return true;
+  }
+
+  Future<void> _retry(Directory directory) async {
+    final Startup next = await openDatabase(directory: directory);
+    if (mounted) setState(() => _startup = next);
   }
 
   Future<bool> _recoverWithPassphrase(
@@ -159,6 +176,9 @@ class _BudgetAppRootState extends State<BudgetAppRoot> {
             home: PassphrasePage(
               firstRun: needs.firstRun,
               canRecover: needs.canRecover,
+              onRetryKeyring: needs.keyInKeyring
+                  ? () => _retry(needs.directory)
+                  : null,
               onSubmit: (String passphrase) =>
                   _openWithPassphrase(needs, passphrase),
               onRecover: (String recoveryKey, String passphrase) =>
@@ -180,6 +200,9 @@ class _BudgetAppRootState extends State<BudgetAppRoot> {
           final StartupLocked locked => BudgetApp(
             lockable: false,
             home: DecryptionFailurePage(
+              onRetry: locked.reason == DatabaseKeyFailure.keyStoreFailed
+                  ? () => _retry(locked.manager.directory)
+                  : null,
               canRecover: locked.manager.hasRecoveryKey,
               onRecover: (String key) => _recover(locked, key),
               onRestore: locked.manager.usesPassphrase
@@ -202,14 +225,20 @@ class AppGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<Space?> resolved = ref.watch(resolvedSpaceProvider);
-    final bool anySpace =
-        ref.watch(spaceListProvider).value?.isNotEmpty ?? false;
+    // The Space list also holds the archived ones, so a person who has only
+    // those, such as after a restore, still reaches them.
+    final bool anySpace = <AsyncValue<List<Space>>>[
+      ref.watch(spaceListProvider),
+      ref.watch(archivedSpacesProvider),
+    ].any((AsyncValue<List<Space>> s) => s.value?.isNotEmpty ?? false);
 
     return switch (resolved) {
       AsyncData<Space?>(value: final Space? space) => BudgetApp(
         home: VanishedPrompt(
           child: space != null
-              ? const MainShell()
+              ? space.needsNewerApp
+                    ? const NewerSpacePage()
+                    : const MainShell()
               : anySpace
               ? const ChooseSpacePage()
               : const OnboardingPage(),
@@ -229,12 +258,25 @@ class _StartupLoading extends StatelessWidget {
       const ColoredBox(color: SageBrand.night);
 }
 
-class _StartupError extends StatelessWidget {
+class _StartupError extends ConsumerWidget {
   const _StartupError();
 
   @override
-  Widget build(BuildContext context) =>
-      Scaffold(body: Center(child: Text(tr('common.loadFailed'))));
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(SageSpace.gutter),
+        child: Text(
+          tr(
+            ref.watch(databaseProvider).isFromNewerApp
+                ? 'common.savedByNewerApp'
+                : 'common.loadFailed',
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    ),
+  );
 }
 
 class BudgetApp extends ConsumerWidget {
@@ -247,9 +289,12 @@ class BudgetApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Created before the MaterialApp, so the lock sees the back button first.
+    if (lockable) ref.listen(appLockProvider, (bool? _, bool _) {});
     return MaterialApp(
       title: 'Sielto',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: appMessenger,
       theme: SageTheme.light,
       darkTheme: SageTheme.dark,
       themeMode: ref.watch(themeModeProvider),

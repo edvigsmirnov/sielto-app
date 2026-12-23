@@ -91,7 +91,11 @@ class _NoFundFigure extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       children: <Widget>[
-        SpentFigure(amount: ledger.totalPaid, money: money),
+        SpentFigure(
+          amount: ledger.totalPaid,
+          money: money,
+          what: tr('info.spent'),
+        ),
         DashedButton(
           label: tr('budget.setFund'),
           onTap: () => editBudgetFund(context, ref, ledger: ledger),

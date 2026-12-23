@@ -89,7 +89,7 @@ class _Columns extends StatelessWidget {
     final Decimal highest = projection.highest;
     final Decimal lowest = projection.lowest;
 
-    // The scale includes zero so negative columns go below the line.
+    // Columns rise from zero, or from the lowest balance when it is negative.
     final Decimal top = highest > Decimal.zero ? highest : Decimal.zero;
     final Decimal bottom = lowest < Decimal.zero ? lowest : Decimal.zero;
     final double span = (top - bottom).toDouble();

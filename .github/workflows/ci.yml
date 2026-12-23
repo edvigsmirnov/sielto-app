@@ -47,20 +47,16 @@ jobs:
 
       - run: flutter pub get
 
-      # lib/domain must not import Flutter; that keeps the M2 engine testable
+      # lib/domain must not import Flutter; that keeps the budget rules testable
       # under plain `dart test`. The analyzer cannot express a path-scoped
       # import ban, so it is checked here.
       - name: Domain layer stays Flutter-free
         run: |
-          if [ -d lib/domain ]; then
-            if grep -rn --include='*.dart' -E "^import 'package:flutter" lib/domain; then
-              echo "::error::lib/domain must not import Flutter. Move the widget-facing part to lib/features or lib/core."
-              exit 1
-            fi
-            echo "lib/domain is clean."
-          else
-            echo "lib/domain does not exist yet (arrives in M2)."
+          if grep -rn --include='*.dart' -E "^import 'package:flutter" lib/domain; then
+            echo "::error::lib/domain must not import Flutter. Move the widget-facing part to lib/features or lib/core."
+            exit 1
           fi
+          echo "lib/domain is clean."
 
       - run: dart format --output=none --set-exit-if-changed lib test
 
@@ -72,7 +68,7 @@ jobs:
 
       - run: flutter test
 
-  # Release artifacts. Apple platforms out of scope (plan, G3).
+  # Release artifacts. The app does not target Apple platforms.
   android:
     name: Android APK
     needs: analyze
@@ -103,9 +99,16 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        # Without the secret (a fork) the APK falls back to the debug key.
+        # Without the secret (a fork) the APK falls back to the debug key. Android
+        # refuses such an APK as an update, so a release stops instead.
         run: |
-          [ -n "$KEYSTORE_BASE64" ] || exit 0
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 is not set, so the release APK cannot be signed."
+              exit 1
+            fi
+            exit 0
+          fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=sielto\n' \
             "$RUNNER_TEMP/upload.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" \
@@ -151,6 +154,16 @@ jobs:
         env:
           GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
 
+      - name: The Visual C++ runtime is in the bundle
+        run: |
+          foreach ($name in 'msvcp140', 'vcruntime140', 'vcruntime140_1') {
+            if (-not (Test-Path "build/windows/x64/runner/Release/$name.dll")) {
+              Write-Output "::error::$name.dll is missing from the Windows bundle."
+              exit 1
+            }
+          }
+        shell: pwsh
+
       - name: Package
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "sielto-app-$env:BUILD_NAME+$env:BUILD_NUMBER-windows.zip"
         shell: pwsh
@@ -178,21 +191,31 @@ jobs:
     name: Linux packages
     needs: analyze
     runs-on: ubuntu-latest
+    # The oldest system the packages support: a bundle built on a newer one
+    # does not start here.
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
     env:
       BUILD_NAME: ${{ needs.analyze.outputs.version }}
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v7
-
+      # The image has neither git, which checkout uses, nor the tools of
+      # flutter-action.
       - name: Install GTK toolchain
         run: |
-          sudo apt-get update
+          apt-get update
           # libsecret is flutter_secure_storage_linux's: it keeps the envelope A
           # wrapping key in the GNOME keyring. g++ rather than libstdc++-N-dev:
-          # the meta-package tracks the runner image's GCC, which a pinned N
-          # does not. rpm provides rpmbuild.
-          sudo apt-get install -y clang cmake ninja-build pkg-config g++ \
-            libgtk-3-dev liblzma-dev libsecret-1-dev rpm
+          # the meta-package tracks the image's GCC, which a pinned N does not.
+          # The JDK is for package:jni. rpm provides rpmbuild, and
+          # appimagetool runs file.
+          apt-get install -y ca-certificates curl git jq unzip xz-utils zip \
+            clang cmake ninja-build pkg-config g++ default-jdk-headless \
+            libgtk-3-dev liblzma-dev libsecret-1-dev rpm file
+
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
@@ -208,12 +231,19 @@ jobs:
         env:
           GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
 
+      # Without a runtime file appimagetool downloads the newest one.
       - name: Fetch appimagetool
         run: |
-          set -euo pipefail
           curl -fsSL -o /usr/local/bin/appimagetool \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-          sudo chmod +x /usr/local/bin/appimagetool
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -fsSL -o "$RUNNER_TEMP/appimage-runtime" \
+            https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          sha256sum -c <<SUMS
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  /usr/local/bin/appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $RUNNER_TEMP/appimage-runtime
+          SUMS
+          chmod +x /usr/local/bin/appimagetool
+          echo "APPIMAGE_RUNTIME=$RUNNER_TEMP/appimage-runtime" >> "$GITHUB_ENV"
 
       # deb, rpm, tar.gz and AppImage from the one release bundle. The script is
       # the same one used locally, so a packaging break reproduces off CI.
@@ -246,11 +276,45 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  server:
+    name: Database and live sync tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # The Supabase CLI.
+      - run: npm ci
+
+      # Without the services that neither the app nor the tests use.
+      - name: Start the local server
+        run: npx supabase start -x studio,postgres-meta,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit,supavisor
+
+      # Before the live tests: these count whole tables, and those leave rows.
+      - run: npx supabase test db
+
+      # The live tests skip themselves without these variables, so a missing
+      # one stops the job.
+      - name: Live sync tests
+        run: |
+          eval "$(npx supabase status -o env)"
+          export SIELTO_SUPABASE_TEST_URL="${API_URL:?}"
+          export SIELTO_SUPABASE_TEST_KEY="${PUBLISHABLE_KEY:?}"
+          export SIELTO_SUPABASE_TEST_SECRET="${SECRET_KEY:?}"
+          flutter test test/sync
+
   # A v* tag publishes what the jobs above built; v1.0.0-rc.1 a pre-release.
   release:
     name: Publish release
     if: github.ref_type == 'tag'
-    needs: [analyze, android, windows, linux]
+    needs: [analyze, server, android, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -266,12 +330,13 @@ jobs:
           merge-multiple: true
           skip-decompress: true
 
-      # Release asset names drop the build number: GitHub rewrites "+".
+      # Release asset names drop the build number: GitHub rewrites "+". The rpm
+      # has it after a hyphen.
       - name: Name and checksum
         working-directory: dist
         run: |
           for f in *; do
-            n=$(echo "$f" | sed 's/+[0-9]*//')
+            n=$(echo "$f" | sed 's/+[0-9]*//; s/-[0-9]*\(\.x86_64\.rpm\)$/\1/')
             [ "$f" = "$n" ] || mv "$f" "$n"
           done
           sha256sum * > SHA256SUMS

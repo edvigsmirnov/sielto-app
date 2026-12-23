@@ -31,6 +31,14 @@ abstract class SyncedRepository<T extends Table, D extends DataClass> {
   static String slotId(String slot) =>
       _uuid.v5(Namespace.url.value, 'sielto:$slot');
 
+  /// One income-driven period of a Space.
+  static String periodSlotId(String spaceId, String slot) =>
+      slotId('period:$spaceId:$slot');
+
+  /// One schedule month of a regular income.
+  static String incomeSlotId(String ruleId, String month) =>
+      slotId('income:$ruleId:$month');
+
   // Every syncable table mixes in `SyncColumns`; schema_test checks it.
   GeneratedColumn<bool> get _isDeleted =>
       table.columnsByName['is_deleted']! as GeneratedColumn<bool>;

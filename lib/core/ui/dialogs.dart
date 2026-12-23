@@ -1,6 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/character_limit.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 
 /// The app's dialog: a centred title and body over [content], then [actions].
@@ -21,13 +24,21 @@ class SageDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
+    final Widget? pinned = canPinActions(context) ? actions : null;
+    final Widget? scrolling = pinned == null ? actions : null;
     return AlertDialog(
+      scrollable: true,
       title: title == null
           ? null
           : Text(title!, textAlign: TextAlign.center, style: text.titleMedium),
-      // A phone narrows it.
+      contentPadding: EdgeInsets.fromLTRB(
+        _padding,
+        SageSpace.gutter,
+        _padding,
+        pinned == null ? _padding : SageSpace.lg,
+      ),
       content: SizedBox(
-        width: 400,
+        width: _width,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -37,15 +48,29 @@ class SageDialog extends StatelessWidget {
             if (body != null && content != null)
               const SizedBox(height: SageSpace.md),
             ?content,
-            if (actions != null) ...<Widget>[
+            if (scrolling != null) ...<Widget>[
               const SizedBox(height: SageSpace.lg),
-              actions!,
+              scrolling,
             ],
           ],
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(
+        _padding,
+        0,
+        _padding,
+        _padding,
+      ),
+      actions: pinned == null
+          ? null
+          : <Widget>[SizedBox(width: _width, child: pinned)],
     );
   }
+
+  static const double _padding = 24;
+
+  /// A phone narrows it.
+  static const double _width = 400;
 }
 
 /// One of [choices], laid out by [ChoiceGrid]; null when dismissed.
@@ -102,18 +127,6 @@ Future<bool> confirmDialog(
     ) ??
     false;
 
-/// Text to read, with a Close button.
-Future<void> infoDialog(
-  BuildContext context, {
-  required String body,
-  String? title,
-}) => choiceDialog<void>(
-  context,
-  title: title,
-  body: body,
-  choices: <(String, void)>[(tr('common.close'), null)],
-);
-
 /// Back asks before throwing away edits; [isDirty] is read on each press.
 class DiscardGuard extends StatelessWidget {
   const DiscardGuard({required this.isDirty, required this.child, super.key});
@@ -121,22 +134,24 @@ class DiscardGuard extends StatelessWidget {
   final bool Function() isDirty;
   final Widget child;
 
+  /// Whether the edits may be thrown away; asks when there are any.
+  Future<bool> mayDiscard(BuildContext context) async =>
+      !isDirty() ||
+      await confirmDialog(
+        context,
+        title: tr('common.discardTitle'),
+        body: tr('common.discardBody'),
+        confirmLabel: tr('common.discard'),
+        isDestructive: true,
+      );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (bool didPop, Object? _) async {
       if (didPop) return;
       final NavigatorState navigator = Navigator.of(context);
-      if (!isDirty() ||
-          await confirmDialog(
-            context,
-            title: tr('common.discardTitle'),
-            body: tr('common.discardBody'),
-            confirmLabel: tr('common.discard'),
-            isDestructive: true,
-          )) {
-        navigator.pop();
-      }
+      if (await mayDiscard(context)) navigator.pop();
     },
     child: child,
   );
@@ -162,18 +177,22 @@ extension Say on ScaffoldMessengerState {
 
 const Duration undoWindow = Duration(seconds: 5);
 
-/// Shown after a soft delete; the action restores the row.
+/// Shown after a soft delete; the action restores the row. Stays until closed
+/// while a screen reader is on.
 void showUndoSnackbar(
   BuildContext context, {
   required String message,
   required VoidCallback onUndo,
 }) {
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final bool stays = MediaQuery.accessibleNavigationOf(context);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         duration: undoWindow,
+        persist: stays,
+        showCloseIcon: stays,
         // The action slot takes only a label, so the button is in the content row.
         content: Row(
           children: <Widget>[
@@ -185,7 +204,8 @@ void showUndoSnackbar(
               ),
             ),
             const SizedBox(width: SageSpace.sm),
-            _UndoCountdown(
+            _UndoButton(
+              showsCountdown: !stays,
               onUndo: () {
                 messenger.hideCurrentSnackBar();
                 onUndo();
@@ -197,17 +217,19 @@ void showUndoSnackbar(
     );
 }
 
-/// Undo button inside a ring that empties over [undoWindow].
-class _UndoCountdown extends StatefulWidget {
-  const _UndoCountdown({required this.onUndo});
+/// Undo button, with a ring that empties over [undoWindow] when
+/// [showsCountdown].
+class _UndoButton extends StatefulWidget {
+  const _UndoButton({required this.showsCountdown, required this.onUndo});
 
+  final bool showsCountdown;
   final VoidCallback onUndo;
 
   @override
-  State<_UndoCountdown> createState() => _UndoCountdownState();
+  State<_UndoButton> createState() => _UndoButtonState();
 }
 
-class _UndoCountdownState extends State<_UndoCountdown>
+class _UndoButtonState extends State<_UndoButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -231,21 +253,23 @@ class _UndoCountdownState extends State<_UndoCountdown>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          SizedBox(
-            width: 16,
-            height: 16,
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (BuildContext context, Widget? _) =>
-                  CircularProgressIndicator(
-                    value: _controller.value,
-                    strokeWidth: 2,
-                    color: ink,
-                    backgroundColor: ink.withValues(alpha: 0.2),
-                  ),
+          if (widget.showsCountdown) ...<Widget>[
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (BuildContext context, Widget? _) =>
+                    CircularProgressIndicator(
+                      value: _controller.value,
+                      strokeWidth: 2,
+                      color: ink,
+                      backgroundColor: ink.withValues(alpha: 0.2),
+                    ),
+              ),
             ),
-          ),
-          const SizedBox(width: SageSpace.sm),
+            const SizedBox(width: SageSpace.sm),
+          ],
           Text(tr('common.undo')),
         ],
       ),
@@ -345,6 +369,10 @@ Future<String?> textDialog(
       controller: controller,
       autofocus: true,
       maxLength: maxLength,
+      inputFormatters: <TextInputFormatter>[
+        if (maxLength != null) CharacterLimit(maxLength),
+      ],
+      buildCounter: characterCounter(controller),
       maxLines: maxLines,
       minLines: 1,
       keyboardType: keyboardType,

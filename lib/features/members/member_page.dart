@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/character_limit.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
@@ -126,6 +127,8 @@ class _MemberPageState extends ConsumerState<MemberPage> {
               child: TextField(
                 controller: _name,
                 maxLength: TextLimits.name,
+                inputFormatters: nameLimit,
+                buildCounter: characterCounter(_name),
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(
                   hintText: widget.member.name ?? tr('members.noName'),
@@ -138,6 +141,8 @@ class _MemberPageState extends ConsumerState<MemberPage> {
               child: TextField(
                 controller: _role,
                 maxLength: TextLimits.name,
+                inputFormatters: nameLimit,
+                buildCounter: characterCounter(_role),
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   hintText: tr('members.localRoleHint'),

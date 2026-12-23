@@ -9,7 +9,7 @@ import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
 
-/// Header of the main screens. Profile and gear push over the current screen.
+/// Header of the main screens. The profile opens over the current screen.
 class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   const AppHeader({required this.title, this.trailing, this.bottom, super.key});
 

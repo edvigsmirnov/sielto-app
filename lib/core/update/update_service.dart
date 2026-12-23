@@ -20,7 +20,7 @@ class UpdateService {
       Uri.https(
         'api.github.com',
         '/repos/$repository/releases',
-        <String, String>{'per_page': '20'},
+        <String, String>{'per_page': '100'},
       ),
       headers: <String, String>{'Accept': 'application/vnd.github+json'},
     );

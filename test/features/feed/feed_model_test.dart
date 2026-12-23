@@ -1,5 +1,9 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sielto/app/providers.dart';
+import 'package:sielto/app/startup.dart';
+import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/feed/feed_model.dart';
@@ -37,6 +41,8 @@ List<String> keysOf(List<FeedItem> items) =>
     items.map((FeedItem i) => i.key).toList();
 
 void main() {
+  setUpAll(SpaceClock.initialize);
+
   final CalendarDate today = d('2026-03-10');
 
   group('late records stay on their own day', () {
@@ -227,4 +233,39 @@ void main() {
       'row:rent',
     ]);
   });
+
+  for (final (SyncStatus status, bool refused) in <(SyncStatus, bool)>[
+    (SyncStatus.rejected, true),
+    (SyncStatus.pending, false),
+  ]) {
+    test('an income with status ${status.name} is refused: $refused', () async {
+      final AppDatabase db = inMemoryDatabase();
+      addTearDown(db.close);
+      final SpaceClock clock = SpaceClock(timezone: 'UTC');
+      final Repositories repos = Repositories(
+        db: db,
+        clock: clock,
+        userId: 'user-1',
+      );
+      final Space space = await repos.spaces.create(
+        title: 'Household',
+        spaceType: SpaceType.family,
+        budgetMode: BudgetMode.flow,
+        ownerId: 'user-1',
+        timezone: 'UTC',
+        currencyCode: 'EUR',
+      );
+      final Income salary = await repos.incomes.create(
+        spaceId: space.id,
+        title: 'Salary',
+        expectedDate: today,
+      );
+
+      final FeedRecord record = FeedRecord.fromIncome(
+        salary.copyWith(syncStatus: status),
+      );
+
+      expect(record.refused, refused);
+    });
+  }
 }

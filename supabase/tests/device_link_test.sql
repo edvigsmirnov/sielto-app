@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(19);
 
 insert into auth.users (id) values
   ('00000000-0000-4000-a000-00000000000a'),
@@ -95,6 +95,21 @@ select answer_device_link((select id from device_link_codes where status = 'clai
 select pg_temp.act_as('00000000-0000-4000-a000-00000000000c');
 select is((select row(status, user_id)::text from device_link_claim()), '(refused,)',
   'a refused device learns only that');
+
+reset role;
+delete from private.link_attempts;
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-a000-00000000000c');
+select set_config('request.headers', '{"x-forwarded-for":"198.51.100.1"}', true);
+select link_device_by_code('WRONG234', 'dddddddd-dddd-4ddd-8ddd-00000000000c', 'k');
+select set_config('request.headers', '{"x-forwarded-for":"198.51.100.2"}', true);
+select link_device_by_code('WRONG234', 'dddddddd-dddd-4ddd-8ddd-00000000000c', 'k');
+select set_config('request.headers', '{"x-forwarded-for":"198.51.100.3"}', true);
+select link_device_by_code('WRONG234', 'dddddddd-dddd-4ddd-8ddd-00000000000c', 'k');
+select set_config('request.headers', '{"x-forwarded-for":"198.51.100.4"}', true);
+select throws_ok($$ select link_device_by_code('WRONG234',
+  'dddddddd-dddd-4ddd-8ddd-00000000000c', 'k') $$, 'P0001', 'too_many_attempts',
+  'a session waits after three wrong codes, whatever address it names');
 
 select * from finish();
 rollback;

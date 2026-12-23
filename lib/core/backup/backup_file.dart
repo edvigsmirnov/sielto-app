@@ -26,7 +26,7 @@ abstract final class BackupFile {
     final List<int> header = <int>[..._magic, format, ...salt];
     final SecretBox box = await _cipher.encrypt(
       gzip.encode(utf8.encode(jsonEncode(contents))),
-      secretKey: SecretKey(await Kdf.recoveryKey(recoveryKey, salt)),
+      secretKey: SecretKey(await Kdf.passphrase(recoveryKey, salt)),
       aad: header,
     );
     return Uint8List.fromList(<int>[
@@ -65,7 +65,7 @@ abstract final class BackupFile {
           nonce: bytes.sublist(_headerLength, nonceEnd),
           mac: Mac(bytes.sublist(cipherEnd)),
         ),
-        secretKey: SecretKey(await Kdf.recoveryKey(recoveryKey, salt)),
+        secretKey: SecretKey(await Kdf.passphrase(recoveryKey, salt)),
         aad: header,
       );
     } on SecretBoxAuthenticationError {

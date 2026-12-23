@@ -84,7 +84,7 @@ abstract final class SageTheme {
         height: 1.4,
         color: c.inkSecondary,
       ),
-      // Uppercase field labels: 600/10 with .04em tracking.
+      // Uppercase field labels.
       labelSmall: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w600,

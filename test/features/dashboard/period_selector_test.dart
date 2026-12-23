@@ -1,36 +1,19 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/period_selector.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
+import '../../support/test_app.dart';
+
 /// The selector as a bottom bar takes its own height.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
-
 void main() {
   setUpAll(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
+    await initializeTestApp();
     await initializeDateFormatting();
   });
 
@@ -52,35 +35,16 @@ void main() {
     );
 
     await tester.pumpWidget(
-      ProviderScope(
+      testApp(
         overrides: [
           incomePeriodsProvider.overrideWithValue(<BudgetPeriod>[period]),
           selectedPeriodProvider.overrideWithValue(period),
           periodReachProvider.overrideWith(_NoReach.new),
           todayProvider.overrideWithValue(const CalendarDate(2026, 9, 22)),
         ],
-        child: EasyLocalization(
-          supportedLocales: AppLocales.supported,
-          path: AppLocales.path,
-          fallbackLocale: AppLocales.fallback,
-          startLocale: AppLocales.en,
-          saveLocale: false,
-          assetLoader: const _FileAssetLoader(),
-          child: Builder(
-            builder: (BuildContext context) => MaterialApp(
-              theme: SageTheme.light,
-              locale: context.locale,
-              supportedLocales: context.supportedLocales,
-              localizationsDelegates: context.localizationDelegates,
-              home: const Scaffold(
-                body: SizedBox.expand(key: ValueKey<String>('body')),
-                bottomNavigationBar: SafeArea(
-                  top: false,
-                  child: PeriodSelector(),
-                ),
-              ),
-            ),
-          ),
+        home: const Scaffold(
+          body: SizedBox.expand(key: ValueKey<String>('body')),
+          bottomNavigationBar: SafeArea(top: false, child: PeriodSelector()),
         ),
       ),
     );

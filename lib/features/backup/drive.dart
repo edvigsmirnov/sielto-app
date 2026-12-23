@@ -12,6 +12,8 @@ import 'package:googleapis_auth/auth_io.dart';
 import 'package:http/http.dart' as http;
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/backup/drive_backups.dart';
+import 'package:sielto/core/crypto/key_store.dart';
+import 'package:sielto/core/network/timed_client.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
@@ -41,7 +43,7 @@ bool get driveSupported =>
 
 /// Sign-in: `google_sign_in` on Android, a loopback OAuth flow on desktop.
 class DriveAuth {
-  const DriveAuth({this.storage = const FlutterSecureStorage()});
+  const DriveAuth({this.storage = secureStorage});
 
   static const String _credentials = 'drive_credentials';
   static const List<String> _scopes = <String>[DriveBackups.scope];
@@ -67,7 +69,7 @@ class DriveAuth {
       }
       if (granted == null) return null;
       return authenticatedClient(
-        http.Client(),
+        TimedClient(),
         AccessCredentials(
           AccessToken(
             'Bearer',
@@ -81,12 +83,15 @@ class DriveAuth {
     }
 
     AccessCredentials? credentials = await _read();
+    if (credentials != null && credentials.accessToken.hasExpired) {
+      credentials = await _refresh(credentials);
+    }
     if (credentials == null) {
       if (!interactive) return null;
       credentials = await obtainAccessCredentialsViaUserConsent(
         _desktopId,
         _scopes,
-        http.Client(),
+        TimedClient(),
         _openBrowser,
       );
       await _write(credentials);
@@ -94,10 +99,30 @@ class DriveAuth {
     final AutoRefreshingAuthClient client = autoRefreshingClient(
       _desktopId,
       credentials,
-      http.Client(),
+      TimedClient(),
     );
     client.credentialUpdates.listen(_write);
     return client;
+  }
+
+  /// Null when Google no longer accepts the sign-in, such as after the user
+  /// withdrew the access there.
+  Future<AccessCredentials?> _refresh(AccessCredentials expired) async {
+    final TimedClient client = TimedClient();
+    try {
+      final AccessCredentials fresh = await refreshCredentials(
+        _desktopId,
+        expired,
+        client,
+      );
+      await _write(fresh);
+      return fresh;
+    } on ServerRequestFailedException catch (e) {
+      if (e.statusCode != HttpStatus.badRequest) rethrow;
+      return null;
+    } finally {
+      client.close();
+    }
   }
 
   Future<void> disconnect() async {
@@ -143,8 +168,14 @@ class DriveAuth {
   }
 }
 
-/// Null [email] when Drive backup is off.
-typedef DriveState = ({String? email, DateTime? lastBackup, bool busy});
+/// Null [email] when Drive backup is off. [failed] while the latest try did not
+/// get through.
+typedef DriveState = ({
+  String? email,
+  DateTime? lastBackup,
+  bool busy,
+  bool failed,
+});
 
 /// Daily snapshot: checked at start and on every resume, since neither
 /// desktop nor this build schedules background work.
@@ -163,6 +194,7 @@ class DriveController extends Notifier<DriveState> with WidgetsBindingObserver {
       email: settings.driveEmail,
       lastBackup: settings.driveLastBackup,
       busy: false,
+      failed: false,
     );
   }
 
@@ -185,7 +217,12 @@ class DriveController extends Notifier<DriveState> with WidgetsBindingObserver {
       return false;
     }
     await _settings.setDriveEmail(email);
-    state = (email: email, lastBackup: state.lastBackup, busy: false);
+    state = (
+      email: email,
+      lastBackup: state.lastBackup,
+      busy: false,
+      failed: false,
+    );
     await backUp(interactive: true);
     return true;
   }
@@ -194,7 +231,7 @@ class DriveController extends Notifier<DriveState> with WidgetsBindingObserver {
     await const DriveAuth().disconnect();
     await _settings.setDriveEmail(null);
     await _settings.setDriveLastBackup(null);
-    state = (email: null, lastBackup: null, busy: false);
+    state = (email: null, lastBackup: null, busy: false, failed: false);
   }
 
   /// False when Drive is off, the sign-in is gone, the Recovery Key is not
@@ -203,32 +240,49 @@ class DriveController extends Notifier<DriveState> with WidgetsBindingObserver {
     if (state.email == null || state.busy || ref.read(offlineModeProvider)) {
       return false;
     }
+    // Before the first await, so that the start, a resume and a tap do not
+    // upload side by side.
+    state = (
+      email: state.email,
+      lastBackup: state.lastBackup,
+      busy: true,
+      failed: state.failed,
+    );
+    DateTime? made;
+    try {
+      made = await _upload(interactive: interactive);
+    } on Exception {
+      // The state below shows it.
+    } finally {
+      state = (
+        email: state.email,
+        lastBackup: made ?? state.lastBackup,
+        busy: false,
+        failed: made == null,
+      );
+    }
+    return made != null;
+  }
+
+  /// When the snapshot was made. Null without a Recovery Key or a sign-in.
+  Future<DateTime?> _upload({required bool interactive}) async {
     final String? recoveryKey = await ref
         .read(keyManagerProvider)
         .storedRecoveryKey();
-    if (recoveryKey == null) return false;
-    state = (email: state.email, lastBackup: state.lastBackup, busy: true);
-    try {
-      final http.Client? client = await const DriveAuth().client(
-        interactive: interactive,
-      );
-      if (client == null) return false;
-      final Uint8List bytes = await ref
-          .read(repositoriesProvider)
-          .backup
-          .sealed(recoveryKey);
-      final DateTime now = DateTime.now();
-      await DriveBackups(client).upload(bytes, now);
-      await _settings.setDriveLastBackup(now);
-      state = (email: state.email, lastBackup: now, busy: false);
-      return true;
-    } on Exception {
-      return false;
-    } finally {
-      if (state.busy) {
-        state = (email: state.email, lastBackup: state.lastBackup, busy: false);
-      }
-    }
+    if (recoveryKey == null) return null;
+    final http.Client? client = await const DriveAuth().client(
+      interactive: interactive,
+    );
+    if (client == null) return null;
+    final Uint8List bytes = await ref
+        .read(repositoriesProvider)
+        .backup
+        .sealed(recoveryKey);
+    final DateTime now = DateTime.now();
+    await DriveBackups(client)
+        .upload(bytes, now, device: await _settings.driveDevice());
+    await _settings.setDriveLastBackup(now);
+    return now;
   }
 
   Future<void> _autoBackUp() async {

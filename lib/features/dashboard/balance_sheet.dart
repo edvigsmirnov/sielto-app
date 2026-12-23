@@ -18,7 +18,7 @@ Future<void> showBalanceSheet(
   context,
   title: tr('balance.sheetTitle'),
   body: tr('balance.sheetBody'),
-  symbol: money.symbol,
+  money: money,
   initial: space.manualBalance,
   onSave: (Decimal? value) =>
       ref.read(repositoriesProvider).spaces.setManualBalance(space.id, value!),

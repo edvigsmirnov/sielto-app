@@ -1,50 +1,30 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:decimal/decimal.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/analytics/analytics_page.dart';
+import 'package:sielto/features/analytics/analytics_range.dart';
 import 'package:sielto/features/analytics/donut_chart.dart';
 
+import '../../support/test_app.dart';
+
 /// Analytics drill-down over a real database.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
-
 void main() {
   late AppDatabase db;
   late LocalSettings settings;
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
 
     final Repositories repos = Repositories(
@@ -91,41 +71,13 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness() => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : const AnalyticsPage(),
-          ),
-        ),
-      ),
-    ),
+  Widget harness() => testApp(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+    ],
+    home: const WithSpace(AnalyticsPage()),
   );
-
-  /// See `unmount` in calendar_page_test.
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
 
   Future<void> settle(WidgetTester tester, {bool pumpWidget = true}) =>
       tester.runAsync(() async {
@@ -210,6 +162,35 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('No spending in this range.'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('the range arrows stay in place whatever the label', (
+    WidgetTester tester,
+  ) async {
+    await settle(tester);
+    final AnalyticsChoiceController choice = ProviderScope.containerOf(
+      tester.element(find.byType(AnalyticsPage)),
+    ).read(analyticsChoiceProvider.notifier);
+    Future<List<Offset>> arrowsAt(int month) async {
+      choice.choose(
+        AnalyticsRange(
+          unit: RangeUnit.month,
+          anchor: CalendarDate(2026, month, 1),
+        ),
+      );
+      await tester.pump();
+      return <Offset>[
+        tester.getCenter(find.byIcon(Icons.chevron_left)),
+        tester.getCenter(find.byIcon(Icons.chevron_right).first),
+      ];
+    }
+
+    final List<Offset> atShortLabel = await arrowsAt(5);
+    expect(find.text('May 2026'), findsOneWidget);
+    final List<Offset> atLongLabel = await arrowsAt(9);
+    expect(find.text('September 2026'), findsOneWidget);
+    expect(atLongLabel, atShortLabel);
     await unmount(tester);
   });
 

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/db/repositories/category_repository.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/sync/cloud_identity.dart';
@@ -70,7 +71,6 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
   bool _queued = false;
   Timer? _debounce;
   Timer? _tick;
-  String? _uploadedName;
   RealtimeChannel? _channel;
 
   AppDatabase get _db => ref.read(databaseProvider);
@@ -168,26 +168,38 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
           await _unlinked();
           return;
         }
+        // Still linked: a deletion with no answer never reached the server.
+        await ref
+            .read(localSettingsProvider)
+            .setDeletingCloudData(value: false);
         if (_worker.vanished.isNotEmpty) {
           await ref.read(vanishedSpacesProvider.notifier).add(_worker.vanished);
         }
         await _uploadProfile();
-        if (_worker.changes.isNotEmpty) {
-          await _postActivity(List<RemoteChange>.of(_worker.changes));
-        }
+        await _postActivity();
         await _checkRetention();
         state = (unlinked: false, lastSync: DateTime.now());
       } on Exception catch (e) {
         debugPrint('sync: $e');
+        // What arrived before the failure does not arrive again.
+        await _postActivity();
       }
     });
   }
 
-  /// Cloud Spaces leave this device. One that never reached the cloud stays
-  /// as a local Space: this device holds its only copy.
+  /// Cloud Spaces leave this device. One that never reached the cloud, or an
+  /// own one after a deletion of the cloud data, stays as a local Space: this
+  /// device holds its only copy.
   Future<void> _unlinked() async {
     state = (unlinked: true, lastSync: state.lastSync);
-    await _leaveCloud((Space s) => s.serverReceivedAt == null);
+    final LocalSettings settings = ref.read(localSettingsProvider);
+    final bool deleted = settings.deletingCloudData;
+    await _leaveCloud(
+      (Space s) =>
+          s.serverReceivedAt == null ||
+          (deleted && s.ownerId == settings.userId),
+    );
+    await settings.setDeletingCloudData(value: false);
     // An empty device starts over, as a fresh install.
     if ((await _db.select(_db.spaces).get()).isEmpty) {
       await ref.read(localSettingsProvider).startOver();
@@ -207,7 +219,10 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
     _channel = null;
   }
 
-  Future<void> _postActivity(List<RemoteChange> changes) async {
+  Future<void> _postActivity() async {
+    if (_worker.changes.isEmpty) return;
+    final List<RemoteChange> changes = List<RemoteChange>.of(_worker.changes);
+    _worker.changes.clear();
     final Map<String, String> names = await _namesOf(<String>{
       for (final RemoteChange c in changes) c.author,
     });
@@ -326,16 +341,35 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
     String id, {
     required CalendarDate on,
     String? note,
-  }) => _cloud(
-    () => _worker.takeServer(table, id, note: note, on: on),
-    (CloudResult _) => false,
-  );
+  }) => _online(() => _worker.takeServer(table, id, note: note, on: on));
 
   /// A one-time code for a new device; null with no network.
-  Future<String?> newLinkCode() => _cloud(
-    () => _client.rpc<String>('create_device_link_code'),
-    (CloudResult _) => null,
-  );
+  Future<String?> newLinkCode() => _cloud(() async {
+    for (final Space space in await _worker.cloudSpaces()) {
+      try {
+        await _resendHistory(space.id);
+      } on PostgrestException catch (e) {
+        // One refused Space must not hold back the new device.
+        debugPrint('history: $e');
+      }
+    }
+    return _client.rpc<String>('create_device_link_code');
+  }, (CloudResult _) => null);
+
+  /// Uploads the older entries of [spaceId] again, for a member or a device
+  /// that missed them.
+  Future<CloudResult> syncAgain(String spaceId) => _cloud(() async {
+    await _resendHistory(spaceId);
+    return CloudResult.done;
+  }, (CloudResult result) => result);
+
+  Future<void> _resendHistory(String spaceId) async {
+    try {
+      await _worker.resendHistory(spaceId);
+    } finally {
+      await _postActivity();
+    }
+  }
 
   /// Waits for someone to claim this device's code; null when nobody does in
   /// time or the network dropped.
@@ -364,14 +398,13 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
 
   /// Claims [code] and waits for the other device to allow it. The Recovery
   /// Key is null when that device has none.
-  Future<({JoinResult result, String? userId, String? recoveryKey})> join(
+  Future<({JoinResult result, String? recoveryKey})> join(
     String code, {
     required bool Function() keepGoing,
     VoidCallback? onClaimed,
   }) async {
-    ({JoinResult result, String? userId, String? recoveryKey}) failed(
-      JoinResult result,
-    ) => (result: result, userId: null, recoveryKey: null);
+    ({JoinResult result, String? recoveryKey}) failed(JoinResult result) =>
+        (result: result, recoveryKey: null);
     if (ref.read(offlineModeProvider)) return failed(JoinResult.offlineMode);
     try {
       final SimpleKeyPair pair = await DeviceLink.newKeyPair();
@@ -386,12 +419,13 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
       );
       if (answer == null) return failed(JoinResult.notAnswered);
       if (!answer.allowed) return failed(JoinResult.refused);
+      // The account's user id first: cloud use under another one is refused.
+      final LocalSettings settings = ref.read(localSettingsProvider);
+      await settings.adoptUserId(answer.userId!);
+      await settings.setJoinedAccount();
       await _identity.joined();
-      return (
-        result: JoinResult.joined,
-        userId: answer.userId,
-        recoveryKey: answer.recoveryKey,
-      );
+      ref.invalidate(userIdProvider);
+      return (result: JoinResult.joined, recoveryKey: answer.recoveryKey);
     } on PostgrestException catch (e) {
       return failed(
         e.message == 'too_many_attempts'
@@ -401,6 +435,33 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
     } on Exception {
       return failed(JoinResult.noNetwork);
     }
+  }
+
+  /// Creates a Space and opens it. A cloud Space that cannot reach the cloud
+  /// stays local, and the result says why.
+  Future<CloudResult> createSpace({
+    required String title,
+    required BudgetMode budgetMode,
+    required StorageMode storage,
+    required String timezone,
+    required String currencyCode,
+    required List<StarterCategory> starters,
+  }) async {
+    final Space space = await ref
+        .read(repositoriesProvider)
+        .createSpace(
+          title: title,
+          budgetMode: budgetMode,
+          ownerId: ref.read(userIdProvider),
+          timezone: timezone,
+          currencyCode: currencyCode,
+          starters: starters,
+        );
+    final CloudResult result = storage == StorageMode.cloud
+        ? await moveToCloud(space.id)
+        : CloudResult.done;
+    await ref.read(currentSpaceIdProvider.notifier).select(space.id);
+    return result;
   }
 
   /// Uploads the Space and keeps it in step from now on.
@@ -429,6 +490,8 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
   Future<CloudResult> deleteCloudData() => _serial(() async {
     final CloudResult signedIn = await _signIn();
     if (signedIn != CloudResult.done) return signedIn;
+    final LocalSettings settings = ref.read(localSettingsProvider);
+    await settings.setDeletingCloudData(value: true);
     try {
       await _client.rpc<void>('delete_cloud_data');
     } on Exception {
@@ -436,12 +499,14 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
     }
     final String me = ref.read(userIdProvider);
     await _leaveCloud((Space s) => s.ownerId == me);
+    await settings.setDeletingCloudData(value: false);
     return CloudResult.done;
   });
 
   /// Cloud Spaces leave this device; those [keep] picks stay as local ones.
   Future<void> _leaveCloud(bool Function(Space space) keep) async {
     _closeChannel();
+    await ref.read(localSettingsProvider).setUploadedName(null);
     for (final Space space in await _worker.cloudSpaces()) {
       if (keep(space)) {
         await _worker.makeLocal(space.id);
@@ -455,13 +520,15 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
   /// Makes the name visible to people who share a Space with this user.
   Future<void> _uploadProfile() async {
     final String? name = ref.read(nameProvider)?.trim();
-    if (name == null || name.isEmpty || name == _uploadedName) return;
+    final LocalSettings settings = ref.read(localSettingsProvider);
+    // Not again at every start: another device may have changed it since.
+    if (name == null || name.isEmpty || name == settings.uploadedName) return;
     await _client.from('user_profiles').upsert(<String, String>{
       'user_id': ref.read(userIdProvider),
       'nickname': name,
       'client_edited_at': DateTime.now().toUtc().toIso8601String(),
     });
-    _uploadedName = name;
+    await settings.setUploadedName(name);
   }
 
   /// A 15-minute code for joining [spaceId]; null with [full] when there is
@@ -470,6 +537,7 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
     String spaceId,
   ) => _cloud(() async {
     await _uploadProfile();
+    await _resendHistory(spaceId);
     try {
       final String code = await _client.rpc<String>(
         'create_space_invite',
@@ -569,13 +637,14 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
     final String me = ref.read(userIdProvider);
     if (await _signIn() == CloudResult.done) {
       try {
-        final List<MemberLocalLabel> pending =
-            await (_db.select(_db.memberLocalLabels)..where(
+        Future<List<MemberLocalLabel>> unsent() =>
+            (_db.select(_db.memberLocalLabels)..where(
                   ($MemberLocalLabelsTable t) =>
                       t.spaceId.equals(spaceId) &
                       t.syncStatus.equalsValue(SyncStatus.pending),
                 ))
                 .get();
+        final List<MemberLocalLabel> pending = await unsent();
         for (final MemberLocalLabel l in pending) {
           await _client.from('member_local_labels').upsert(_labelRow(l));
         }
@@ -584,21 +653,31 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
             .select()
             .eq('space_id', spaceId)
             .eq('viewer_user_id', me);
-        await _db.batch((Batch b) {
+        await _db.transaction(() async {
+          // Edited here during the upload: goes up with the next call.
+          final Set<String> newer = <String>{
+            for (final MemberLocalLabel l in await unsent())
+              if (!pending.contains(l)) l.targetUserId,
+          };
           for (final Map<String, dynamic> r in remote) {
-            b.insert(
-              _db.memberLocalLabels,
-              MemberLocalLabelsCompanion.insert(
-                spaceId: spaceId,
-                viewerUserId: me,
-                targetUserId: r['target_user_id'] as String,
-                localName: Value<String?>(r['local_name'] as String?),
-                localRole: Value<String?>(r['local_role'] as String?),
-                clientEditedAt: DateTime.parse(r['client_edited_at'] as String),
-                syncStatus: const Value<SyncStatus>(SyncStatus.synced),
-              ),
-              mode: InsertMode.insertOrReplace,
-            );
+            final String target = r['target_user_id'] as String;
+            if (newer.contains(target)) continue;
+            await _db
+                .into(_db.memberLocalLabels)
+                .insert(
+                  MemberLocalLabelsCompanion.insert(
+                    spaceId: spaceId,
+                    viewerUserId: me,
+                    targetUserId: target,
+                    localName: Value<String?>(r['local_name'] as String?),
+                    localRole: Value<String?>(r['local_role'] as String?),
+                    clientEditedAt: DateTime.parse(
+                      r['client_edited_at'] as String,
+                    ),
+                    syncStatus: const Value<SyncStatus>(SyncStatus.synced),
+                  ),
+                  mode: InsertMode.insertOrReplace,
+                );
           }
         });
       } on Exception catch (e) {

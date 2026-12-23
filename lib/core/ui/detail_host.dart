@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
 
 /// A navigator that pages opened anywhere under it go to. [builder] places
@@ -42,7 +43,50 @@ class DetailHost extends StatefulWidget {
         (here && !identical(own, Navigator.of(context, rootNavigator: true)))) {
       return own.push(route);
     }
-    return host.pushAndRemoveUntil(route, (Route<dynamic> r) => r.isFirst);
+    return replace(host, route);
+  }
+
+  /// Pushes [route] in place of the pages open in [navigator]. A form with
+  /// unsaved edits asks first; null when the user keeps it.
+  static Future<T?> replace<T>(NavigatorState navigator, Route<T> route) async {
+    final List<Element> unsaved = _unsavedForms(navigator);
+    if (unsaved.isNotEmpty &&
+        !(await _mayDiscard(unsaved) && navigator.mounted)) {
+      return null;
+    }
+    return navigator.pushAndRemoveUntil(route, (Route<dynamic> r) => r.isFirst);
+  }
+
+  /// Closes the pages open in [navigator]. A form with unsaved edits asks
+  /// first; false when the user keeps it.
+  static Future<bool> close(NavigatorState navigator) async {
+    if (!await _mayDiscard(_unsavedForms(navigator))) return false;
+    if (navigator.mounted) {
+      navigator.popUntil((Route<dynamic> r) => r.isFirst);
+    }
+    return true;
+  }
+
+  static List<Element> _unsavedForms(NavigatorState navigator) {
+    final List<Element> found = <Element>[];
+    void visit(Element e) {
+      if (e.widget case final DiscardGuard guard) {
+        if (guard.isDirty()) found.add(e);
+        return;
+      }
+      e.visitChildElements(visit);
+    }
+
+    if (navigator.canPop()) navigator.context.visitChildElements(visit);
+    return found;
+  }
+
+  static Future<bool> _mayDiscard(List<Element> forms) async {
+    for (final Element form in forms) {
+      if (!form.mounted) continue;
+      if (!await (form.widget as DiscardGuard).mayDiscard(form)) return false;
+    }
+    return true;
   }
 
   /// Route arguments of the page open in the host; null when none is.
@@ -190,12 +234,22 @@ class ColumnRoutes extends NavigatorObserver with ChangeNotifier {
   final List<Route<dynamic>> stack = <Route<dynamic>>[];
   final Map<Route<dynamic>, String?> titles = <Route<dynamic>, String?>{};
 
+  /// Whether a page is open over the column's own screen.
+  final ValueNotifier<bool> hasPages = ValueNotifier<bool>(false);
+
+  // After the frame: the navigator reports while it builds.
+  void _count() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => hasPages.value =
+        stack.where((Route<dynamic> r) => r.isActive).length > 1,
+  );
+
   /// A navigator rebuilt after a layout change leaves its old pages behind.
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     stack
       ..removeWhere((Route<dynamic> r) => !r.isActive && r != route)
       ..add(route);
+    _count();
     if (previousRoute != null && !previousRoute.isFirst) {
       _remember(previousRoute);
     }
@@ -225,15 +279,17 @@ class ColumnRoutes extends NavigatorObserver with ChangeNotifier {
   }
 
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    stack.remove(route);
-    titles.remove(route);
-  }
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _forget(route);
 
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _forget(route);
+
+  void _forget(Route<dynamic> route) {
     stack.remove(route);
     titles.remove(route);
+    _count();
   }
 
   @override

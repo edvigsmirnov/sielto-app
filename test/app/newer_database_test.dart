@@ -1,0 +1,64 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sielto/app/startup.dart';
+import 'package:sielto/core/crypto/key_store.dart';
+import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/settings/local_settings.dart';
+import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/main.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+void main() {
+  testWidgets('data saved by a newer app asks for the latest version', (
+    WidgetTester t,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'fully_offline': true,
+      'update_checks': false,
+    });
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    SpaceClock.initialize();
+    final AppDatabase db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (Database raw) =>
+            raw.userVersion = AppDatabase.currentSchemaVersion + 1,
+      ),
+    );
+    late final LocalSettings settings;
+    await t.runAsync(() async {
+      await EasyLocalization.ensureInitialized();
+      settings = await LocalSettings.load();
+    });
+
+    await t.pumpWidget(
+      BudgetAppRoot(
+        startup: StartupReady(
+          db,
+          DatabaseKeyManager(directory: Directory.systemTemp),
+        ),
+        settings: settings,
+      ),
+    );
+    for (int i = 0; i < 20; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await t.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(
+      find.textContaining('saved by a newer version of the app'),
+      findsOneWidget,
+    );
+
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 30));
+    await t.runAsync(db.close);
+  });
+}

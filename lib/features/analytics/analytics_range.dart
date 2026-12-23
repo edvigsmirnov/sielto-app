@@ -46,8 +46,6 @@ class AnalyticsRange {
 
   int get _quarterFirstMonth => (anchor.month - 1) ~/ 3 * 3 + 1;
 
-  bool get exceedsAYear => from.addMonths(12).isBefore(to);
-
   /// A custom range moves by its own length. Periods step through the list
   /// of periods instead.
   AnalyticsRange step(int by) => switch (unit) {
@@ -121,39 +119,38 @@ final Provider<AnalyticsRange> analyticsRangeProvider =
 AnalyticsRange periodRange(BudgetPeriod p, CalendarDate today) =>
     AnalyticsRange.between(RangeUnit.period, p.startDate, p.endDate ?? today);
 
-/// Steps the shown range; a period range moves to the neighbouring period.
-void stepAnalyticsRange(WidgetRef ref, int by) {
-  final AnalyticsRange range = ref.read(analyticsRangeProvider);
-  if (range.unit != RangeUnit.period) {
-    ref.read(analyticsChoiceProvider.notifier).choose(range.step(by));
-    return;
-  }
-  final List<BudgetPeriod> periods = ref.read(incomePeriodsProvider);
+/// The range [by] steps from [range]; a period range steps through [periods],
+/// oldest first. Null past the first or the last period.
+AnalyticsRange? steppedRange(
+  AnalyticsRange range,
+  int by, {
+  required List<BudgetPeriod> periods,
+  required CalendarDate today,
+}) {
+  if (range.unit != RangeUnit.period) return range.step(by);
   final int at = periods.indexWhere(
     (BudgetPeriod p) => p.startDate == range.from,
   );
   final int next = at + by;
-  if (at < 0 || next < 0 || next >= periods.length) return;
-  ref
-      .read(analyticsChoiceProvider.notifier)
-      .choose(periodRange(periods[next], ref.read(spaceClockProvider).today()));
+  if (at < 0 || next < 0 || next >= periods.length) return null;
+  return periodRange(periods[next], today);
 }
 
-/// Switches the unit around the shown range's first day.
-void setAnalyticsUnit(WidgetRef ref, RangeUnit unit) {
-  final AnalyticsRange range = ref.read(analyticsRangeProvider);
-  final CalendarDate today = ref.read(spaceClockProvider).today();
-  final AnalyticsRange next = switch (unit) {
-    RangeUnit.period => switch (periodOn(
-      ref.read(incomePeriodsProvider),
-      range.from,
-    )) {
-      final BudgetPeriod p => periodRange(p, today),
-      null => range,
-    },
-    _ => range.withUnit(unit),
-  };
-  ref.read(analyticsChoiceProvider.notifier).choose(next);
+/// [range] switched to [unit] around its first day. A day without a period
+/// takes the next one in [periods], oldest first, or the last.
+AnalyticsRange rangeInUnit(
+  AnalyticsRange range,
+  RangeUnit unit, {
+  required List<BudgetPeriod> periods,
+  required CalendarDate today,
+}) {
+  if (unit != RangeUnit.period) return range.withUnit(unit);
+  if (periods.isEmpty) return range;
+  final BudgetPeriod period = periods.firstWhere((BudgetPeriod p) {
+    final CalendarDate? end = p.endDate;
+    return end == null || !end.isBefore(range.from);
+  }, orElse: () => periods.last);
+  return periodRange(period, today);
 }
 
 /// Null shows everything.

@@ -108,4 +108,60 @@ void main() {
       });
     }
   });
+
+  test('every text is used in lib', () {
+    // The Feed joins these two from separate strings.
+    const Set<String> joinedKeys = <String>{
+      'feed.emptyBudget',
+      'feed.emptyDesktopBudget',
+    };
+    // `$x` or `${...}`, with at most one pair of braces inside.
+    const String part = r'\$\w+|\$\{(?:[^{}]|\{[^{}]*\})*\}';
+    final RegExp interpolation = RegExp(part);
+    final RegExp literal = RegExp("'([a-zA-Z](?:[\\w.]|$part)*)'");
+
+    final Set<String> exact = <String>{...joinedKeys};
+    final Set<String> patterns = <String>{};
+    for (final File file in Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      for (final RegExpMatch match in literal.allMatches(
+        file.readAsStringSync(),
+      )) {
+        final String key = match.group(1)!;
+        if (!key.contains('.')) continue;
+        if (interpolation.hasMatch(key)) {
+          patterns.add(
+            key.split(interpolation).map(RegExp.escape).join(r'\w+'),
+          );
+        } else {
+          exact.add(key);
+        }
+      }
+    }
+    final RegExp composed = RegExp('^(?:${patterns.join('|')})\$');
+
+    final List<String> unused = <String>[
+      for (final String leaf in keysOf('en'))
+        if (leaf.replaceFirst(' (plural)', '') case final String key
+            when !exact.contains(key) && !composed.hasMatch(key))
+          key,
+    ];
+    expect(unused, isEmpty);
+  });
+
+  test('one kind of quotation mark and apostrophe per language', () {
+    final Map<String, RegExp> foreignMarks = <String, RegExp>{
+      'en': RegExp('[“”‘’«»]'),
+      'ru': RegExp('[“”‘’"]'),
+    };
+    final List<String> found = <String>[];
+    for (final MapEntry<String, RegExp> marks in foreignMarks.entries) {
+      forEachString(read(marks.key), '', (String path, String value) {
+        if (marks.value.hasMatch(value)) found.add('${marks.key}:$path');
+      });
+    }
+    expect(found, isEmpty);
+  });
 }

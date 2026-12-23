@@ -70,6 +70,27 @@ void main() {
     expect(value.selection.baseOffset, 2);
   });
 
+  test('a digit typed beside an equal one keeps the caret behind it', () {
+    final TextEditingValue value = english.formatEditUpdate(
+      const TextEditingValue(
+        text: '200',
+        selection: TextSelection.collapsed(offset: 0),
+      ),
+      const TextEditingValue(
+        text: '2200',
+        selection: TextSelection.collapsed(offset: 1),
+      ),
+    );
+    expect(value.text, '2,200');
+    expect(value.selection.baseOffset, 1);
+  });
+
+  test('backspace beside an equal digit keeps the caret in its place', () {
+    final TextEditingValue value = backspace(english, '1,550', 3);
+    expect(value.text, '150');
+    expect(value.selection.baseOffset, 1);
+  });
+
   test('backspace over a group mark removes the digit before it', () {
     final TextEditingValue value = backspace(english, '1,234', 2);
     expect(value.text, '234');
@@ -94,4 +115,21 @@ void main() {
     expect(english.normalize('1,234.'), '1,234.');
     expect(english.normalize(''), '');
   });
+
+  for (final String digit in <String>['0', '9']) {
+    test('the caret stays after a typed $digit', () {
+      final TextEditingValue value = english.formatEditUpdate(
+        const TextEditingValue(
+          text: '1,234',
+          selection: TextSelection.collapsed(offset: 2),
+        ),
+        TextEditingValue(
+          text: '1,${digit}234',
+          selection: const TextSelection.collapsed(offset: 3),
+        ),
+      );
+      expect(value.text, '1$digit,234');
+      expect(value.selection.baseOffset, 2);
+    });
+  }
 }

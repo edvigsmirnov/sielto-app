@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:decimal/decimal.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -48,25 +50,33 @@ class YearView extends StatelessWidget {
           onTap: () => onOpenMonth(CalendarDate(year, month, 1)),
         ),
     ];
+    final double textHeight = _MonthCard.naturalHeight(context);
     if (ShellLayout.of(context) == ShellMode.phone) {
-      return GridView.count(
-        crossAxisCount: 3,
-        childAspectRatio: 0.82,
-        mainAxisSpacing: SageSpace.sm,
-        crossAxisSpacing: SageSpace.sm,
-        padding: const EdgeInsets.only(bottom: SageSpace.lg),
-        children: months,
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          final double cardWidth = (box.maxWidth - 2 * SageSpace.sm) / 3;
+          return GridView(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisExtent: math.max(cardWidth / 0.82, textHeight),
+              mainAxisSpacing: SageSpace.sm,
+              crossAxisSpacing: SageSpace.sm,
+            ),
+            padding: const EdgeInsets.only(bottom: SageSpace.lg),
+            children: months,
+          );
+        },
       );
     }
     // Wide, cards keep one size and as many fit in a row as there is room.
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1140),
+        constraints: const BoxConstraints(maxWidth: _maxWidth),
         child: GridView(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 200,
-            mainAxisExtent: 104,
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: _maxCardWidth,
+            mainAxisExtent: math.max(104, textHeight),
             mainAxisSpacing: SageSpace.sm,
             crossAxisSpacing: SageSpace.sm,
           ),
@@ -76,6 +86,13 @@ class YearView extends StatelessWidget {
       ),
     );
   }
+
+  static const double _maxWidth = 1140;
+  static const double _maxCardWidth = 200;
+
+  /// Months in a row of the wide layout's grid in a view this [width].
+  static int monthsPerRow(double width) =>
+      (math.min(width, _maxWidth) / (_maxCardWidth + SageSpace.sm)).ceil();
 }
 
 class _MonthCard extends StatelessWidget {
@@ -96,6 +113,22 @@ class _MonthCard extends StatelessWidget {
   final MoneyFormat money;
   final DateLabels dates;
   final VoidCallback onTap;
+
+  /// Room for the name and three figures at the text size in use.
+  static double naturalHeight(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    // The figures take the line height of the body text around them.
+    final double figureLine = text.bodyMedium?.height ?? 1.5;
+    final double name =
+        (text.labelLarge?.fontSize ?? 14) * (text.labelLarge?.height ?? 1.5);
+    return 2 * (SageSpace.sm + 1.5) +
+        scaler.scale(name) +
+        SageSpace.xs +
+        2 * scaler.scale(_Line.plainSize * figureLine) +
+        2 +
+        scaler.scale(_Line.emphasisedSize * figureLine);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -195,16 +228,21 @@ class _Line extends StatelessWidget {
   /// Net, at title weight.
   final bool emphasised;
 
+  static const double plainSize = 11;
+  static const double emphasisedSize = 13;
+
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    maxLines: 1,
-    overflow: TextOverflow.clip,
-    style: TextStyle(
-      fontSize: emphasised ? 13 : 11,
-      fontWeight: emphasised ? FontWeight.w700 : FontWeight.w600,
-      color: color,
-      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      text,
+      maxLines: 1,
+      style: TextStyle(
+        fontSize: emphasised ? emphasisedSize : plainSize,
+        fontWeight: emphasised ? FontWeight.w700 : FontWeight.w600,
+        color: color,
+        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+      ),
     ),
   );
 }

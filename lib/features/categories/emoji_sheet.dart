@@ -29,6 +29,28 @@ final Set<String> _known = <String>{
     for (final Emoji e in group.emoji) _bare(e.emoji),
 };
 
+/// Emoji of [groups] where every word of [query] begins one of the keywords.
+/// `EmojiPickerUtils.searchEmoji` keeps one list for the whole app run: the
+/// language of its first search, doubled when two searches overlap.
+List<Emoji> findEmoji(List<CategoryEmoji> groups, String query) {
+  final List<String> words = query
+      .toLowerCase()
+      .split(' ')
+      .where((String word) => word.isNotEmpty)
+      .toList();
+  if (words.isEmpty) return const <Emoji>[];
+  bool matches(Emoji emoji) {
+    final List<String> keywords = emoji.name.toLowerCase().split(' | ');
+    return words.every(
+      (String word) => keywords.any((String k) => k.startsWith(word)),
+    );
+  }
+
+  return <Emoji>[
+    for (final CategoryEmoji group in groups) ...group.emoji.where(matches),
+  ];
+}
+
 class _EmojiSheet extends StatefulWidget {
   const _EmojiSheet();
 
@@ -41,6 +63,11 @@ class _EmojiSheetState extends State<_EmojiSheet> {
   List<Emoji>? _found;
   Category? _start;
   final GlobalKey<EmojiPickerState> _picker = GlobalKey<EmojiPickerState>();
+
+  /// What the search looks through: the app language, without the emoji this
+  /// device cannot draw.
+  late final Future<List<CategoryEmoji>> _groups = EmojiPickerUtils()
+      .filterUnsupported(getDefaultEmojiLocale(context.locale));
 
   static const TextStyle _glyph = TextStyle(fontFamilyFallback: emojiFonts);
 
@@ -60,10 +87,7 @@ class _EmojiSheetState extends State<_EmojiSheet> {
     final String query = value.trim();
     setState(() => _query = query);
     if (query.isEmpty) return setState(() => _found = null);
-    final List<Emoji> hits = await EmojiPickerUtils().searchEmoji(
-      query,
-      getDefaultEmojiLocale(context.locale),
-    );
+    final List<Emoji> hits = findEmoji(await _groups, query);
     if (!mounted || query != _query) return;
     final String? typed = sanitiseCategoryIcon(query);
     setState(

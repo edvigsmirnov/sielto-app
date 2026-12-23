@@ -40,7 +40,9 @@ class AnalyticsSlice {
 
   Decimal get average => count == 0
       ? Decimal.zero
-      : (total / Decimal.fromInt(count)).toDecimal(scaleOnInfinitePrecision: 2);
+      : (total / Decimal.fromInt(count))
+            .toDecimal(scaleOnInfinitePrecision: 4)
+            .round(scale: 2);
 }
 
 /// Analytics reads by calendar range, never by `budget_period_id`. Payments

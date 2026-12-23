@@ -58,4 +58,20 @@ void main() {
     expect(DeviceRegion.numberLocale(const Locale('en')), 'en');
     expect(DeviceRegion.currency(const Locale('en')), 'INR');
   });
+
+  for (final (Locale device, String text) in <(Locale, String)>[
+    (const Locale('es', 'PE'), '1,234.56'),
+    (const Locale('en', 'MX'), '1,234.56'),
+    (const Locale('fo', 'FO'), '1.234,56'),
+    (const Locale('ar', 'TN'), '1.234,56'),
+    (const Locale('ms', 'BN'), '1.234,56'),
+    (const Locale('rw', 'RW'), '1.234,56'),
+    (const Locale('tg', 'TJ'), '1\u00a0234,56'),
+    (const Locale('de', 'LI'), "1'234.56"),
+  ]) {
+    test('amounts on a device in $device have the marks of its region', () {
+      DeviceRegion.locale = device;
+      expect(money(const Locale('en'), 'EUR'), contains(text));
+    });
+  }
 }

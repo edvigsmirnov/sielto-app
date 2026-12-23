@@ -40,6 +40,10 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => currentSchemaVersion;
 
+  /// True once opening has failed because a newer app wrote the file.
+  bool get isFromNewerApp => _isFromNewerApp;
+  bool _isFromNewerApp = false;
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
@@ -47,6 +51,12 @@ class AppDatabase extends _$AppDatabase {
       await _createIndexes(this);
     },
     onUpgrade: (Migrator m, int from, int to) async {
+      // Also runs when an older app opens the file. Going on would store the
+      // older version, and the newer app would then repeat its migration.
+      if (from > to) {
+        _isFromNewerApp = true;
+        throw StateError('database version $from, this app supports $to');
+      }
       if (from < 2) {
         // v2: title autocomplete index only.
         await _createIndexes(m.database);
@@ -229,4 +239,9 @@ extension PeriodSpan on BudgetPeriod {
     final CalendarDate? end = endDate;
     return !startDate.isAfter(date) && (end == null || !end.isBefore(date));
   }
+}
+
+extension SpaceSchema on Space {
+  /// A newer app has changed what this Space's records mean.
+  bool get needsNewerApp => minSchemaVersion > AppDatabase.currentSchemaVersion;
 }

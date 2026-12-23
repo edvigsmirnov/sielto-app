@@ -20,16 +20,16 @@ values ('33333333-3333-4333-8333-333333333333', 'Home', 'personal',
 
 -- Long frozen; frozen since yesterday (in grace); unfrozen right now.
 insert into budget_periods
-  (id, space_id, period_type, start_date, end_date, unfrozen_until, created_at,
-   client_edited_at)
+  (id, space_id, period_type, start_date, end_date, unfrozen_until,
+   unfreeze_reason, created_at, client_edited_at)
 values
   ('a0000000-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333',
-   'incomeDriven', '2026-01-01', '2026-01-31', null, now(), now()),
+   'incomeDriven', '2026-01-01', '2026-01-31', null, null, now(), now()),
   ('a0000000-0000-4000-8000-000000000002', '33333333-3333-4333-8333-333333333333',
-   'incomeDriven', current_date - 46, current_date - 16, null, now(), now()),
+   'incomeDriven', current_date - 46, current_date - 16, null, null, now(), now()),
   ('a0000000-0000-4000-8000-000000000003', '33333333-3333-4333-8333-333333333333',
-   'incomeDriven', '2025-12-01', '2025-12-31', now() + interval '1 hour', now(),
-   now());
+   'incomeDriven', '2025-12-01', '2025-12-31', now() + interval '1 hour',
+   'Missed the rent', now(), now());
 
 insert into payments
   (id, space_id, budget_period_id, title, amount, due_date, expense_type, notes,

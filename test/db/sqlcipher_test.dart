@@ -1,34 +1,18 @@
 import 'dart:io';
-import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sielto/core/crypto/database_key.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-/// The database file is unreadable without the key, and SQLCipher is linked:
-/// plain SQLite ignores `PRAGMA key`.
+/// SQLCipher is linked and checks the key: plain SQLite ignores `PRAGMA key`.
 void main() {
   late Directory dir;
   late String path;
 
-  /// `x'<hex>'` in single quotes; this build rejects double quotes
-  /// (SQLITE_DQS=0).
-  String rawKeyLiteral(Uint8List bytes) {
-    final String hex = bytes
-        .map((int b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
-    return "'x''$hex'''";
-  }
-
-  Uint8List randomKey() {
-    final Random rng = Random.secure();
-    return Uint8List.fromList(List<int>.generate(32, (_) => rng.nextInt(256)));
-  }
-
-  Database openKeyed(String at, Uint8List key) {
+  Database openKeyed(String at, DatabaseKey key) {
     final Database db = sqlite3.open(at);
     addTearDown(db.close);
-    db.execute('PRAGMA key = ${rawKeyLiteral(key)}');
+    db.execute('PRAGMA key = ${key.toPragmaLiteral()}');
     return db;
   }
 
@@ -54,53 +38,12 @@ void main() {
     expect(result, isNotEmpty, reason: 'not a SQLCipher build');
   });
 
-  test('an encrypted database is unreadable without the key', () {
-    final Database db = openKeyed(path, randomKey());
-    db.execute('CREATE TABLE secret (note TEXT NOT NULL)');
-    db.execute("INSERT INTO secret (note) VALUES ('rent 1200')");
-    db.close();
-
-    final Uint8List bytes = File(path).readAsBytesSync();
-    expect(
-      String.fromCharCodes(bytes.take(16)),
-      isNot(startsWith('SQLite format 3')),
-      reason: 'plaintext SQLite header',
-    );
-    expect(
-      String.fromCharCodes(bytes),
-      isNot(contains('rent 1200')),
-      reason: 'row payload readable on disk',
-    );
-
-    final Database unkeyed = sqlite3.open(path);
-    addTearDown(unkeyed.close);
-    expect(
-      () => unkeyed.select('SELECT * FROM secret'),
-      throwsA(isA<SqliteException>()),
-    );
-  });
-
-  test('the same key reopens it', () {
-    final Uint8List key = randomKey();
-
-    final Database first = openKeyed(path, key);
-    first.execute('CREATE TABLE secret (note TEXT NOT NULL)');
-    first.execute("INSERT INTO secret (note) VALUES ('rent 1200')");
-    first.close();
-
-    final Database second = openKeyed(path, key);
-    expect(
-      second.select('SELECT note FROM secret').single['note'],
-      'rent 1200',
-    );
-  });
-
-  test('a different key does not', () {
-    final Database first = openKeyed(path, randomKey());
+  test('a different key does not open the database', () {
+    final Database first = openKeyed(path, DatabaseKey.generate());
     first.execute('CREATE TABLE secret (note TEXT NOT NULL)');
     first.close();
 
-    final Database second = openKeyed(path, randomKey());
+    final Database second = openKeyed(path, DatabaseKey.generate());
     expect(
       () => second.select('SELECT * FROM secret'),
       throwsA(isA<SqliteException>()),

@@ -29,11 +29,16 @@ class StartupLocked extends Startup {
   final DatabaseKeyManager manager;
 }
 
-/// Linux without a keyring: the database opens with a password.
+/// Linux without a working keyring: the database opens with a password.
 class StartupNeedsPassphrase extends Startup {
   const StartupNeedsPassphrase(this.directory);
 
   final Directory directory;
+
+  /// No password was set: the key is in the keyring, which does not open.
+  bool get keyInKeyring =>
+      DatabaseKeyManager(directory: directory).envelopeAFile.existsSync() &&
+      !PassphraseKeyStore.isSetUp(directory);
 
   bool get firstRun =>
       !DatabaseKeyManager(directory: directory).envelopeAFile.existsSync() &&
@@ -51,7 +56,8 @@ Future<Startup> openDatabase({Directory? directory, String? passphrase}) async {
   final Directory dir = directory ?? await getApplicationSupportDirectory();
   if (passphrase == null &&
       Platform.isLinux &&
-      !await SecureStorageKeyStore.works()) {
+      (PassphraseKeyStore.isSetUp(dir) ||
+          !await SecureStorageKeyStore.works())) {
     return StartupNeedsPassphrase(dir);
   }
   final DatabaseKeyManager manager = DatabaseKeyManager(

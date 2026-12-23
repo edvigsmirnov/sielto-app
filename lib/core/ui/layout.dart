@@ -13,6 +13,15 @@ const double readableWidth = 720;
 EdgeInsets scrollPadding(BuildContext context, EdgeInsets padding) =>
     padding + MediaQuery.paddingOf(context).copyWith(top: 0);
 
+/// Whether a dialog or sheet has the height to keep its buttons in view while
+/// the text above them scrolls. Otherwise the buttons scroll along.
+bool canPinActions(BuildContext context) {
+  final double height =
+      MediaQuery.sizeOf(context).height -
+      MediaQuery.viewInsetsOf(context).bottom;
+  return height >= MediaQuery.textScalerOf(context).scale(420);
+}
+
 /// One line of [value] laid out in [style], at the reader's text size.
 double textWidth(BuildContext context, String value, TextStyle? style) {
   final TextPainter painter = TextPainter(

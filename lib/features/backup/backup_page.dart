@@ -13,8 +13,10 @@ import 'package:sielto/core/backup/backup_file.dart';
 import 'package:sielto/core/backup/backup_service.dart';
 import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/db/repositories/space_repository.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/character_limit.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
@@ -103,16 +105,21 @@ Future<void> _export(BuildContext context, WidgetRef ref) async {
   final String? key = recoveryKey;
   if (key == null || !context.mounted) return;
 
-  final List<Space> spaces = ref.read(spaceListProvider).value ?? <Space>[];
+  // A backup of everything holds the archived ones too.
+  final SpaceRepository repository = ref.read(repositoriesProvider).spaces;
+  final int spaces =
+      (await repository.watchAll().first).length +
+      (await repository.watchArchived().first).length;
+  if (!context.mounted) return;
   final Space? current = ref.read(currentSpaceProvider);
   Space? only;
-  if (spaces.length > 1 && current != null) {
+  if (spaces > 1 && current != null) {
     final bool? all = await choiceDialog<bool>(
       context,
       title: tr('backup.exportWhat'),
       columns: 1,
       choices: <(String, bool)>[
-        (plural('backup.exportAll', spaces.length), true),
+        (plural('backup.exportAll', spaces), true),
         (tr('backup.exportOne', args: <String>[current.title]), false),
       ],
     );
@@ -121,11 +128,27 @@ Future<void> _export(BuildContext context, WidgetRef ref) async {
   }
 
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  try {
+    await _sealAndSave(context, ref, messenger, key, spaceId: only?.id);
+  } on Exception {
+    messenger.say(tr('backup.saveFailed'));
+  }
+}
+
+/// Seals the backup and saves it where the user picks; throws when sealing
+/// or writing fails.
+Future<void> _sealAndSave(
+  BuildContext context,
+  WidgetRef ref,
+  ScaffoldMessengerState messenger,
+  String recoveryKey, {
+  String? spaceId,
+}) async {
   messenger.say(tr('recovery.working'));
   final Uint8List bytes = await ref
       .read(repositoriesProvider)
       .backup
-      .sealed(key, spaceId: only?.id);
+      .sealed(recoveryKey, spaceId: spaceId);
   final String date = DateFormat('yyyy-MM-dd').format(DateTime.now());
   final String name = 'sielto_$date.${BackupFile.extension}';
   messenger.hideCurrentSnackBar();
@@ -197,8 +220,7 @@ Future<void> restoreBackup(
             await service.restore(
               backup,
               choices,
-              copyTitle: (String title) =>
-                  tr('backup.copyTitle', args: <String>[title, date]),
+              copyTitle: (String title) => titleOfCopy(title, date),
             );
             if (!ref.read(recoveryKeySetProvider)) {
               await ref.read(recoveryKeySetProvider.notifier).set(recoveryKey);
@@ -206,6 +228,14 @@ Future<void> restoreBackup(
           },
     ),
   );
+}
+
+/// [title] marked as a copy from [date], cut so that the whole fits the limit.
+String titleOfCopy(String title, String date) {
+  String marked(String title) =>
+      tr('backup.copyTitle', args: <String>[title, date]);
+  final int room = TextLimits.title - characterCount(marked(''));
+  return marked(cutToCharacters(title, room).trimRight());
 }
 
 /// A file, or a Drive snapshot where Drive is available. Null when cancelled.
@@ -277,7 +307,8 @@ class RestorePage extends StatefulWidget {
   final bool inSetup;
 
   final Uint8List bytes;
-  final Future<Set<String>> Function(BackupContents backup) conflictsOf;
+  final Future<Map<String, List<RestoreChoice>>> Function(BackupContents backup)
+  conflictsOf;
   final RestoreAction onRestore;
 
   @override
@@ -287,7 +318,7 @@ class RestorePage extends StatefulWidget {
 class _RestorePageState extends State<RestorePage> {
   final TextEditingController _key = TextEditingController();
   BackupContents? _backup;
-  Set<String> _conflicts = <String>{};
+  Map<String, List<RestoreChoice>> _conflicts = <String, List<RestoreChoice>>{};
   final Map<String, RestoreChoice> _choices = <String, RestoreChoice>{};
   BackupFileProblem? _problem;
   bool _busy = false;
@@ -308,12 +339,13 @@ class _RestorePageState extends State<RestorePage> {
       final BackupContents backup = BackupContents(
         await BackupFile.open(widget.bytes, _key.text),
       );
-      final Set<String> conflicts = await widget.conflictsOf(backup);
+      final Map<String, List<RestoreChoice>> conflicts = await widget
+          .conflictsOf(backup);
       if (!mounted) return;
       setState(() {
         _backup = backup;
         _conflicts = conflicts;
-        for (final String id in conflicts) {
+        for (final String id in conflicts.keys) {
           _choices[id] = RestoreChoice.skip;
         }
       });
@@ -401,16 +433,17 @@ class _RestorePageState extends State<RestorePage> {
                 const SizedBox(height: 2),
                 Text(
                   tr(
-                    _conflicts.contains(space.id)
+                    _conflicts.containsKey(space.id)
                         ? 'backup.alreadyHere'
                         : 'backup.willAdd',
                   ),
                   style: text.bodySmall,
                 ),
-                if (_conflicts.contains(space.id)) ...<Widget>[
+                if (_conflicts[space.id]
+                    case final List<RestoreChoice> allowed) ...<Widget>[
                   const SizedBox(height: SageSpace.sm),
                   SegmentedChoice<RestoreChoice>(
-                    values: RestoreChoice.values,
+                    values: allowed,
                     selected: _choices[space.id]!,
                     labelOf: (RestoreChoice c) => tr('backup.choice.${c.name}'),
                     onChanged: (RestoreChoice c) =>
@@ -490,12 +523,22 @@ class _DriveSection extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.history),
             title: Text(tr('drive.lastBackup')),
-            subtitle: Text(
-              last == null
-                  ? tr('drive.never')
-                  : DateFormat.yMMMd(context.locale.toString())
-                        .add_Hm()
-                        .format(last.toLocal()),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  last == null
+                      ? tr('drive.never')
+                      : DateFormat.yMMMd(context.locale.toString())
+                            .add_Hm()
+                            .format(last.toLocal()),
+                ),
+                if (drive.failed && !drive.busy)
+                  Text(
+                    tr('drive.lastTryFailed'),
+                    style: TextStyle(color: context.sage.danger),
+                  ),
+              ],
             ),
           ),
           ListTile(

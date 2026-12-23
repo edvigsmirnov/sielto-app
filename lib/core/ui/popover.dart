@@ -3,22 +3,28 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/layout.dart';
 
-/// A card by [anchor], or by the last click for an anchor larger than it.
+/// A card by [anchor]. For an anchor larger than it, by the last click, or by
+/// the focused control after a key press.
 Future<T?> showPopover<T>(
   BuildContext anchor, {
   required WidgetBuilder builder,
   double width = 360,
 }) {
   final RenderBox box = anchor.findRenderObject()! as RenderBox;
+  final bool large = box.size.height > 120 || box.size.width > width;
   final Offset? click = lastPointer;
-  final Rect at =
-      (box.size.height > 120 || box.size.width > width) && click != null
+  final Rect? pressed =
+      keyboardTarget ??
       // Clicked controls are at least this tall; the card clears them.
-      ? Rect.fromCenter(
-          center: click,
-          width: 1,
-          height: kMinInteractiveDimension,
-        )
+      (click == null
+          ? null
+          : Rect.fromCenter(
+              center: click,
+              width: 1,
+              height: kMinInteractiveDimension,
+            ));
+  final Rect at = large && pressed != null
+      ? pressed
       : box.localToGlobal(Offset.zero) & box.size;
   return showGeneralDialog<T>(
     context: anchor,
@@ -43,7 +49,7 @@ Future<T?> showPopover<T>(
                 child: Material(
                   color: context.sage.card,
                   elevation: 6,
-                  shadowColor: Colors.black26,
+                  shadowColor: SageBrand.popoverShadow,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(SageRadius.card),
                     side: BorderSide(color: context.sage.border),

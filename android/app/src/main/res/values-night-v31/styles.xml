@@ -9,5 +9,8 @@
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@color/splash_background</item>
+        <!-- The widgets show keyboard focus themselves; Android would frame
+             the whole screen. -->
+        <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
 </resources>

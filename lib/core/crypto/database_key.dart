@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -17,14 +16,9 @@ class DatabaseKey {
     );
   }
 
-  factory DatabaseKey.fromBase64(String encoded) =>
-      DatabaseKey(base64Decode(encoded));
-
   static const int length = 32;
 
   final Uint8List bytes;
-
-  String toBase64() => base64Encode(bytes);
 
   /// `x'<hex>'` passes the raw key and skips SQLCipher's KDF. Single quotes:
   /// this build rejects double-quoted strings (SQLITE_DQS=0).

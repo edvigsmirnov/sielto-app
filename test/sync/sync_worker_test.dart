@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
@@ -22,21 +21,12 @@ import 'package:sielto/features/periods/period_service.dart';
 import 'package:supabase/supabase.dart';
 import 'package:uuid/uuid.dart';
 
-/// Two devices of one user against `npx supabase start`. Needs
-/// SIELTO_SUPABASE_TEST_URL, _KEY and _SECRET from `npx supabase status`.
-void main() {
-  final String? url = Platform.environment['SIELTO_SUPABASE_TEST_URL'];
-  final String? key = Platform.environment['SIELTO_SUPABASE_TEST_KEY'];
-  final String? secret = Platform.environment['SIELTO_SUPABASE_TEST_SECRET'];
-  final String? skip = url == null || key == null || secret == null
-      ? 'no local Supabase configured'
-      : null;
+import 'live_stack.dart';
 
-  SupabaseClient client() => SupabaseClient(
-    url!,
-    key!,
-    authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
-  );
+/// Two devices of one user against the local stack.
+void main() {
+  final String? skip = liveSkip(needsSecret: true);
+  SupabaseClient client() => liveClient();
 
   late String userId;
   late AppDatabase a;
@@ -66,10 +56,10 @@ void main() {
     );
     await identity.ensure();
 
-    // Stands in for the device link, which is not built yet.
+    // Registered directly: linking a device has a test of its own.
     final SupabaseClient clientB = client();
     await clientB.auth.signInAnonymously();
-    await SupabaseClient(url!, secret!).from('user_devices').insert(
+    await SupabaseClient(liveUrl!, liveSecret!).from('user_devices').insert(
       <String, String>{
         'auth_uid': clientB.auth.currentUser!.id,
         'user_id': userId,
@@ -282,6 +272,66 @@ void main() {
       expect(alone[table], isNotEmpty);
       expect(await ids(a, table), alone[table], reason: table);
       expect(await ids(b, table), alone[table], reason: table);
+    }
+  }, skip: skip);
+
+  test('filing a payment by date loses to an earlier edit', () async {
+    final DateTime now = DateTime.now().toUtc();
+    Repositories repos(AppDatabase db, {required int minutesAgo}) =>
+        Repositories(
+          db: db,
+          clock: SpaceClock(
+            timezone: 'UTC',
+            now: () => now.subtract(Duration(minutes: minutesAgo)),
+          ),
+          userId: userId,
+        );
+    final CalendarDate today = CalendarDate.fromDateTime(now);
+    final Repositories first = repos(a, minutesAgo: 20);
+    final Space space = await first.spaces.create(
+      title: 'Salary',
+      spaceType: SpaceType.personal,
+      budgetMode: BudgetMode.incomeDriven,
+      ownerId: userId,
+      timezone: 'UTC',
+      currencyCode: 'EUR',
+      storageMode: StorageMode.cloud,
+    );
+    final Payment food = await first.payments.create(
+      spaceId: space.id,
+      title: 'Food',
+      amount: Decimal.fromInt(10),
+      dueDate: today,
+      expenseType: ExpenseType.variable,
+    );
+    await syncA.syncAll();
+    await syncB.syncAll();
+
+    await repos(
+      a,
+      minutesAgo: 10,
+    ).payments.update(food.id, amount: Value<Decimal>(Decimal.fromInt(12)));
+    final Repositories other = repos(b, minutesAgo: 5);
+    await other.incomeRules.create(
+      spaceId: space.id,
+      title: 'Salary',
+      schedule: const FixedDateSchedule(1),
+      amount: Decimal.fromInt(3000),
+      isAnchor: true,
+    );
+    await PeriodService(
+      repos: other,
+      calendar: WorkingDayCalendar.weekendsOnly(),
+    ).refresh(space, today);
+    for (final SyncWorker w in <SyncWorker>[syncB, syncA, syncB]) {
+      await w.syncAll();
+    }
+
+    for (final AppDatabase db in <AppDatabase>[a, b]) {
+      final Payment row = await (db.select(
+        db.payments,
+      )..where(($PaymentsTable t) => t.id.equals(food.id))).getSingle();
+      expect(row.amount, Decimal.fromInt(12));
     }
   }, skip: skip);
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
+import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/backup/drive.dart';
@@ -17,6 +20,7 @@ import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/feed/feed_selection.dart';
 import 'package:sielto/features/members/members_page.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
+import 'package:sielto/features/security/app_lock.dart';
 import 'package:sielto/features/shell/columns_bar.dart';
 import 'package:sielto/features/shell/shell_tab.dart';
 import 'package:sielto/features/shell/sidebar.dart';
@@ -71,7 +75,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     if (open.length < 2 || open[1].settings.name != '${page.runtimeType}') {
       return false;
     }
-    routes.navigator?.popUntil((Route<dynamic> r) => r.isFirst);
+    DetailHost.close(routes.navigator!);
     return true;
   }
 
@@ -84,6 +88,31 @@ class _MainShellState extends ConsumerState<MainShell> {
   /// One column: the Space list slides in on the left, under its button.
   final GlobalKey _spacesInside = GlobalKey();
   final ColumnRoutes _spacesRoutes = ColumnRoutes();
+
+  late final Listenable _openPages = Listenable.merge(<Listenable>[
+    _calendarRoutes.hasPages,
+    _spacesRoutes.hasPages,
+    _dashboardRoutes.hasPages,
+  ]);
+
+  ShellMode _mode = ShellMode.phone;
+
+  /// The navigator of a panel or column with a page open, null without one.
+  NavigatorState? get _openPanel {
+    final List<ColumnRoutes> panels = switch (_mode) {
+      ShellMode.phone => const <ColumnRoutes>[],
+      ShellMode.sidebar => <ColumnRoutes>[_calendarRoutes, _spacesRoutes],
+      ShellMode.columns => <ColumnRoutes>[_calendarRoutes, _dashboardRoutes],
+    };
+    return panels
+        .where((ColumnRoutes r) => r.hasPages.value)
+        .firstOrNull
+        ?.navigator;
+  }
+
+  /// What the side columns leave to the Feed at least.
+  static const double _minFeedWidth = 300;
+  static const double _dividerWidth = 9;
 
   /// Dashboard and Calendar keep navigators of their own: Analytics opens in
   /// the first, entries in the second.
@@ -102,7 +131,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         onHorizontalDragEnd: (DragEndDetails _) => columns.save(),
         onDoubleTap: () => columns.reset(),
         child: SizedBox(
-          width: 9,
+          width: _dividerWidth,
           child: Center(child: VerticalDivider(width: 1, color: sage.hairline)),
         ),
       ),
@@ -140,10 +169,9 @@ class _MainShellState extends ConsumerState<MainShell> {
             if (ref.read(columnsLayoutProvider).dashboardCollapsed) {
               ref.read(columnsLayoutProvider.notifier).toggleDashboard();
             }
-            _dashboard.currentState?.pushAndRemoveUntil(
-              _route(const SpacesPage()),
-              (Route<dynamic> r) => r.isFirst,
-            );
+            if (_dashboard.currentState case final NavigatorState column) {
+              DetailHost.replace(column, _route(const SpacesPage()));
+            }
           },
         ),
         Expanded(
@@ -153,12 +181,32 @@ class _MainShellState extends ConsumerState<MainShell> {
             observers: <NavigatorObserver>[_calendarRoutes],
             builder: (BuildContext _, Widget calendar, {required bool open}) {
               final bool calendarShown = !layout.calendarCollapsed || open;
+              final double room =
+                  MediaQuery.sizeOf(context).width -
+                  _minFeedWidth -
+                  2 * _dividerWidth;
+              final ColumnsLayout widths =
+                  layout.dashboardCollapsed || !calendarShown
+                  ? layout
+                  : layout.fittedTo(room);
+              // From the widths on screen, so a drag moves the edge at once.
+              void drag({double dashboard = 0, double calendar = 0}) =>
+                  columns.resize(
+                    dashboard: math.min(
+                      widths.dashboard + dashboard,
+                      room - ColumnsLayout.min,
+                    ),
+                    calendar: math.min(
+                      widths.calendar + calendar,
+                      room - ColumnsLayout.min,
+                    ),
+                  );
               return Row(
                 key: _inside,
                 children: <Widget>[
                   column(
                     shown: !layout.dashboardCollapsed,
-                    width: layout.dashboard,
+                    width: widths.dashboard,
                     rail: _Rail(
                       tab: ShellTabController.dashboard,
                       onTap: columns.toggleDashboard,
@@ -183,15 +231,15 @@ class _MainShellState extends ConsumerState<MainShell> {
                   if (layout.dashboardCollapsed)
                     VerticalDivider(width: 1, color: sage.hairline)
                   else
-                    divider((double dx) => columns.drag(dashboard: dx)),
+                    divider((double dx) => drag(dashboard: dx)),
                   const Expanded(child: FeedPage()),
                   if (calendarShown)
-                    divider((double dx) => columns.drag(calendar: -dx))
+                    divider((double dx) => drag(calendar: -dx))
                   else
                     VerticalDivider(width: 1, color: sage.hairline),
                   column(
                     shown: calendarShown,
-                    width: layout.calendar,
+                    width: widths.calendar,
                     rail: _Rail(
                       tab: ShellTabController.calendar,
                       onTap: columns.toggleCalendar,
@@ -221,6 +269,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   bool _strayKey(KeyEvent event) {
     if (event is! KeyDownEvent ||
         _focus.hasFocus ||
+        ref.read(appLockProvider) ||
         !(ModalRoute.of(context)?.isCurrent ?? false)) {
       return false;
     }
@@ -256,6 +305,8 @@ class _MainShellState extends ConsumerState<MainShell> {
   void _goTo(int index) {
     final int distance = (index - _index).abs();
     _show(index);
+    // Three columns show every tab at once.
+    if (!_controller.hasClients) return;
     // Jumps over intermediate tabs, and always with reduced motion.
     if (distance > 1 || MediaQuery.disableAnimationsOf(context)) {
       _controller.jumpToPage(index);
@@ -286,8 +337,13 @@ class _MainShellState extends ConsumerState<MainShell> {
     });
   }
 
-  /// Back leaves Calendar zoom first, then returns to the Dashboard.
+  /// Back closes a page open beside the tabs first, then leaves a selection and
+  /// the Calendar zoom, then returns to the Dashboard.
   void _back() {
+    if (_openPanel case final NavigatorState panel) {
+      panel.maybePop();
+      return;
+    }
     final FeedSelectionController selection = ref.read(
       feedSelectionProvider.notifier,
     );
@@ -304,7 +360,17 @@ class _MainShellState extends ConsumerState<MainShell> {
     }
   }
 
-  void _showDay(CalendarDate day) {
+  Future<void> _showDay(CalendarDate day) async {
+    if (_mode == ShellMode.columns) {
+      // The Calendar may be covered by a page, or collapsed.
+      final NavigatorState? column = _calendarRoutes.navigator;
+      if (column != null && !await DetailHost.close(column)) return;
+      if (!mounted) return;
+      if (ref.read(columnsLayoutProvider).calendarCollapsed) {
+        await ref.read(columnsLayoutProvider.notifier).toggleCalendar();
+      }
+      if (!mounted) return;
+    }
     ref.read(selectedDateProvider.notifier).select(day);
     ref.read(calendarViewProvider.notifier).select(CalendarView.day);
     _goTo(ShellTabController.calendar);
@@ -332,6 +398,16 @@ class _MainShellState extends ConsumerState<MainShell> {
     });
     ref.listen(activityProvider, (List<Activity>? _, List<Activity> batch) {
       showActivity(context, ref, batch, onShow: _showDay);
+    });
+    ref.listen(releasedPinsProvider, (List<String>? _, List<String> titles) {
+      ScaffoldMessenger.of(context).say(
+        titles.length == 1
+            ? tr(
+                'period.pinReleased',
+                namedArgs: <String, String>{'title': titles.single},
+              )
+            : plural('period.pinsReleased', titles.length),
+      );
     });
     ref.listen(retentionNoticeProvider, (
       List<RetentionNotice>? _,
@@ -369,6 +445,7 @@ class _MainShellState extends ConsumerState<MainShell> {
               MediaQuery.sizeOf(context).width >= columnsBreakpoint
         ? ShellMode.columns
         : ShellMode.sidebar;
+    _mode = mode;
     _keepPage(index);
     _calendarRoutes.other = mode == ShellMode.columns
         ? _dashboardRoutes
@@ -427,11 +504,18 @@ class _MainShellState extends ConsumerState<MainShell> {
       child: Focus(
         focusNode: _focus,
         autofocus: true,
-        child: PopScope(
-          canPop: index == ShellTabController.dashboard && !selecting,
-          onPopInvokedWithResult: (bool didPop, Object? _) {
-            if (!didPop) _back();
-          },
+        child: ListenableBuilder(
+          listenable: _openPages,
+          builder: (BuildContext _, Widget? child) => PopScope(
+            canPop:
+                index == ShellTabController.dashboard &&
+                !selecting &&
+                _openPanel == null,
+            onPopInvokedWithResult: (bool didPop, Object? _) {
+              if (!didPop) _back();
+            },
+            child: child!,
+          ),
           child: Scaffold(
             backgroundColor: context.sage.surface,
             body: ShellLayout(

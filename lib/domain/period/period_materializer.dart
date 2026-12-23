@@ -41,12 +41,6 @@ class MaterializedPeriod {
   /// place among that month's anchor dates; the smallest when merged.
   final String slot;
 
-  bool get isMerged => ruleIds.length > 1;
-
-  /// Inclusive: a one-day period has length 1.
-  int? get lengthInDays =>
-      endDate == null ? null : startDate.daysUntil(endDate!) + 1;
-
   @override
   String toString() =>
       'MaterializedPeriod($startDate..${endDate ?? '-'}, '
@@ -97,18 +91,6 @@ abstract final class PeriodMaterializer {
       );
     }
     return periods;
-  }
-
-  /// True when at most [threshold] periods start on or after [today].
-  static bool needsExtension(
-    List<MaterializedPeriod> periods,
-    CalendarDate today, {
-    int threshold = 2,
-  }) {
-    final int ahead = periods
-        .where((MaterializedPeriod p) => !p.startDate.isBefore(today))
-        .length;
-    return ahead <= threshold;
   }
 
   /// Anchors in date order, coincident ones merged.

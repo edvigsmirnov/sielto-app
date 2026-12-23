@@ -8,7 +8,8 @@ import 'package:sielto/features/security/decryption_failure_page.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 
 /// Linux without a keyring: the database password, set once and asked at
-/// every start.
+/// every start. With [onRetryKeyring], the key is in a keyring that did not
+/// open, so the page asks for no password.
 class PassphrasePage extends StatefulWidget {
   const PassphrasePage({
     required this.firstRun,
@@ -16,6 +17,7 @@ class PassphrasePage extends StatefulWidget {
     required this.onSubmit,
     required this.onRecover,
     required this.onStartOver,
+    this.onRetryKeyring,
     super.key,
   });
 
@@ -28,6 +30,7 @@ class PassphrasePage extends StatefulWidget {
   /// False for a wrong Recovery Key.
   final Future<bool> Function(String recoveryKey, String passphrase) onRecover;
   final Future<void> Function() onStartOver;
+  final Future<void> Function()? onRetryKeyring;
 
   @override
   State<PassphrasePage> createState() => _PassphrasePageState();
@@ -40,6 +43,7 @@ class _PassphrasePageState extends State<PassphrasePage> {
   bool _forgot = false;
   bool _busy = false;
   bool _wrong = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -56,11 +60,25 @@ class _PassphrasePageState extends State<PassphrasePage> {
   );
 
   Future<void> _run(Future<bool> Function() action) async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _wrong = false;
+      _failed = false;
     });
-    final bool ok = await action();
+    final bool ok;
+    try {
+      ok = await action();
+    } on Exception {
+      // A file or the key store failed; the page stays usable.
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
     if (mounted && !ok) {
       setState(() {
         _busy = false;
@@ -69,9 +87,22 @@ class _PassphrasePageState extends State<PassphrasePage> {
     }
   }
 
+  Future<void> _retryKeyring() async {
+    setState(() => _busy = true);
+    await widget.onRetryKeyring!();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  String? _errorText(String wrongKey) => _failed
+      ? tr('common.loadFailed')
+      : _wrong
+      ? tr(wrongKey)
+      : null;
+
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
+    final bool keyring = widget.onRetryKeyring != null;
     final bool newPassword = widget.firstRun || _forgot;
     return Scaffold(
       backgroundColor: context.sage.surface,
@@ -95,6 +126,8 @@ class _PassphrasePageState extends State<PassphrasePage> {
                         ? 'passphrase.setTitle'
                         : _forgot
                         ? 'passphrase.forgotTitle'
+                        : keyring
+                        ? 'passphrase.keyringTitle'
                         : 'passphrase.enterTitle',
                   ),
                   style: text.titleLarge,
@@ -104,7 +137,11 @@ class _PassphrasePageState extends State<PassphrasePage> {
                 Text(
                   tr(
                     _forgot && !widget.canRecover
-                        ? 'passphrase.noRecovery'
+                        ? keyring
+                              ? 'decryption.noRecoveryKey'
+                              : 'passphrase.noRecovery'
+                        : keyring && !_forgot
+                        ? 'passphrase.keyringBody'
                         : 'passphrase.why',
                   ),
                   style: text.bodySmall,
@@ -117,7 +154,7 @@ class _PassphrasePageState extends State<PassphrasePage> {
                     child: SecretField(
                       controller: _recoveryKey,
                       autofocus: true,
-                      errorText: _wrong ? tr('recovery.wrongKey') : null,
+                      errorText: _errorText('recovery.wrongKey'),
                     ),
                   ),
                   const SizedBox(height: SageSpace.lg),
@@ -129,16 +166,21 @@ class _PassphrasePageState extends State<PassphrasePage> {
                         ? null
                         : () => _continue(newPassword: newPassword),
                   )
-                else if (!_forgot)
+                else if (!_forgot && !keyring)
                   SecretField(
                     controller: _password,
                     autofocus: true,
-                    errorText: _wrong ? tr('passphrase.wrong') : null,
+                    errorText: _errorText('passphrase.wrong'),
                     onSubmitted: (_) =>
                         _run(() => widget.onSubmit(_password.text)),
                   ),
                 const SizedBox(height: SageSpace.xl),
-                if (!_forgot || widget.canRecover)
+                if (!_forgot && keyring)
+                  FilledButton(
+                    onPressed: _busy ? null : _retryKeyring,
+                    child: Text(tr('devices.tryAgain')),
+                  )
+                else if (!_forgot || widget.canRecover)
                   FilledButton(
                     onPressed: _busy || (newPassword && !_next.valid)
                         ? null
@@ -157,7 +199,13 @@ class _PassphrasePageState extends State<PassphrasePage> {
                             _wrong = false;
                           }),
                     child: Text(
-                      tr(_forgot ? 'common.cancel' : 'passphrase.forgot'),
+                      tr(
+                        _forgot
+                            ? 'common.cancel'
+                            : keyring
+                            ? 'decryption.enterRecoveryKey'
+                            : 'passphrase.forgot',
+                      ),
                     ),
                   ),
                 ],

@@ -306,6 +306,16 @@ void main() {
         Decimal.parse('7.75'),
       );
     });
+
+    test('an average is rounded, not cut', () {
+      final AnalyticsSlice slice = AnalyticsSlice(
+        key: 'bus',
+        label: 'Bus',
+        total: Decimal.fromInt(20),
+        count: 3,
+      );
+      expect(slice.average, Decimal.parse('6.67'));
+    });
   });
 
   group('foldSlices', () {

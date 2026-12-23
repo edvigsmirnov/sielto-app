@@ -18,6 +18,7 @@ import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/periods/holiday_service.dart';
 import 'package:sielto/features/periods/period_service.dart';
+import 'package:sielto/features/sync/activity.dart';
 
 /// Overridden at startup once the database is open.
 final Provider<AppDatabase> databaseProvider = Provider<AppDatabase>(
@@ -285,6 +286,7 @@ final FutureProvider<PeriodService> periodServiceProvider =
         repos: ref.watch(repositoriesProvider),
         calendar: resolved.calendar,
         missingHolidayYears: resolved.missingYears,
+        onPinsReleased: ref.read(releasedPinsProvider.notifier).post,
       );
     });
 
@@ -303,12 +305,29 @@ final FutureProvider<PeriodRefresh> periodRefreshProvider =
       );
     });
 
-final StreamProvider<List<BudgetPeriod>> spacePeriodsProvider =
-    StreamProvider<List<BudgetPeriod>>((Ref ref) {
-      final Space? space = ref.watch(currentSpaceProvider);
-      if (space == null) return const Stream<List<BudgetPeriod>>.empty();
-      return ref.watch(repositoriesProvider).periods.watchInSpace(space.id);
-    });
+/// Live rows of the open Space. Loading after a switch: one stream per Space
+/// keeps the rows of the Space left behind out of the new one's figures.
+Provider<AsyncValue<T>> openSpaceRows<T>(
+  Stream<T> Function(Repositories repos, String spaceId) watchRows,
+) {
+  final rowsBySpaceId = StreamProvider.autoDispose.family<T, String>(
+    (Ref ref, String spaceId) =>
+        watchRows(ref.watch(repositoriesProvider), spaceId),
+  );
+  return Provider<AsyncValue<T>>((Ref ref) {
+    final String? spaceId = ref.watch(
+      currentSpaceProvider.select((Space? s) => s?.id),
+    );
+    if (spaceId == null) return AsyncValue<T>.loading();
+    return ref.watch(rowsBySpaceId(spaceId));
+  });
+}
+
+final Provider<AsyncValue<List<BudgetPeriod>>> spacePeriodsProvider =
+    openSpaceRows(
+      (Repositories repos, String spaceId) =>
+          repos.periods.watchInSpace(spaceId),
+    );
 
 /// The open Space. Throws when none is open.
 extension CurrentSpaceX on WidgetRef {

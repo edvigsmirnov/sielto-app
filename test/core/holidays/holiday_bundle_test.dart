@@ -59,6 +59,13 @@ void main() {
     }
   });
 
+  test('the days are those of the year asked for', () async {
+    final List<CalendarDate> germany = (await bundle.datesFor('DE', 2026))!;
+    expect(germany.map((CalendarDate d) => d.year).toSet(), <int>{2026});
+    // Easter Monday.
+    expect(germany, contains(const CalendarDate(2026, 4, 6)));
+  });
+
   test('a region adds its own days to the nationwide ones', () async {
     final List<CalendarDate> germany = (await bundle.datesFor('DE', 2026))!;
     final List<CalendarDate> bavaria = (await bundle.datesFor(

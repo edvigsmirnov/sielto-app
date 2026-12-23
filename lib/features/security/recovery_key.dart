@@ -115,7 +115,8 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
   final NewRecoveryKey _next = NewRecoveryKey();
   late final bool _changing = ref.read(recoveryKeySetProvider);
 
-  /// The key exists on another device: typed once, nothing to confirm.
+  /// The key exists on another device. This one cannot check it, so it is
+  /// typed twice like a new one.
   late final bool _existing =
       !_changing && ref.read(localSettingsProvider).joinedAccount;
   bool _busy = false;
@@ -148,6 +149,13 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
           _busy = false;
           _wrongCurrent = true;
         });
+      }
+      return;
+    } on Exception {
+      // The key store or the envelope file failed; the page stays usable.
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context).say(tr('recovery.saveFailed'));
       }
       return;
     }
@@ -192,13 +200,7 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
             ),
             const SizedBox(height: SageSpace.lg),
           ],
-          if (_existing)
-            LabelledField(
-              label: tr('recovery.title'),
-              child: SecretField(controller: _next.first, autofocus: true),
-            )
-          else
-            NewRecoveryKeyFields(draft: _next, onDone: _busy ? null : _save),
+          NewRecoveryKeyFields(draft: _next, onDone: _busy ? null : _save),
           if (_changing) ...<Widget>[
             const SizedBox(height: SageSpace.md),
             Text(tr('recovery.oldBackups'), style: text.bodySmall),
@@ -209,13 +211,7 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
         child: ListenableBuilder(
           listenable: _next.listenable,
           builder: (BuildContext context, Widget? _) => FilledButton(
-            onPressed:
-                _busy ||
-                    !(_existing
-                        ? _next.first.text.length >= recoveryKeyMinLength
-                        : _next.valid)
-                ? null
-                : _save,
+            onPressed: _busy || !_next.valid ? null : _save,
             child: Text(tr(_busy ? 'recovery.working' : 'common.save')),
           ),
         ),
@@ -247,6 +243,7 @@ class _RecoveryKeyPromptState extends State<_RecoveryKeyPrompt> {
   final TextEditingController _key = TextEditingController();
   bool _busy = false;
   bool _wrong = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -259,8 +256,21 @@ class _RecoveryKeyPromptState extends State<_RecoveryKeyPrompt> {
     setState(() {
       _busy = true;
       _wrong = false;
+      _failed = false;
     });
-    final bool opened = await widget.onSubmit(_key.text);
+    final bool opened;
+    try {
+      opened = await widget.onSubmit(_key.text);
+    } on Exception {
+      // The key store or a file failed; the prompt stays usable.
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     if (opened) {
       Navigator.of(context).pop();
@@ -278,7 +288,11 @@ class _RecoveryKeyPromptState extends State<_RecoveryKeyPrompt> {
     content: SecretField(
       controller: _key,
       autofocus: true,
-      errorText: _wrong ? tr('recovery.wrongKey') : null,
+      errorText: _failed
+          ? tr('common.loadFailed')
+          : _wrong
+          ? tr('recovery.wrongKey')
+          : null,
       onSubmitted: (_) => _submit(),
     ),
     actions: ChoiceGrid(

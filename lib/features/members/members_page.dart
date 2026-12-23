@@ -7,6 +7,7 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/layout.dart';
+import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/members/invite_page.dart';
 import 'package:sielto/features/members/member_page.dart';
 import 'package:sielto/features/members/members_data.dart';
@@ -112,7 +113,9 @@ class MembersPage extends ConsumerWidget {
   ) {
     final String shown = list.nameOf(member);
     final int? away = switch (member.lastSeen) {
-      final DateTime at when !member.me => DateTime.now().difference(at).inDays,
+      final DateTime at when !member.me => CalendarDate.fromDateTime(
+        at.toLocal(),
+      ).daysUntil(CalendarDate.fromDateTime(DateTime.now())),
       _ => null,
     };
     final List<String> details = <String>[

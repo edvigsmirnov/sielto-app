@@ -11,51 +11,37 @@ import 'package:sielto/domain/ledger/ledger_walker.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 
 /// Live payments of the open Space.
-final StreamProvider<List<Payment>> spacePaymentsProvider =
-    StreamProvider<List<Payment>>((Ref ref) {
-      final Space? space = ref.watch(currentSpaceProvider);
-      if (space == null) return const Stream<List<Payment>>.empty();
-      return ref.watch(repositoriesProvider).payments.watchInSpace(space.id);
-    });
+final Provider<AsyncValue<List<Payment>>> spacePaymentsProvider = openSpaceRows(
+  (Repositories repos, String spaceId) => repos.payments.watchInSpace(spaceId),
+);
 
-final StreamProvider<List<Income>> spaceIncomesProvider =
-    StreamProvider<List<Income>>((Ref ref) {
-      final Space? space = ref.watch(currentSpaceProvider);
-      if (space == null) return const Stream<List<Income>>.empty();
-      return ref.watch(repositoriesProvider).incomes.watchInSpace(space.id);
-    });
+final Provider<AsyncValue<List<Income>>> spaceIncomesProvider = openSpaceRows(
+  (Repositories repos, String spaceId) => repos.incomes.watchInSpace(spaceId),
+);
 
-final StreamProvider<List<IncomeRecurrenceRule>> incomeRulesProvider =
-    StreamProvider<List<IncomeRecurrenceRule>>((Ref ref) {
-      final Space? space = ref.watch(currentSpaceProvider);
-      if (space == null) {
-        return const Stream<List<IncomeRecurrenceRule>>.empty();
-      }
-      return ref.watch(repositoriesProvider).incomeRules.watchInSpace(space.id);
-    });
+final Provider<AsyncValue<List<IncomeRecurrenceRule>>> incomeRulesProvider =
+    openSpaceRows(
+      (Repositories repos, String spaceId) =>
+          repos.incomeRules.watchInSpace(spaceId),
+    );
 
-final StreamProvider<List<Category>> spaceCategoriesProvider =
-    StreamProvider<List<Category>>((Ref ref) {
-      final Space? space = ref.watch(currentSpaceProvider);
-      if (space == null) return const Stream<List<Category>>.empty();
-      return ref.watch(repositoriesProvider).categories.watchInSpace(space.id);
-    });
+final Provider<AsyncValue<List<Category>>> spaceCategoriesProvider =
+    openSpaceRows(
+      (Repositories repos, String spaceId) =>
+          repos.categories.watchInSpace(spaceId),
+    );
 
 /// Includes soft-deleted categories.
-final StreamProvider<Map<String, Category>> categoryIndexProvider =
-    StreamProvider<Map<String, Category>>((Ref ref) {
-      final Space? space = ref.watch(currentSpaceProvider);
-      if (space == null) return const Stream<Map<String, Category>>.empty();
-      return ref
-          .watch(repositoriesProvider)
-          .categories
-          .watchAllEverInSpace(space.id)
+final Provider<AsyncValue<Map<String, Category>>> categoryIndexProvider =
+    openSpaceRows(
+      (Repositories repos, String spaceId) => repos.categories
+          .watchAllEverInSpace(spaceId)
           .map(
             (List<Category> rows) => <String, Category>{
               for (final Category c in rows) c.id: c,
             },
-          );
-    });
+          ),
+    );
 
 LedgerEntry paymentEntry(Payment p) => LedgerEntry(
   id: p.id,
@@ -181,7 +167,7 @@ extension BalanceDay on Space {
 }
 
 /// Incomes dated on or before the balance snapshot are part of it; later ones
-/// are added.
+/// are added. An income past its date and not received counts nowhere.
 FlowLedger buildFlowLedger({
   required Space space,
   required List<Payment> payments,
@@ -202,7 +188,7 @@ FlowLedger buildFlowLedger({
     final LedgerEntry? entry = incomeEntry(i);
     if (entry == null) continue;
     if (!i.isPaid) {
-      entries.add(entry);
+      if (!entry.date.isBefore(today)) entries.add(entry);
       continue;
     }
     final bool insideSnapshot =

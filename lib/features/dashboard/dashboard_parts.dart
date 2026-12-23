@@ -16,7 +16,7 @@ import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
-/// Dashboard blocks shared by the three modes. They take plain values.
+/// Dashboard blocks shared by the three modes.
 
 /// Hero figure. Shows the remainder while covered, otherwise the day the money
 /// runs out, in red.
@@ -192,10 +192,18 @@ class MainFigure extends StatelessWidget {
 
 /// Spent total, for a cycle without a fund or income.
 class SpentFigure extends StatelessWidget {
-  const SpentFigure({required this.amount, required this.money, super.key});
+  const SpentFigure({
+    required this.amount,
+    required this.money,
+    required this.what,
+    super.key,
+  });
 
   final Decimal amount;
   final MoneyFormat money;
+
+  /// What the figure means.
+  final String what;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +223,7 @@ class SpentFigure extends StatelessWidget {
                 FigureInfo(
                   topic: HelpTopic.figures,
                   title: tr('budget.spent'),
-                  what: tr('info.spent'),
+                  what: what,
                 ),
               ),
             ],
@@ -431,15 +439,20 @@ class NearestIncomeCard extends StatelessWidget {
               ),
               const SizedBox(width: SageSpace.md),
               Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    amount == null
-                        ? tr('income.amountUnknown')
-                        : '+${money.format(amount)}',
-                    style: text.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: amount == null ? sage.inkLabel : sage.accentStrong,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      amount == null
+                          ? tr('income.amountUnknown')
+                          : '+${money.format(amount)}',
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: amount == null
+                            ? sage.inkLabel
+                            : sage.accentStrong,
+                      ),
                     ),
                   ),
                 ),

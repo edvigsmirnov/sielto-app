@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/network/timed_client.dart';
 import 'package:supabase/supabase.dart';
 import 'package:uuid/uuid.dart';
 
@@ -20,6 +21,7 @@ abstract final class SupabaseProject {
     url,
     publishableKey,
     authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
+    httpClient: TimedClient(),
   );
 }
 
@@ -61,7 +63,7 @@ class CloudIdentity {
       } on AuthRetryableFetchException {
         rethrow;
       } on AuthException catch (e) {
-        if (!_revoked.contains(e.statusCode)) rethrow;
+        if (!_revoked.contains(e.code)) rethrow;
         row = row.copyWith(session: const Value<String?>(null));
         await db.update(db.cloudIdentity).replace(row);
       }
@@ -84,7 +86,9 @@ class CloudIdentity {
         );
       } on PostgrestException catch (e) {
         if (e.message == 'user_id_taken') return CloudAccess.unlinked;
-        rethrow;
+        if (e.message != _boundElsewhere) rethrow;
+        await forget();
+        return ensure();
       }
       await db
           .update(db.cloudIdentity)
@@ -100,17 +104,27 @@ class CloudIdentity {
     if (client.auth.currentSession == null) {
       await _store((await client.auth.signInAnonymously()).session);
     }
-    return await client.rpc<bool?>(
-          'link_device_by_code',
-          params: <String, String?>{
-            'p_code': code.trim(),
-            'p_device_id': row.deviceId,
-            'p_ephemeral_pubkey': ephemeralPublicKey,
-            'p_display_name': await deviceName,
-          },
-        ) ??
-        false;
+    try {
+      return await client.rpc<bool?>(
+            'link_device_by_code',
+            params: <String, String?>{
+              'p_code': code.trim(),
+              'p_device_id': row.deviceId,
+              'p_ephemeral_pubkey': ephemeralPublicKey,
+              'p_display_name': await deviceName,
+            },
+          ) ??
+          false;
+    } on PostgrestException catch (e) {
+      if (e.message != _boundElsewhere) rethrow;
+      await forget();
+      return claim(code, ephemeralPublicKey);
+    }
   }
+
+  /// An owner allowed this session after the wait for the answer had ended, so
+  /// this device never learnt of it. Only a fresh session can go on.
+  static const String _boundElsewhere = 'session_registered_to_another_user';
 
   /// The owner allowed the claim: this device belongs to the account now.
   Future<void> joined() => db
@@ -128,8 +142,15 @@ class CloudIdentity {
 
   Future<void> dispose() => _saving.cancel();
 
-  /// Status codes of a deleted or revoked session.
-  static const Set<String?> _revoked = <String?>{'400', '401', '403', '404'};
+  /// Error codes of a deleted or revoked session. The status alone also covers
+  /// a refused API key, which says nothing about the session.
+  static const Set<String?> _revoked = <String?>{
+    'refresh_token_not_found',
+    'refresh_token_already_used',
+    'session_not_found',
+    'session_expired',
+    'user_not_found',
+  };
 
   Future<CloudIdentityData> _row() async {
     final CloudIdentityData? row = await db

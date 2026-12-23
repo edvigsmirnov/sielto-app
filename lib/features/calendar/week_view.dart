@@ -41,7 +41,7 @@ class WeekView extends StatelessWidget {
   final MoneyFormat money;
   final DateLabels dates;
   final ValueChanged<CalendarDate> onOpenDay;
-  final void Function(CalendarDate date, Offset at) onHoldDay;
+  final ValueChanged<CalendarDate> onHoldDay;
 
   static const int maxCategoryNames = 3;
 
@@ -74,7 +74,7 @@ class WeekView extends StatelessWidget {
         money: money,
         dates: dates,
         onTap: () => onOpenDay(date),
-        onHold: (Offset at) => onHoldDay(date, at),
+        onHold: () => onHoldDay(date),
       );
     },
   );
@@ -103,7 +103,7 @@ class _WeekRow extends StatelessWidget {
   final MoneyFormat money;
   final DateLabels dates;
   final VoidCallback onTap;
-  final ValueChanged<Offset> onHold;
+  final VoidCallback onHold;
 
   @override
   Widget build(BuildContext context) {

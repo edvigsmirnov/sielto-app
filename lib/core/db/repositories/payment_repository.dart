@@ -143,7 +143,7 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
       if (protected || !FreezeEvaluator.onlyAppends(row?.notes, notes.value)) {
         await _freeze.refuseIfFrozen(row?.budgetPeriodId);
       }
-      if (dueDate.present && row != null) {
+      if (dueDate.present && row != null && dueDate.value != row.dueDate) {
         await _deadline.refuseIfBeyondDeadline(row.spaceId, dueDate.value);
       }
     }
@@ -345,6 +345,22 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
         ? base
         : base & t.dueDate.isBiggerOrEqualValue(from.toIso());
   }
+
+  /// Files the payment under the period a recompute gives it. Every device
+  /// derives the same one, so this is no edit of the user's: it keeps the time
+  /// of the last edit and never wins over another member's change.
+  Future<int> rebind(
+    String id,
+    String? periodId, {
+    PeriodAssignment assignment = PeriodAssignment.auto,
+  }) => (db.update(db.payments)..where(($PaymentsTable t) => t.id.equals(id)))
+      .write(
+        PaymentsCompanion(
+          budgetPeriodId: Value<String?>(periodId),
+          periodAssignment: Value<PeriodAssignment>(assignment),
+          syncStatus: const Value<SyncStatus>(SyncStatus.pending),
+        ),
+      );
 
   /// `auto` rows are rebound by date on recompute; `manual` rows keep their
   /// period.

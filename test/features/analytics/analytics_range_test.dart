@@ -1,11 +1,100 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/analytics/analytics_parts.dart';
 import 'package:sielto/features/analytics/analytics_range.dart';
 
 /// Analytics calendar ranges.
 void main() {
+  setUpAll(initializeDateFormatting);
+
   AnalyticsRange range(RangeUnit unit, CalendarDate anchor) =>
       AnalyticsRange(unit: unit, anchor: anchor);
+
+  BudgetPeriod period(CalendarDate start, CalendarDate end) => BudgetPeriod(
+    id: start.toString(),
+    spaceId: 'space',
+    periodType: PeriodType.incomeDriven,
+    startDate: start,
+    endDate: end,
+    holidayDataIncomplete: false,
+    deadlineIsHard: false,
+    isDeleted: false,
+    syncStatus: SyncStatus.synced,
+    clientEditedAt: DateTime.utc(2026),
+    createdAt: DateTime.utc(2026),
+  );
+
+  group('periods', () {
+    const CalendarDate today = CalendarDate(2026, 3, 10);
+    final BudgetPeriod first = period(
+      const CalendarDate(2026, 3, 5),
+      const CalendarDate(2026, 4, 4),
+    );
+    final BudgetPeriod second = period(
+      const CalendarDate(2026, 4, 5),
+      const CalendarDate(2026, 5, 4),
+    );
+    final List<BudgetPeriod> periods = <BudgetPeriod>[first, second];
+
+    AnalyticsRange? stepped(BudgetPeriod from, int by) => steppedRange(
+      periodRange(from, today),
+      by,
+      periods: periods,
+      today: today,
+    );
+
+    test('the arrows move to the neighbouring period and stop at the ends', () {
+      expect(stepped(first, 1), periodRange(second, today));
+      expect(stepped(second, -1), periodRange(first, today));
+      expect(stepped(first, -1), isNull);
+      expect(stepped(second, 1), isNull);
+    });
+
+    for (final (String shown, CalendarDate anchor, BudgetPeriod expected)
+        in <(String, CalendarDate, BudgetPeriod)>[
+          (
+            'a month that starts before the first period',
+            const CalendarDate(2026, 3, 1),
+            first,
+          ),
+          (
+            'a month inside the periods',
+            const CalendarDate(2026, 5, 1),
+            second,
+          ),
+          ('a month after the last', const CalendarDate(2026, 8, 1), second),
+        ]) {
+      test('from $shown the unit goes to a period', () {
+        expect(
+          rangeInUnit(
+            range(RangeUnit.month, anchor),
+            RangeUnit.period,
+            periods: periods,
+            today: today,
+          ),
+          periodRange(expected, today),
+        );
+      });
+    }
+  });
+
+  test('the label names the year unless it is this year', () {
+    const CalendarDate today = CalendarDate(2026, 12, 22);
+    String label(CalendarDate anchor) => rangeLabel(
+      range(RangeUnit.quarter, anchor),
+      DateLabels('en'),
+      today: today,
+    );
+    expect(label(const CalendarDate(2026, 10, 1)), 'October 1 – December 31');
+    expect(
+      label(const CalendarDate(2025, 10, 1)),
+      'October 1, 2025 – December 31, 2025',
+    );
+  });
 
   group('month', () {
     test('spans the whole calendar month', () {
@@ -127,23 +216,6 @@ void main() {
     expect(quarter.to, const CalendarDate(2026, 3, 31));
   });
 
-  test(
-    'no fixed unit exceeds a year, so the isolate arm never fires on span',
-    () {
-      for (final RangeUnit unit in <RangeUnit>[
-        RangeUnit.month,
-        RangeUnit.quarter,
-        RangeUnit.year,
-      ]) {
-        expect(
-          range(unit, const CalendarDate(2026, 8, 14)).exceedsAYear,
-          isFalse,
-          reason: unit.name,
-        );
-      }
-    },
-  );
-
   group('custom', () {
     test('steps by its own length', () {
       final AnalyticsRange r = AnalyticsRange.between(
@@ -165,5 +237,15 @@ void main() {
       expect(r.from, const CalendarDate(2026, 9, 1));
       expect(r.to, const CalendarDate(2026, 9, 30));
     });
+  });
+
+  test('ranges are equal when unit and dates are', () {
+    AnalyticsRange september(RangeUnit unit) => AnalyticsRange.between(
+      unit,
+      const CalendarDate(2026, 9, 1),
+      const CalendarDate(2026, 9, 30),
+    );
+    expect(september(RangeUnit.period), september(RangeUnit.period));
+    expect(september(RangeUnit.period), isNot(september(RangeUnit.custom)));
   });
 }

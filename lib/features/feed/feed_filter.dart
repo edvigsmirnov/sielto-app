@@ -489,10 +489,18 @@ class _FilterSheet extends ConsumerWidget {
 
 /// Active conditions as removable chips, and what the filter found.
 class FeedFilterBar extends ConsumerWidget {
-  const FeedFilterBar({required this.shown, required this.money, super.key});
+  const FeedFilterBar({
+    required this.shown,
+    required this.money,
+    required this.onEdit,
+    super.key,
+  });
 
   final List<FeedRecord> shown;
   final MoneyFormat money;
+
+  /// Opens the filter for a change; runs when a chip is pressed.
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -508,7 +516,7 @@ class FeedFilterBar extends ConsumerWidget {
         label: Text(label),
         onDeleted: () => c.set(without),
         deleteButtonTooltipMessage: tr('common.clear'),
-        onPressed: () => showFeedFilter(context),
+        onPressed: onEdit,
         visualDensity: VisualDensity.compact,
       ),
     );

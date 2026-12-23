@@ -3,6 +3,7 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
+import 'package:sielto/core/ui/sage_widgets.dart';
 
 /// Onboarding step frame: heading, explanation, fields, then the primary
 /// action at the end of the content.
@@ -14,6 +15,7 @@ class OnboardingScaffold extends StatefulWidget {
     required this.body,
     required this.primaryLabel,
     required this.onPrimary,
+    this.primaryRunning = false,
     this.children = const <Widget>[],
     this.secondaryLabel,
     this.onSecondary,
@@ -33,6 +35,9 @@ class OnboardingScaffold extends StatefulWidget {
 
   /// Null disables the button.
   final VoidCallback? onPrimary;
+
+  /// Shows the loader in place of [primaryLabel].
+  final bool primaryRunning;
 
   /// "Skip", where the step is optional.
   final String? secondaryLabel;
@@ -122,7 +127,7 @@ class _OnboardingScaffoldState extends State<OnboardingScaffold>
       FilledButton(
         key: _primary,
         onPressed: widget.onPrimary,
-        child: Text(widget.primaryLabel),
+        child: ActionLabel(widget.primaryLabel, running: widget.primaryRunning),
       ),
       if (widget.secondaryLabel case final String label)
         Padding(

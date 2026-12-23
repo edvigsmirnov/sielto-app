@@ -539,7 +539,7 @@ class Space extends DataClass implements Insertable<Space> {
   /// Defines "today" for every member.
   final String timezone;
 
-  /// Frozen after the first record.
+  /// Only a label: a change converts no amounts.
   final String currencyCode;
 
   /// 0 disables invites; null means no limit.

@@ -1,19 +1,12 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:decimal/decimal.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
@@ -22,33 +15,19 @@ import 'package:sielto/features/dashboard/dashboard_page.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
+import '../../support/test_app.dart';
+
 /// Regular-income Dashboard over a real database, with records written while a
 /// form covers it.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
-
 void main() {
   late AppDatabase db;
   late LocalSettings settings;
   late Space space;
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
 
     final Repositories repos = Repositories(
@@ -77,79 +56,48 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness() => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-        recoveryKeySetProvider.overrideWithBuild((_, _) => true),
-        // With nothing stored, `resolvedSpaceProvider` picks the fixture Space.
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          // `ref.space` throws without a Space.
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : const DashboardPage(),
-          ),
-        ),
-      ),
-    ),
+  Widget harness() => testApp(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+      recoveryKeySetProvider.overrideWithBuild((_, _) => true),
+      // With nothing stored, `resolvedSpaceProvider` picks the fixture Space.
+    ],
+    home: const WithSpace(DashboardPage()),
   );
-
-  /// See `unmount` in calendar_page_test.
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
-
-  /// See `settle` in calendar_page_test.
-  Future<void> settle(WidgetTester tester) async {
-    await tester.runAsync(() async {
-      await tester.pumpWidget(harness());
-      for (int i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    });
-  }
-
-  Future<void> wait(WidgetTester tester, int n) async {
-    for (int i = 0; i < n; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-  }
 
   Future<void> covered(
     WidgetTester tester,
     Future<void> Function(Repositories repos) write,
   ) async {
-    await settle(tester);
-    final BuildContext ctx = tester.element(find.byType(DashboardPage));
-    final ProviderContainer c = ProviderScope.containerOf(ctx);
+    late ProviderContainer c;
     await tester.runAsync(() async {
-      await wait(tester, 10);
+      await tester.pumpWidget(harness());
+      await pumpUntil(
+        tester,
+        () => find.byType(DashboardPage).evaluate().isNotEmpty,
+        awaited: 'the Dashboard',
+      );
+      await pumpUntilIdle(tester);
+      final BuildContext ctx = tester.element(find.byType(DashboardPage));
+      c = ProviderScope.containerOf(ctx);
       Navigator.of(ctx)
           .push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
-      await wait(tester, 20);
+      await pumpUntil(
+        tester,
+        () => find.byType(DashboardPage).evaluate().isEmpty,
+        awaited: 'the page over the Dashboard',
+      );
       await write(c.read(repositoriesProvider));
-      await wait(tester, 5);
+      await pumpUntilIdle(tester);
       c.invalidate(periodRefreshProvider);
       Navigator.of(ctx).pop();
-      await wait(tester, 30);
+      await pumpUntil(
+        tester,
+        () => find.byType(DashboardPage).evaluate().isNotEmpty,
+        awaited: 'the way back to the Dashboard',
+      );
+      await pumpUntilIdle(tester);
     });
     expect(c.read(periodLedgerProvider).hasValue, isTrue);
     expect(find.byType(LeafLoader), findsNothing);

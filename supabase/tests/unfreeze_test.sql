@@ -28,9 +28,10 @@ $$;
 set local role authenticated;
 
 select pg_temp.act_as('00000000-0000-4000-a000-00000000000b');
-select throws_ok($$ update budget_periods set unfrozen_until = now() + interval '1 hour',
-  unfreeze_reason = 'fix', client_edited_at = now() $$,
-  'P0001', 'not_owner', 'a member cannot reopen a period');
+update budget_periods set unfrozen_until = now() + interval '1 hour',
+  unfreeze_reason = 'fix', client_edited_at = now() - interval '1 minute';
+select is((select unfrozen_until from budget_periods), null,
+  'a member cannot reopen a period');
 
 select pg_temp.act_as('00000000-0000-4000-a000-00000000000a');
 select throws_ok($$ update budget_periods set unfrozen_until = now() + interval '1 hour',

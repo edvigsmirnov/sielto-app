@@ -71,7 +71,6 @@ void main() {
       expect(w.windowStart, d('2026-03-26'));
       expect(w.windowEnd, d('2026-03-26'));
       expect(w.anchorDate, d('2026-03-26'));
-      expect(w.isUncertain, isFalse);
     });
 
     test('a Saturday opens Friday to Monday and anchors on Monday', () {
@@ -82,8 +81,6 @@ void main() {
       expect(w.windowStart, d('2026-03-13'));
       expect(w.windowEnd, d('2026-03-16'));
       expect(w.anchorDate, d('2026-03-16'));
-      expect(w.isUncertain, isTrue);
-      expect(w.lengthInDays, 4);
     });
 
     test('a holiday next to a weekend widens the window', () {

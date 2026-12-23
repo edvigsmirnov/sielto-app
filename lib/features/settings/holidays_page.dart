@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/db/repositories/holiday_repository.dart';
 import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/holidays/countries.dart';
@@ -14,6 +15,7 @@ import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
+import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
@@ -264,7 +266,12 @@ class _PublicHolidays extends ConsumerWidget {
     final AsyncValue<_YearHolidays> loaded = ref.watch(
       _yearHolidaysProvider((country: country!, year: year)),
     );
-    if (refresh.isLoading || !loaded.hasValue) return const _Note('…');
+    if (refresh.isLoading || !loaded.hasValue) {
+      return const Padding(
+        padding: EdgeInsets.all(SageSpace.md),
+        child: Center(child: LeafLoader(size: 40)),
+      );
+    }
 
     final List<CalendarDate>? days = loaded.value!.days;
     final Map<CalendarDate, List<String>> names = loaded.value!.names;
@@ -333,13 +340,44 @@ class _CustomDays extends ConsumerWidget {
             trailing: IconButton(
               icon: const Icon(Icons.close, size: 20),
               tooltip: tr('common.delete'),
-              onPressed: () async {
-                await ref.read(repositoriesProvider).customDays.remove(day.id);
-                ref.invalidate(periodRefreshProvider);
-              },
+              onPressed: () =>
+                  _delete(context, day, day.title ?? when(day.date)),
             ),
           ),
       ],
+    );
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    CustomNonWorkingDay day,
+    String shownTitle,
+  ) async {
+    // Undo can be tapped after the page has closed.
+    final ProviderContainer container = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
+    final CustomNonWorkingDayRepository days = container
+        .read(repositoriesProvider)
+        .customDays;
+    await days.remove(day.id);
+    container.invalidate(periodRefreshProvider);
+    if (!context.mounted) return;
+    showUndoSnackbar(
+      context,
+      message: tr(
+        'holidays.dayDeleted',
+        namedArgs: <String, String>{'title': shownTitle},
+      ),
+      onUndo: () async {
+        await days.add(
+          date: day.date,
+          title: day.title,
+          countryCode: day.countryCode,
+        );
+        container.invalidate(periodRefreshProvider);
+      },
     );
   }
 }
@@ -387,6 +425,8 @@ class _CountryPickerState extends ConsumerState<_CountryPicker> {
               )
               .toList();
 
+    final String? chosen = ref.watch(defaultCountryProvider);
+    final Widget check = Icon(Icons.check, color: context.sage.accentStrong);
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
       child: Padding(
@@ -418,26 +458,44 @@ class _CountryPickerState extends ConsumerState<_CountryPicker> {
                 ),
                 title: Text(tr('holidays.noCountry')),
                 subtitle: Text(tr('holidays.noCountryBody')),
+                selected: chosen == null,
+                trailing: chosen == null ? check : null,
                 onTap: () => Navigator.of(context).pop(const (null,)),
               ),
               const Hairline(),
               Expanded(
-                child: ListView.builder(
-                  itemCount: shown.length,
-                  itemBuilder: (BuildContext context, int index) => ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: SageSpace.sm,
-                    ),
-                    dense: true,
-                    title: Text(shown[index].name),
-                    trailing: Text(
-                      shown[index].code,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                    onTap: () =>
-                        Navigator.of(context).pop((shown[index].code,)),
-                  ),
-                ),
+                child: shown.isEmpty && all.isNotEmpty
+                    ? EmptyState(message: tr('holidays.noCountryFound'))
+                    : ListView.builder(
+                        itemCount: shown.length,
+                        itemBuilder: (BuildContext context, int index) {
+                          final HolidayCountry country = shown[index];
+                          final bool selected = country.code == chosen;
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: SageSpace.sm,
+                            ),
+                            dense: true,
+                            selected: selected,
+                            title: Text(country.name),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  country.code,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                                if (selected) ...<Widget>[
+                                  const SizedBox(width: SageSpace.sm),
+                                  check,
+                                ],
+                              ],
+                            ),
+                            onTap: () =>
+                                Navigator.of(context).pop((country.code,)),
+                          );
+                        },
+                      ),
               ),
             ],
           ),

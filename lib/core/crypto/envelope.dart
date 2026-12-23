@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
@@ -65,10 +64,6 @@ class Envelope {
       throw const EnvelopeException('wrong key or tampered envelope');
     }
   }
-
-  String toBase64() => base64Encode(bytes);
-
-  static Envelope fromBase64(String encoded) => Envelope(base64Decode(encoded));
 }
 
 /// The envelope was read but yields no key.

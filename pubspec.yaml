@@ -35,8 +35,8 @@ dependencies:
   google_sign_in: ^7.2.0
   # Drive backup sign-in on desktop: OAuth with a loopback redirect.
   googleapis_auth: ^2.3.4
-  # The only network call the app makes before M8: the holiday list, and only
-  # with explicit consent (spec 5.1.1).
+  # Holiday lists, update checks and Google Drive backups. Cloud sync goes
+  # through supabase.
   http: ^1.6.0
   # Number and date formatting. Locale comes from the device, currency symbol
   # from the Space -- the two are passed to the formatter separately.
@@ -51,7 +51,6 @@ dependencies:
   path_provider: ^2.1.6
   # Compares release versions for the update check.
   pub_semver: ^2.2.0
-  riverpod_annotation: ^4.0.6
   # The Android share sheet for an exported backup.
   share_plus: ^13.3.0
   # Device-local settings: theme, feed density, the local user id. Nothing
@@ -61,8 +60,7 @@ dependencies:
   sqlite3: ^3.5.2
   # Cloud sync transport. The pure Dart client needs no global init.
   supabase: ^2.16.4
-  # IANA database. A Space's "today" is its own timezone's, not the device's
-  # (plan section 2, invariant 7).
+  # IANA database. A Space's "today" is its own timezone's, not the device's.
   timezone: ^0.11.1
   # Opens the repository and other links in the browser.
   url_launcher: ^6.3.3
@@ -71,10 +69,10 @@ dependencies:
 dev_dependencies:
   build_runner: ^2.16.0
   drift_dev: ^2.34.5
+  file_selector_platform_interface: ^2.7.0
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
-  riverpod_generator: ^4.0.8
 
 # Swaps the bundled SQLite for a SQLCipher build on every native target.
 # Replaces sqlcipher_flutter_libs, which is end-of-life.
@@ -85,6 +83,12 @@ hooks:
 
 flutter:
   uses-material-design: true
+
+  # Libraries inside the SQLCipher build; no package brings their licences.
+  # Each file starts with the name to show and a blank line.
+  licenses:
+    - licences/openssl.txt
+    - licences/sqlcipher.txt
 
   assets:
     # One JSON per shipped locale. The pseudolocale has no file: it is derived

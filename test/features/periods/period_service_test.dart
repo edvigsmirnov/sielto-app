@@ -451,6 +451,104 @@ void main() {
     });
   });
 
+  group('the running cycle survives a changed schedule', () {
+    Future<List<String>> firstPeriods() async => <String>[
+      for (final BudgetPeriod p in (await periods()).take(3))
+        '${p.startDate}..${p.endDate}',
+    ];
+
+    for (final ({int from, int to, List<String> expected}) c
+        in <({int from, int to, List<String> expected})>[
+          (
+            from: 20,
+            to: 4,
+            expected: <String>[
+              '2026-01-20..2026-02-19',
+              '2026-02-20..2026-03-03',
+              '2026-03-04..2026-04-05',
+            ],
+          ),
+          (
+            from: 9,
+            to: 20,
+            expected: <String>[
+              '2026-02-09..2026-03-08',
+              '2026-03-09..2026-03-19',
+              '2026-03-20..2026-04-19',
+            ],
+          ),
+        ]) {
+      test('a salary moved from day ${c.from} to ${c.to}', () async {
+        final IncomeRecurrenceRule rule = await anchorOn(c.from);
+        await service.refresh(space, d('2026-02-10'));
+        await service.refresh(space, today);
+        await repos.incomeRules.updateRule(
+          rule.id,
+          title: rule.title,
+          schedule: FixedDateSchedule(c.to),
+          amount: rule.amount,
+        );
+
+        await service.refresh(space, today);
+        expect(await firstPeriods(), c.expected);
+        await service.refresh(space, today);
+        expect(await firstPeriods(), c.expected);
+      });
+    }
+
+    test('a received salary moved later keeps its cycle whole', () async {
+      final IncomeRecurrenceRule rule = await anchorOn(9);
+      await service.refresh(space, d('2026-02-10'));
+      await repos.incomes.create(
+        id: incomeSlotId(rule.id, 2026, 3),
+        spaceId: space.id,
+        title: rule.title,
+        expectedDate: d('2026-03-09'),
+        amount: rule.amount,
+        recurrenceRuleId: rule.id,
+        isPaid: true,
+      );
+      await service.refresh(space, today);
+      await repos.incomeRules.updateRule(
+        rule.id,
+        title: rule.title,
+        schedule: const FixedDateSchedule(20),
+        amount: rule.amount,
+      );
+
+      await service.refresh(space, today);
+
+      expect(await firstPeriods(), <String>[
+        '2026-02-09..2026-03-08',
+        '2026-03-09..2026-04-19',
+        '2026-04-20..2026-05-19',
+      ]);
+    });
+
+    test('a second salary cuts it short and keeps its payments', () async {
+      await anchorOn(20, title: 'Mine');
+      final Payment food = await repos.payments.create(
+        spaceId: space.id,
+        title: 'Food',
+        amount: m('10'),
+        dueDate: d('2026-02-25'),
+        expenseType: ExpenseType.variable,
+      );
+      await service.refresh(space, today);
+      final String running = (await periods()).first.id;
+      await anchorOn(4, title: 'Partner');
+
+      await service.refresh(space, today);
+
+      expect(await firstPeriods(), <String>[
+        '2026-02-20..2026-03-03',
+        '2026-03-04..2026-03-19',
+        '2026-03-20..2026-04-05',
+      ]);
+      expect((await repos.payments.byId(food.id))!.budgetPeriodId, running);
+    });
+  });
+
   group('binding records to periods', () {
     test('an auto payment binds to the period holding its date', () async {
       await anchorOn(26);
@@ -516,6 +614,97 @@ void main() {
       expect(after.periodAssignment, PeriodAssignment.manual);
     });
 
+    test('filing a record by date is no edit of the user', () async {
+      final Payment food = await repos.payments.create(
+        spaceId: space.id,
+        title: 'Food',
+        amount: m('10'),
+        dueDate: d('2026-03-12'),
+        expenseType: ExpenseType.variable,
+      );
+      await anchorOn(5);
+      final PeriodService later = PeriodService(
+        repos: Repositories(
+          db: db,
+          clock: SpaceClock(
+            timezone: 'UTC',
+            now: () => DateTime.utc(2026, 3, 11),
+          ),
+          userId: 'partner',
+        ),
+        calendar: WorkingDayCalendar.weekendsOnly(),
+      );
+
+      await later.refresh(space, d('2026-03-11'));
+
+      final Payment filed = (await repos.payments.byId(food.id))!;
+      expect(filed.budgetPeriodId, isNotNull);
+      expect(
+        (filed.clientEditedAt, filed.lastModifiedBy, filed.syncStatus),
+        (food.clientEditedAt, 'tester', SyncStatus.pending),
+      );
+    });
+
+    test('a pin follows its salary when another one is added', () async {
+      await anchorOn(20, title: 'Mine');
+      await service.refresh(space, today);
+      final BudgetPeriod chosen = (await periods())[1];
+      final Payment payment = await repos.payments.create(
+        spaceId: space.id,
+        title: 'Deliberate',
+        amount: m('100'),
+        dueDate: d('2026-03-15'),
+        expenseType: ExpenseType.variable,
+      );
+      await repos.payments.setPeriod(
+        payment.id,
+        chosen.id,
+        assignment: PeriodAssignment.manual,
+      );
+      await anchorOn(4, title: 'Partner');
+
+      await service.refresh(space, today);
+
+      final Payment after = (await repos.payments.byId(payment.id))!;
+      final BudgetPeriod? held = await repos.periods.anyById(
+        after.budgetPeriodId!,
+      );
+      expect(held?.startDate, chosen.startDate);
+      expect(after.periodAssignment, PeriodAssignment.manual);
+    });
+
+    test('a pin to a removed salary is released, not handed over', () async {
+      final IncomeRecurrenceRule first = await anchorOn(4, title: 'Partner');
+      await anchorOn(20, title: 'Mine');
+      await service.refresh(space, today);
+      final BudgetPeriod chosen = (await periods()).firstWhere(
+        (BudgetPeriod p) => p.startDate == d('2026-05-04'),
+      );
+      final Payment payment = await repos.payments.create(
+        spaceId: space.id,
+        title: 'Deliberate',
+        amount: m('100'),
+        dueDate: d('2026-03-15'),
+        expenseType: ExpenseType.variable,
+      );
+      await repos.payments.setPeriod(
+        payment.id,
+        chosen.id,
+        assignment: PeriodAssignment.manual,
+      );
+      await repos.incomeRules.setAnchor(
+        first.id,
+        isAnchor: false,
+        mode: space.budgetMode,
+      );
+
+      final PeriodRefresh result = await service.refresh(space, today);
+
+      final Payment after = (await repos.payments.byId(payment.id))!;
+      expect(after.periodAssignment, PeriodAssignment.auto);
+      expect(result.reboundToAuto, 1);
+    });
+
     test('a pin to a vanished period falls back to auto', () async {
       await anchorOn(26);
       await service.refresh(space, today);
@@ -540,10 +729,16 @@ void main() {
         assignment: PeriodAssignment.manual,
       );
 
-      final PeriodRefresh result = await service.refresh(space, today);
+      final List<String> released = <String>[];
+      final PeriodRefresh result = await PeriodService(
+        repos: repos,
+        calendar: WorkingDayCalendar.weekendsOnly(),
+        onPinsReleased: released.addAll,
+      ).refresh(space, today);
       final Payment after = (await repos.payments.byId(payment.id))!;
       expect(after.periodAssignment, PeriodAssignment.auto);
       expect(after.budgetPeriodId, isNotNull);
+      expect(released, <String>['Orphan']);
       expect(result.reboundToAuto, 1);
     });
 
@@ -675,6 +870,40 @@ void main() {
       final BudgetPeriod moved = await periodAt(1);
       expect(moved.windowStart, actual);
       expect(moved.windowEnd, actual);
+    });
+
+    test('a late receipt moves nothing, however often it is read', () async {
+      await anchorOn(5);
+      await service.refresh(space, d('2026-03-04'));
+      final List<BudgetPeriod> before = await periods();
+      final Income salary = (await repos.incomes.inSpace(space.id))
+          .firstWhere((Income i) => i.expectedDate == d('2026-04-06'));
+      await repos.incomes.markReceived(salary.id, actualDate: d('2026-04-08'));
+
+      for (int i = 0; i < 2; i++) {
+        await service.refresh(space, d('2026-04-08'));
+        expect(
+          (await periods())[2].startDate,
+          before[2].startDate,
+          reason: 'refresh $i',
+        );
+      }
+    });
+
+    test('two receipts on one day still open one cycle each', () async {
+      await anchorOn(10);
+      await service.refresh(space, today);
+      final List<Income> salaries = await repos.incomes.inSpace(space.id);
+      for (final Income salary in salaries.skip(1).take(2)) {
+        await repos.incomes.markReceived(salary.id, actualDate: today);
+      }
+
+      await service.refresh(space, today);
+
+      expect(
+        (await periods()).take(3).map((BudgetPeriod p) => p.startDate),
+        <CalendarDate>[d('2026-03-10'), d('2026-03-11'), d('2026-03-12')],
+      );
     });
 
     test('an unconfirmed receipt moves nothing', () async {

@@ -89,11 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // The data folder is %APPDATA%/<CompanyName>/<ProductName>, so
+            // another name here leaves the database of every user behind.
             VALUE "CompanyName", "dev.edvig" "\0"
-            VALUE "FileDescription", "sielto" "\0"
+            VALUE "FileDescription", "Sielto" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "sielto" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 dev.edvig. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Edvig Smirnov. PolyForm Noncommercial License 1.0.0." "\0"
             VALUE "OriginalFilename", "sielto.exe" "\0"
             VALUE "ProductName", "sielto" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

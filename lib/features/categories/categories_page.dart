@@ -54,6 +54,11 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
     final List<Category> categories =
         ref.watch(spaceCategoriesProvider).value ?? const <Category>[];
     final bool selecting = _selecting;
+    // Another member may delete a selected category.
+    final List<Category> chosen = <Category>[
+      for (final Category c in categories)
+        if (_selected.contains(c.id)) c,
+    ];
 
     return PopScope(
       canPop: !selecting,
@@ -61,13 +66,10 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
         if (!didPop) _clear();
       },
       child: Scaffold(
-        floatingActionButton: _selected.isNotEmpty
+        floatingActionButton: chosen.isNotEmpty
             ? BulkActionsButton(
                 tooltip: tr('feed.bulk.title'),
-                onPressed: () => _bulkActions(<Category>[
-                  for (final Category c in categories)
-                    if (_selected.contains(c.id)) c,
-                ]),
+                onPressed: () => _bulkActions(chosen),
               )
             : null,
         backgroundColor: context.sage.surface,
@@ -270,6 +272,7 @@ Future<bool> deleteCategories(
   final List<String> ids = <String>[for (final Category c in categories) c.id];
   await repo.setDeleted(ids, deleted: true);
   if (context.mounted) {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     showUndoSnackbar(
       context,
       message: one
@@ -283,7 +286,13 @@ Future<bool> deleteCategories(
               'feed.bulk.deleted',
               namedArgs: <String, String>{'count': '${categories.length}'},
             ),
-      onUndo: () => repo.setDeleted(ids, deleted: false),
+      onUndo: () async {
+        try {
+          await repo.setDeleted(ids, deleted: false);
+        } on CategoryTitleTaken {
+          messenger.say(tr('category.titleTaken'));
+        }
+      },
     );
   }
   return true;
@@ -343,50 +352,53 @@ class _CategoryTile extends StatelessWidget {
             HapticFeedback.mediumImpact();
             onLongPress();
           },
-          child: Ink(
-            color: isSelected ? sage.accentTint : Colors.transparent,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SageSpace.xs,
-                SageSpace.xs,
-                SageSpace.gutter,
-                SageSpace.xs,
-              ),
-              child: Row(
-                children: <Widget>[
-                  if (selecting)
-                    SizedBox.square(
-                      dimension: kMinInteractiveDimension,
-                      child: Icon(
-                        isSelected
-                            ? Icons.check_box
-                            : Icons.check_box_outline_blank,
-                        color: isSelected ? sage.accentStrong : sage.inkLabel,
-                      ),
-                    )
-                  else
-                    DragGrip(index: index),
-                  const SizedBox(width: SageSpace.xs),
-                  CategoryMark(color: category.color, icon: category.icon),
-                  const SizedBox(width: SageSpace.md),
-                  Expanded(
-                    child: Text(
-                      category.shownTitle,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
+          child: Semantics(
+            selected: selecting ? isSelected : null,
+            child: Ink(
+              color: isSelected ? sage.accentTint : Colors.transparent,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SageSpace.xs,
+                  SageSpace.xs,
+                  SageSpace.gutter,
+                  SageSpace.xs,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    if (selecting)
+                      SizedBox.square(
+                        dimension: kMinInteractiveDimension,
+                        child: Icon(
+                          isSelected
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                          color: isSelected ? sage.accentStrong : sage.inkLabel,
+                        ),
+                      )
+                    else
+                      DragGrip(index: index),
+                    const SizedBox(width: SageSpace.xs),
+                    CategoryMark(color: category.color, icon: category.icon),
+                    const SizedBox(width: SageSpace.md),
+                    Expanded(
+                      child: Text(
+                        category.shownTitle,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: SageSpace.sm),
-                  Tag(
-                    tr('expenseType.${category.expenseType.name}'),
-                    ink: sage.inkSecondary,
-                    fill: sage.canvas,
-                  ),
-                  const SizedBox(width: SageSpace.xs),
-                  Icon(Icons.chevron_right, size: 18, color: sage.inkLabel),
-                ],
+                    const SizedBox(width: SageSpace.sm),
+                    Tag(
+                      tr('expenseType.${category.expenseType.name}'),
+                      ink: sage.inkSecondary,
+                      fill: sage.canvas,
+                    ),
+                    const SizedBox(width: SageSpace.xs),
+                    Icon(Icons.chevron_right, size: 18, color: sage.inkLabel),
+                  ],
+                ),
               ),
             ),
           ),

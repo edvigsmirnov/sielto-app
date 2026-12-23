@@ -17,7 +17,6 @@ class SageColors extends ThemeExtension<SageColors> {
     required this.border,
     required this.accent,
     required this.accentStrong,
-    required this.accentFill,
     required this.accentOn,
     required this.accentTint,
     required this.accentTintAlt,
@@ -51,7 +50,7 @@ class SageColors extends ThemeExtension<SageColors> {
   /// Secondary text.
   final Color inkSecondary;
 
-  /// Field labels. 4.5:1 at 10px in both themes.
+  /// Field labels. Small text, so 4.5:1 in both themes.
   final Color inkLabel;
 
   /// Row dividers.
@@ -65,10 +64,6 @@ class SageColors extends ThemeExtension<SageColors> {
 
   /// Positive figures, primary action text, green coverage dot.
   final Color accentStrong;
-
-  /// Fill behind accent text. Pair with [accentOn] on light and [accentStrong] on
-  /// dark.
-  final Color accentFill;
 
   /// Foreground on [accent].
   final Color accentOn;
@@ -88,7 +83,7 @@ class SageColors extends ThemeExtension<SageColors> {
   /// Warning text.
   final Color warning;
 
-  /// Orange coverage dot. Same in both themes.
+  /// Orange icon. Same in both themes.
   final Color warningAccent;
 
   /// Warning wash.
@@ -113,7 +108,6 @@ class SageColors extends ThemeExtension<SageColors> {
     border: Color(0x262B2F28), // ink @ .15
     accent: SageBrand.night,
     accentStrong: Color(0xFF44704A),
-    accentFill: SageBrand.night,
     accentOn: SageBrand.leaf,
     accentTint: Color(0xFFEEF5EC),
     accentTintAlt: Color(0xFFE6ECDF),
@@ -139,7 +133,6 @@ class SageColors extends ThemeExtension<SageColors> {
     border: Color(0x29E3EAE0), // paper @ .16
     accent: SageBrand.leaf,
     accentStrong: Color(0xFFA8CFAD),
-    accentFill: Color(0xFF2F5434),
     accentOn: SageBrand.night,
     accentTint: Color(0xFF26362A),
     accentTintAlt: Color(0xFF2B382C),
@@ -166,7 +159,6 @@ class SageColors extends ThemeExtension<SageColors> {
     Color? border,
     Color? accent,
     Color? accentStrong,
-    Color? accentFill,
     Color? accentOn,
     Color? accentTint,
     Color? accentTintAlt,
@@ -191,7 +183,6 @@ class SageColors extends ThemeExtension<SageColors> {
       border: border ?? this.border,
       accent: accent ?? this.accent,
       accentStrong: accentStrong ?? this.accentStrong,
-      accentFill: accentFill ?? this.accentFill,
       accentOn: accentOn ?? this.accentOn,
       accentTint: accentTint ?? this.accentTint,
       accentTintAlt: accentTintAlt ?? this.accentTintAlt,
@@ -222,7 +213,6 @@ class SageColors extends ThemeExtension<SageColors> {
       border: c(border, other.border),
       accent: c(accent, other.accent),
       accentStrong: c(accentStrong, other.accentStrong),
-      accentFill: c(accentFill, other.accentFill),
       accentOn: c(accentOn, other.accentOn),
       accentTint: c(accentTint, other.accentTint),
       accentTintAlt: c(accentTintAlt, other.accentTintAlt),
@@ -237,7 +227,7 @@ class SageColors extends ThemeExtension<SageColors> {
   }
 }
 
-/// Wordmark colours. Theme-independent.
+/// Colours that are the same in light and dark.
 abstract final class SageBrand {
   /// Wordmark background; Android `splash_background`.
   static const Color night = Color(0xFF213627);
@@ -245,7 +235,7 @@ abstract final class SageBrand {
   /// Wordmark letters.
   static const Color leaf = Color(0xFFBDC9A7);
 
-  /// Space avatars, picked by id; the same in light and dark.
+  /// Space avatars, picked by id.
   static const List<Color> avatars = <Color>[
     Color(0xFF6F9A74),
     Color(0xFFBE8049),
@@ -254,6 +244,12 @@ abstract final class SageBrand {
     Color(0xFF5F7D7A),
     Color(0xFFA8748A),
   ];
+
+  /// The letter on [avatars].
+  static const Color avatarInk = Color(0xFFFFFFFF);
+
+  /// Under a card that floats over the page.
+  static const Color popoverShadow = Color(0x42000000);
 }
 
 abstract final class SageRadius {

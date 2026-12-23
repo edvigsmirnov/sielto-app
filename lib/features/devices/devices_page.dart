@@ -141,19 +141,18 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
   }
 
   Widget _tile(LinkedDevice device, TextTheme text) {
-    final int away = DateTime.now().difference(device.lastSeen).inDays;
+    final CalendarDate today = CalendarDate.fromDateTime(DateTime.now());
+    final CalendarDate seenOn = CalendarDate.fromDateTime(
+      device.lastSeen.toLocal(),
+    );
+    final int away = seenOn.daysUntil(today);
     final String seen = device.current
         ? tr('devices.thisDevice')
         : away == 0
         ? tr('devices.activeToday')
         : tr(
             'devices.lastActive',
-            args: <String>[
-              context.dates.dayMonth(
-                CalendarDate.fromDateTime(device.lastSeen.toLocal()),
-                reference: CalendarDate.fromDateTime(DateTime.now()),
-              ),
-            ],
+            args: <String>[context.dates.dayMonth(seenOn, reference: today)],
           );
     return ListTile(
       leading: const Icon(Icons.devices_outlined),

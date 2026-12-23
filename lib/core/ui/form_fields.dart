@@ -3,11 +3,14 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sielto/core/format/context_format.dart';
+import 'package:sielto/core/format/currencies.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/format/device_region.dart';
+import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/format/money_input.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/amount_formatter.dart';
+import 'package:sielto/core/ui/character_limit.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
@@ -25,8 +28,12 @@ abstract final class TextLimits {
 }
 
 /// Caps a title without a counter under the field.
-final List<TextInputFormatter> titleLimit = <TextInputFormatter>[
-  LengthLimitingTextInputFormatter(TextLimits.title),
+const List<TextInputFormatter> titleLimit = <TextInputFormatter>[
+  CharacterLimit(TextLimits.title),
+];
+
+const List<TextInputFormatter> nameLimit = <TextInputFormatter>[
+  CharacterLimit(TextLimits.name),
 ];
 
 /// A form's main action: stays on screen, above the keyboard, while the
@@ -92,6 +99,11 @@ class FormSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
+    final bool pinsAction = canPinActions(context);
+    final List<Widget> actionRow = <Widget>[
+      const SizedBox(height: SageSpace.lg),
+      action,
+    ];
     return Padding(
       padding: EdgeInsets.only(
         left: SageSpace.formGutter,
@@ -106,13 +118,26 @@ class FormSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            SheetTitle(title),
-            const SizedBox(height: SageSpace.sm),
-            Text(body, textAlign: TextAlign.center, style: text.bodyMedium),
-            const SizedBox(height: SageSpace.lg),
-            ...children,
-            const SizedBox(height: SageSpace.lg),
-            action,
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    SheetTitle(title),
+                    const SizedBox(height: SageSpace.sm),
+                    Text(
+                      body,
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium,
+                    ),
+                    const SizedBox(height: SageSpace.lg),
+                    ...children,
+                    if (!pinsAction) ...actionRow,
+                  ],
+                ),
+              ),
+            ),
+            if (pinsAction) ...actionRow,
           ],
         ),
       ),
@@ -152,7 +177,7 @@ Future<CalendarDate?> pickDate(
 class MoneyField extends StatefulWidget {
   const MoneyField({
     required this.controller,
-    required this.symbol,
+    required this.money,
     this.enabled = true,
     this.autofocus = false,
     this.hintText,
@@ -161,7 +186,7 @@ class MoneyField extends StatefulWidget {
   });
 
   final TextEditingController controller;
-  final String symbol;
+  final MoneyFormat money;
   final bool enabled;
   final bool autofocus;
   final String? hintText;
@@ -174,6 +199,8 @@ class MoneyField extends StatefulWidget {
 class _MoneyFieldState extends State<MoneyField> {
   late AmountFormatter _formatter;
 
+  bool get _cents => Currencies.hasCents(widget.money.currencyCode);
+
   @override
   void initState() {
     super.initState();
@@ -185,6 +212,7 @@ class _MoneyFieldState extends State<MoneyField> {
     super.didChangeDependencies();
     _formatter = AmountFormatter(
       DeviceRegion.numberLocale(Localizations.localeOf(context)),
+      cents: _cents,
     );
     // The form may listen with setState, which is not allowed mid-build.
     WidgetsBinding.instance.addPostFrameCallback((_) => _normalize());
@@ -220,10 +248,10 @@ class _MoneyFieldState extends State<MoneyField> {
     controller: widget.controller,
     enabled: widget.enabled,
     autofocus: widget.autofocus,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    keyboardType: TextInputType.numberWithOptions(decimal: _cents),
     inputFormatters: <TextInputFormatter>[_formatter],
     decoration: InputDecoration(
-      suffixText: widget.symbol,
+      suffixText: widget.money.symbol,
       hintText: widget.hintText,
     ),
     onSubmitted: widget.onSubmitted,
@@ -296,18 +324,21 @@ class DateField extends StatelessWidget {
 final RegExp _addedStamp = RegExp(r'\[added (\d{4}-\d{2}-\d{2})\]: ');
 
 /// A note as the reader sees it: the stored date stamps of appended text in
-/// the reader's language.
+/// the reader's language. A typed stamp with an impossible date stays as it is.
 String shownNote(BuildContext context, String note) {
   final DateLabels dates = context.dates;
-  return note.replaceAllMapped(
-    _addedStamp,
-    (Match m) => tr(
+  return note.replaceAllMapped(_addedStamp, (Match m) {
+    final CalendarDate day;
+    try {
+      day = CalendarDate.parse(m[1]!);
+    } on FormatException {
+      return m[0]!;
+    }
+    return tr(
       'freeze.addedOn',
-      namedArgs: <String, String>{
-        'date': dates.dayMonth(CalendarDate.parse(m[1]!)),
-      },
-    ),
-  );
+      namedArgs: <String, String>{'date': dates.dayMonth(day)},
+    );
+  });
 }
 
 /// Notes. In a frozen period the stored note is shown and new text goes to
@@ -335,6 +366,10 @@ class NotesField extends StatelessWidget {
       controller: controller,
       maxLines: 3,
       maxLength: TextLimits.note,
+      inputFormatters: const <TextInputFormatter>[
+        CharacterLimit(TextLimits.note),
+      ],
+      buildCounter: characterCounter(controller),
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(hintText: hint),
     );
@@ -416,7 +451,7 @@ Future<void> showAmountSheet(
   BuildContext context, {
   required String title,
   required String body,
-  required String symbol,
+  required MoneyFormat money,
   required Decimal? initial,
   required Future<void> Function(Decimal?) onSave,
   bool optional = false,
@@ -426,7 +461,7 @@ Future<void> showAmountSheet(
   builder: (BuildContext _) => _AmountSheet(
     title: title,
     body: body,
-    symbol: symbol,
+    money: money,
     initial: initial,
     onSave: onSave,
     optional: optional,
@@ -438,7 +473,7 @@ class _AmountSheet extends StatefulWidget {
   const _AmountSheet({
     required this.title,
     required this.body,
-    required this.symbol,
+    required this.money,
     required this.initial,
     required this.onSave,
     required this.optional,
@@ -447,7 +482,7 @@ class _AmountSheet extends StatefulWidget {
 
   final String title;
   final String body;
-  final String symbol;
+  final MoneyFormat money;
   final Decimal? initial;
   final Future<void> Function(Decimal?) onSave;
   final bool optional;
@@ -461,6 +496,7 @@ class _AmountSheetState extends State<_AmountSheet> {
   late final TextEditingController _amount = TextEditingController(
     text: moneyText(widget.initial),
   )..addListener(() => setState(() {}));
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -475,8 +511,13 @@ class _AmountSheetState extends State<_AmountSheet> {
   bool get _valid => _empty ? widget.optional : _parsed != null;
 
   Future<void> _save() async {
-    if (!_valid) return;
-    await widget.onSave(_empty ? null : _parsed);
+    if (!_valid || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(_empty ? null : _parsed);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -485,13 +526,13 @@ class _AmountSheetState extends State<_AmountSheet> {
     title: widget.title,
     body: widget.body,
     action: FilledButton(
-      onPressed: _valid ? _save : null,
+      onPressed: _valid && !_saving ? _save : null,
       child: Text(tr('common.save')),
     ),
     children: <Widget>[
       MoneyField(
         controller: _amount,
-        symbol: widget.symbol,
+        money: widget.money,
         autofocus: true,
         hintText: widget.hint,
         onSubmitted: (String _) => _save(),

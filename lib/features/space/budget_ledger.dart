@@ -30,7 +30,7 @@ class BudgetLedger extends SpaceLedger {
   /// Null without a fund.
   final Decimal? target;
 
-  /// Top-ups so far.
+  /// Top-ups dated within the hard deadline, if there is one.
   final Decimal contributions;
 
   /// Ids of records after the hard deadline. Dimmed and excluded.
@@ -45,34 +45,38 @@ class BudgetLedger extends SpaceLedger {
   @override
   Decimal get available => (target ?? Decimal.zero) + contributions;
 
-  /// Null without a fund or when the plan does not fit.
-  Decimal? get remaining => freeCash;
-
   /// Null without a deadline; negative once passed.
   int? get daysToDeadline =>
       deadline == null ? null : today.daysUntil(deadline!);
 }
 
-/// In Budget mode every income is a top-up and joins the fund.
+/// In Budget mode every income is a top-up and joins the fund, unless it is
+/// dated after a hard deadline.
 BudgetLedger buildBudgetLedger({
   required BudgetPeriod period,
   required List<Payment> payments,
   required List<Income> incomes,
   required CalendarDate today,
 }) {
-  Decimal contributions = Decimal.zero;
-  for (final Income i in incomes) {
-    contributions += i.amount ?? Decimal.zero;
-  }
-
-  final List<LedgerEntry> all = <LedgerEntry>[
+  final List<LedgerEntry> expenses = <LedgerEntry>[
     for (final Payment p in payments) paymentEntry(p),
+  ];
+  // A top-up without an amount still has a date to check.
+  final List<LedgerEntry> topUps = <LedgerEntry>[
+    for (final Income i in incomes)
+      LedgerEntry(
+        id: i.id,
+        date: i.expectedDate,
+        amount: i.amount ?? Decimal.zero,
+        isIncome: true,
+        title: i.title,
+      ),
   ];
 
   final BudgetContext context = BudgetContext(
     budgetTarget: period.budgetTarget,
-    contributions: contributions,
-    entries: all,
+    contributions: _sumOf(topUps),
+    entries: <LedgerEntry>[...expenses, ...topUps],
     deadlineDate: period.deadlineDate,
     deadlineIsHard: period.deadlineIsHard,
   );
@@ -80,9 +84,12 @@ BudgetLedger buildBudgetLedger({
     for (final LedgerEntry e in context.beyondDeadline) e.id,
   };
   final List<LedgerEntry> inside = <LedgerEntry>[
-    for (final LedgerEntry e in all)
+    for (final LedgerEntry e in expenses)
       if (!beyond.contains(e.id)) e,
   ];
+  final Decimal contributions = _sumOf(
+    topUps.where((LedgerEntry e) => !beyond.contains(e.id)),
+  );
 
   Decimal planned = Decimal.zero;
   Decimal paid = Decimal.zero;
@@ -110,6 +117,9 @@ BudgetLedger buildBudgetLedger({
     totalPaid: paid,
   );
 }
+
+Decimal _sumOf(Iterable<LedgerEntry> entries) =>
+    entries.fold(Decimal.zero, (Decimal sum, LedgerEntry e) => sum + e.amount);
 
 /// The continuous period of a Flow or Budget Space.
 final Provider<AsyncValue<BudgetPeriod?>> continuousPeriodProvider =
