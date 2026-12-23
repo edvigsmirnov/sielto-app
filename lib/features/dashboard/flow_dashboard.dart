@@ -48,7 +48,7 @@ class _Body extends ConsumerWidget {
 
     final bool planned = projection.averageSpendPerDay > Decimal.zero;
     return ListView(
-      padding: const EdgeInsets.all(SageSpace.gutter),
+      padding: scrollPadding(context, const EdgeInsets.all(SageSpace.gutter)),
       children: <Widget>[
         MainFigure(
           ledger: ledger,

@@ -7,6 +7,7 @@ import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/dashboard/budget_settings.dart';
@@ -44,7 +45,7 @@ class _Body extends ConsumerWidget {
     final DateLabels dates = context.dates;
 
     return ListView(
-      padding: const EdgeInsets.all(SageSpace.gutter),
+      padding: scrollPadding(context, const EdgeInsets.all(SageSpace.gutter)),
       children: <Widget>[
         if (ledger.hasFund)
           MainFigure(

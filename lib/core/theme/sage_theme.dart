@@ -240,6 +240,13 @@ abstract final class SageTheme {
         elevation: 0,
         labelTextStyle: WidgetStatePropertyAll<TextStyle?>(text.labelMedium),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: c.surface,
+        indicatorColor: c.accentTint,
+        elevation: 0,
+        selectedLabelTextStyle: text.labelMedium,
+        unselectedLabelTextStyle: text.labelMedium,
+      ),
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SageRadius.button),

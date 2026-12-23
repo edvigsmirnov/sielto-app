@@ -112,7 +112,9 @@ class _PeriodBody extends ConsumerWidget {
     );
 
     final Widget list = ListView(
-      padding: const EdgeInsets.all(SageSpace.gutter),
+      padding: atBottom
+          ? const EdgeInsets.all(SageSpace.gutter)
+          : scrollPadding(context, const EdgeInsets.all(SageSpace.gutter)),
       children: <Widget>[
         if (!atBottom &&
             ShellLayout.of(context) == ShellMode.phone) ...<Widget>[
@@ -195,9 +197,12 @@ class _PeriodBody extends ConsumerWidget {
     return Column(
       children: <Widget>[
         Expanded(child: list),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: SageSpace.gutter),
-          child: PeriodSelector(swipe: false),
+        const SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: SageSpace.gutter),
+            child: PeriodSelector(swipe: false),
+          ),
         ),
       ],
     );

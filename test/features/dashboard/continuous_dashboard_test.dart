@@ -11,6 +11,7 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/dashboard_page.dart';
+import 'package:sielto/features/dashboard/dashboard_parts.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 
 import '../../support/test_app.dart';
@@ -106,6 +107,36 @@ void main() {
   /// The amount the row named [label] shows.
   String amountOf(WidgetTester tester, String label) =>
       tester.widget<StatRow>(find.widgetWithText(StatRow, label)).value;
+
+  for (final BudgetMode mode in <BudgetMode>[
+    BudgetMode.flow,
+    BudgetMode.budget,
+  ]) {
+    testWidgets('the end of the ${mode.name} Dashboard scrolls clear of the '
+        'system bar', (WidgetTester tester) async {
+      const double barHeight = 48;
+      await tester.runAsync(() async {
+        await createSpace(mode);
+        await repos.periods.ensureContinuous(
+          spaceId: space.id,
+          startDate: CalendarDate(2026, 10, 1),
+        );
+        await openDashboard(tester);
+        tester.view
+          ..physicalSize = const Size(600, 400)
+          ..padding = const FakeViewPadding(bottom: barHeight);
+        await pumpUntilIdle(tester);
+        await tester.drag(find.byType(ListView), const Offset(0, -3000));
+        await pumpUntilIdle(tester);
+      });
+
+      expect(
+        tester.getRect(find.byType(AnalyticsLink)).bottom,
+        lessThanOrEqualTo(400 - barHeight),
+      );
+      await unmount(tester);
+    });
+  }
 
   group('Flow', () {
     setUp(() async {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -50,6 +51,7 @@ void main() {
   Future<void> showLock(
     WidgetTester tester, {
     PinStore pinStore = const PinStore(),
+    Duration grace = const Duration(seconds: 45),
   }) async {
     tester.view
       ..physicalSize = const Size(400, 860)
@@ -62,6 +64,7 @@ void main() {
           localSettingsProvider.overrideWithValue(settings),
           keyManagerProvider.overrideWithValue(keys),
           pinStoreProvider.overrideWithValue(pinStore),
+          lockGraceProvider.overrideWithValue(grace),
         ],
         above: (Widget navigator) => AppLockGate(child: navigator),
         home: const Scaffold(body: Text('Behind the lock')),
@@ -273,6 +276,116 @@ void main() {
       expect(await opens(_oldPin), isTrue);
     });
 
+    await unmount(tester);
+  });
+
+  /// Sends the app to the background and back.
+  void leaveAndReturn(WidgetTester tester) {
+    for (final AppLifecycleState state in <AppLifecycleState>[
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  for (final (String time, Duration grace, bool isStillOpen)
+      in const <(String, Duration, bool)>[
+        ('longer than the grace', Duration.zero, false),
+        ('within the grace', Duration(hours: 1), true),
+      ]) {
+    testWidgets('the new PIN page is ${isStillOpen ? 'still open' : 'closed'} '
+        'after a time away $time', (WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await keys.setRecoveryKey(_recoveryKey);
+        await showLock(tester, grace: grace);
+        await enterRecoveryKey(
+          tester,
+          _recoveryKey,
+          awaited: 'Choose a PIN, 4 to 6 digits',
+        );
+
+        leaveAndReturn(tester);
+        await pumpUntilIdle(tester);
+      });
+
+      expect(
+        find.text('Choose a PIN, 4 to 6 digits'),
+        isStillOpen ? findsOneWidget : findsNothing,
+      );
+      await unmount(tester);
+    });
+  }
+
+  testWidgets('the Recovery Key prompt stays open after a time away', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      await keys.setRecoveryKey(_recoveryKey);
+      await showLock(tester, grace: Duration.zero);
+      await tapText(tester, 'Forgot PIN?');
+
+      leaveAndReturn(tester);
+      await pumpUntilIdle(tester);
+    });
+
+    expect(find.text('Enter Recovery Key'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('Back still closes a page of the app after a second unlock', (
+    WidgetTester tester,
+  ) async {
+    bool? handlesBack;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (MethodCall call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          handlesBack = call.arguments as bool;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    late bool? whileLocked;
+    await tester.runAsync(() async {
+      await showLock(tester, grace: Duration.zero);
+      await typePin(tester, _oldPin);
+      await pumpUntilIdle(tester);
+      unawaited(
+        Navigator.of(tester.element(find.text('Behind the lock'))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('A page of the app')),
+          ),
+        ),
+      );
+      await pumpUntilIdle(tester);
+      leaveAndReturn(tester);
+      await pumpUntilIdle(tester);
+      whileLocked = handlesBack;
+
+      await typePin(tester, _oldPin);
+      await pumpUntil(
+        tester,
+        () => find.text('Enter your PIN').evaluate().isEmpty,
+        awaited: 'the app to open',
+      );
+    });
+
+    expect(find.text('A page of the app'), findsOneWidget);
+    expect(
+      (locked: whileLocked, open: handlesBack),
+      (locked: false, open: true),
+    );
     await unmount(tester);
   });
 

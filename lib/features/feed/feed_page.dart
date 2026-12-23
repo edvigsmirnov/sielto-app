@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:decimal/decimal.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart' show HapticFeedback, HardwareKeyboard;
@@ -86,27 +87,107 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   /// The [feedGrowth] behind the current offsets.
   double? _grow;
 
+  /// Height of the figures lying over the list's top; 0 when they stand above
+  /// the list.
+  double _floatingHeight = 0;
+
+  /// How much of the floating figures has moved out at the top.
+  final ValueNotifier<double> _figuresOut = ValueNotifier<double>(0);
+
+  double _lastPixels = 0;
+
+  /// Moves to a place the app chose that are under way. A second one starts
+  /// before the first reports its end.
+  int _placements = 0;
+
+  Drag? _figuresDrag;
+
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_extendOnEdge);
+    _scroll
+      ..addListener(_moveFigures)
+      ..addListener(_extendOnEdge);
+    FocusManager.instance.addListener(_clearFocusedRow);
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_clearFocusedRow);
     _scroll
+      ..removeListener(_moveFigures)
       ..removeListener(_extendOnEdge)
       ..dispose();
+    _figuresOut.dispose();
     super.dispose();
+  }
+
+  /// Floating figures leave as the list scrolls down and return as it scrolls
+  /// up.
+  void _moveFigures() {
+    final ScrollPosition position = _scroll.position;
+    final double moved = position.pixels - _lastPixels;
+    _lastPixels = position.pixels;
+    if (_placements > 0) return;
+    // Up without a finger: the focus moved to a row above, which the figures
+    // would cover.
+    final bool toFocus =
+        moved < 0 && position.userScrollDirection == ScrollDirection.idle;
+    _setFiguresOut(toFocus ? _floatingHeight : _figuresOut.value + moved);
+  }
+
+  /// The list does not scroll to a focused row that is in view, although the
+  /// figures cover it.
+  void _clearFocusedRow() {
+    if (_floatingHeight == 0 || !_scroll.hasClients) return;
+    final FocusNode? focused = FocusManager.instance.primaryFocus;
+    final BuildContext? row = focused?.context;
+    if (row == null) return;
+    final ScrollableState? list = Scrollable.maybeOf(row);
+    if (list?.position != _scroll.position) return;
+    final RenderBox listBox = list!.context.findRenderObject()! as RenderBox;
+    final double top =
+        focused!.rect.top - listBox.localToGlobal(Offset.zero).dy;
+    if (top < _floatingHeight - _figuresOut.value) {
+      _setFiguresOut(_floatingHeight);
+    }
+  }
+
+  /// Never further than the list has scrolled, or a gap opens above its first
+  /// row.
+  void _setFiguresOut(double out) {
+    _figuresOut.value = out.clamp(
+      0,
+      _scroll.position.pixels.clamp(0, _floatingHeight),
+    );
+  }
+
+  /// Puts [offset] at the top, under the figures when they float.
+  Future<void> _place(double offset, {bool animate = false}) async {
+    _placements++;
+    _figuresOut.value = 0;
+    if (animate) {
+      await _scroll.animateTo(
+        offset,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _scroll.jumpTo(offset);
+    }
+    _placements--;
   }
 
   /// Widens the window at either end and, while the user scrolls, syncs the
   /// selected period.
   void _extendOnEdge() {
     if (!_scroll.hasClients) {
+      _figuresOut.value = 0;
       _extendWhenEmpty();
       return;
     }
+    // A layout that shortens the list moves it without a scroll event.
+    _setFiguresOut(_figuresOut.value);
     if (_scroll.position.userScrollDirection != ScrollDirection.idle) {
       _syncPeriodToScroll();
     }
@@ -168,7 +249,10 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     final double? y = _offsetOf((FeedItem i) => _sameItem(i, kept));
     if (y == null || y == 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.pixels + y);
+      if (!_scroll.hasClients) return;
+      _placements++;
+      _scroll.jumpTo(_scroll.position.pixels + y);
+      _placements--;
     });
   }
 
@@ -276,7 +360,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     if (_grow case final double was when was != grow && _scroll.hasClients) {
       final double offset = _scroll.position.pixels * grow / was;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) _scroll.jumpTo(offset);
+        if (mounted && _scroll.hasClients) _place(offset);
       });
     }
     _grow = grow;
@@ -303,7 +387,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           );
           if (y != null && mounted && _scroll.hasClients) {
             // maxScrollExtent is an estimate until every row is laid out.
-            _scroll.jumpTo(y);
+            _place(y);
           }
         });
       }
@@ -313,6 +397,22 @@ class _FeedPageState extends ConsumerState<FeedPage> {
       onJump: (BudgetPeriod p) => _scrollToPeriod(p),
       swipe: !atBottom,
     );
+    final _FeedTotals? totals = table
+        ? null
+        : _FeedTotals(
+            source: source,
+            money: money,
+            oneRow: isSideways(context),
+            onBalanceTap: space.budgetMode == BudgetMode.flow
+                ? () =>
+                      showBalanceSheet(context, ref, space: space, money: money)
+                : null,
+            hasOverdue: !ref.watch(overduePaymentsProvider).isEmpty,
+            selector: source.byPeriod && !atBottom ? selector : null,
+          );
+    // Fixed bars would leave a low screen no room for entries.
+    final bool floats = totals != null && isLow(context);
+    _floatingHeight = floats ? totals.preferredSize.height : 0;
 
     final Widget page = Scaffold(
       backgroundColor: context.sage.surface,
@@ -346,27 +446,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                   ),
                 ),
               ],
-        bottom: table
-            ? null
-            : _FeedTotals(
-                source: source,
-                money: money,
-                onBalanceTap: space.budgetMode == BudgetMode.flow
-                    ? () => showBalanceSheet(
-                        context,
-                        ref,
-                        space: space,
-                        money: money,
-                      )
-                    : null,
-                hasOverdue: !ref.watch(overduePaymentsProvider).isEmpty,
-                selector:
-                    source.byPeriod &&
-                        !atBottom &&
-                        ShellLayout.of(context) == ShellMode.phone
-                    ? selector
-                    : null,
-              ),
+        bottom: floats ? null : totals,
       ),
       bottomNavigationBar: source.byPeriod && atBottom
           ? SafeArea(top: false, child: selector)
@@ -477,61 +557,75 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                     dates: dates,
                   ),
                   child: items.isEmpty
-                      ? EmptyState(
-                          message: tr(
-                            filter.isActive
-                                ? 'feed.filter.nothing'
-                                : '${desktopInput ? 'feed.emptyDesktop' : 'feed.empty'}'
-                                      '${space.budgetMode == BudgetMode.budget ? 'Budget' : ''}',
-                          ),
+                      ? Column(
+                          children: <Widget>[
+                            if (floats)
+                              SizedBox(height: _floatingHeight, child: totals),
+                            Expanded(
+                              child: EmptyState(
+                                message: tr(
+                                  filter.isActive
+                                      ? 'feed.filter.nothing'
+                                      : '${desktopInput ? 'feed.emptyDesktop' : 'feed.empty'}'
+                                            '${space.budgetMode == BudgetMode.budget ? 'Budget' : ''}',
+                                ),
+                              ),
+                            ),
+                          ],
                         )
                       : LayoutBuilder(
                           builder: (BuildContext context, BoxConstraints box) =>
-                              FocusTraversalGroup(
-                                child: ReorderableListView.builder(
-                                  scrollController: _scroll,
-                                  buildDefaultDragHandles: false,
-                                  padding: EdgeInsets.only(
-                                    bottom: _bottomSlack(
-                                      box.maxHeight,
-                                      source.byPeriod,
+                              _underFigures(
+                                floats ? totals : null,
+                                FocusTraversalGroup(
+                                  child: ReorderableListView.builder(
+                                    scrollController: _scroll,
+                                    buildDefaultDragHandles: false,
+                                    padding: EdgeInsets.only(
+                                      top: _floatingHeight,
+                                      bottom: _bottomSlack(
+                                        box.maxHeight - _floatingHeight,
+                                        source.byPeriod,
+                                      ),
                                     ),
+                                    itemCount: items.length,
+                                    itemBuilder:
+                                        (BuildContext context, int index) =>
+                                            _buildItem(
+                                              context,
+                                              items[index],
+                                              index: index,
+                                              density: density,
+                                              money: money,
+                                              dates: dates,
+                                              today: source.today,
+                                              categories:
+                                                  categories.value ??
+                                                  const <String, Category>{},
+                                              freeze: ref.watch(
+                                                freezeLookupProvider,
+                                              ),
+                                              beyondDeadline:
+                                                  source.beyondDeadline,
+                                              canReorder:
+                                                  !filter.isActive &&
+                                                  !selection.isActive,
+                                              selection: selection,
+                                              leftAfter: table
+                                                  ? source.leftAfter
+                                                  : null,
+                                            ),
+                                    onReorderStart: (int index) =>
+                                        HapticFeedback.mediumImpact(),
+                                    onReorderItem:
+                                        (int oldIndex, int newIndex) =>
+                                            _onReorder(
+                                              items: items,
+                                              oldIndex: oldIndex,
+                                              insertAt: newIndex,
+                                              orderMode: space.feedOrderMode,
+                                            ),
                                   ),
-                                  itemCount: items.length,
-                                  itemBuilder:
-                                      (
-                                        BuildContext context,
-                                        int index,
-                                      ) => _buildItem(
-                                        context,
-                                        items[index],
-                                        index: index,
-                                        density: density,
-                                        money: money,
-                                        dates: dates,
-                                        today: source.today,
-                                        categories:
-                                            categories.value ??
-                                            const <String, Category>{},
-                                        freeze: ref.watch(freezeLookupProvider),
-                                        beyondDeadline: source.beyondDeadline,
-                                        canReorder:
-                                            !filter.isActive &&
-                                            !selection.isActive,
-                                        selection: selection,
-                                        leftAfter: table
-                                            ? source.leftAfter
-                                            : null,
-                                      ),
-                                  onReorderStart: (int index) =>
-                                      HapticFeedback.mediumImpact(),
-                                  onReorderItem: (int oldIndex, int newIndex) =>
-                                      _onReorder(
-                                        items: items,
-                                        oldIndex: oldIndex,
-                                        insertAt: newIndex,
-                                        orderMode: space.feedOrderMode,
-                                      ),
                                 ),
                               ),
                         ),
@@ -556,6 +650,50 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           child: ScaffoldMessenger(child: page),
         );
       },
+    );
+  }
+
+  /// [list] with [figures] floating over its top.
+  Widget _underFigures(_FeedTotals? figures, Widget list) {
+    if (figures == null) return list;
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(child: list),
+        ValueListenableBuilder<double>(
+          valueListenable: _figuresOut,
+          builder: (BuildContext context, double out, Widget? child) =>
+              Positioned(
+                top: -out,
+                left: 0,
+                right: 0,
+                height: _floatingHeight,
+                child: child!,
+              ),
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (bool inside) {
+              if (inside) _figuresOut.value = 0;
+            },
+            includeSemantics: false,
+            // A drag that starts on the figures scrolls the list.
+            child: GestureDetector(
+              excludeFromSemantics: true,
+              onVerticalDragStart: (DragStartDetails d) => _figuresDrag =
+                  _scroll.position.drag(d, () => _figuresDrag = null),
+              onVerticalDragUpdate: (DragUpdateDetails d) =>
+                  _figuresDrag?.update(d),
+              onVerticalDragEnd: (DragEndDetails d) => _figuresDrag?.end(d),
+              onVerticalDragCancel: () => _figuresDrag?.cancel(),
+              child: ColoredBox(
+                color: context.sage.surface,
+                // One node per figure, as inside an app bar.
+                child: Semantics(explicitChildNodes: true, child: figures),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -683,7 +821,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   CalendarDate? _topVisibleDate() {
     final List<FeedItem> items = _items;
     if (items.isEmpty) return null;
-    final double offset = _scroll.position.pixels;
+    final double offset = _scroll.position.pixels - _figuresOut.value;
     int lo = 0;
     int hi = items.length - 1;
     // First item whose end is below the offset.
@@ -724,14 +862,9 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     );
     if (y == null) return;
     final double target = math.max(y, _scroll.position.minScrollExtent);
-    if (!animate || MediaQuery.disableAnimationsOf(context)) {
-      _scroll.jumpTo(target);
-      return;
-    }
-    _scroll.animateTo(
+    _place(
       target,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
+      animate: animate && !MediaQuery.disableAnimationsOf(context),
     );
   }
 
@@ -881,13 +1014,14 @@ extension on FeedSource {
       : tr(available == null ? 'income.amountUnknown' : 'feed.runsShort');
 }
 
-/// The four figures above the list, in a 2x2 grid.
+/// The four figures above the list, in a 2x2 grid or in one row.
 class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
   const _FeedTotals({
     required this.source,
     required this.money,
     required this.selector,
     required this.hasOverdue,
+    required this.oneRow,
     this.onBalanceTap,
   });
 
@@ -902,14 +1036,16 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
   /// The bar declares its height before the chip builds.
   final bool hasOverdue;
 
+  final bool oneRow;
+
   static const double _tileHeight = 58;
   static const double _chipHeight = 56;
 
   @override
   Size get preferredSize => Size.fromHeight(
     (selector == null ? 8 : 48 + SageSpace.sm) +
-        _tileHeight * 2 +
-        20 +
+        (oneRow ? _tileHeight : _tileHeight * 2 + SageSpace.sm) +
+        SageSpace.md +
         (hasOverdue ? _chipHeight : 0),
   );
 
@@ -979,7 +1115,7 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
 }
 
 extension on _FeedTotals {
-  /// Two rows of two.
+  /// One row of four or two rows of two.
   List<Widget> _tileRows(List<Widget> tiles) {
     Widget row(List<Widget> part) => SizedBox(
       height: _FeedTotals._tileHeight,
@@ -992,6 +1128,7 @@ extension on _FeedTotals {
         ],
       ),
     );
+    if (oneRow) return <Widget>[row(tiles)];
     return <Widget>[
       row(tiles.sublist(0, 2)),
       const SizedBox(height: SageSpace.sm),
@@ -1054,7 +1191,10 @@ class _Tile extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               if (value != null)
-                AnimatedMoney(value: value!, format: money.format)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: AnimatedMoney(value: value!, format: money.format),
+                )
               else
                 Text(
                   text,

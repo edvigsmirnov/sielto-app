@@ -11,6 +11,7 @@ import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/dialogs.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/features/security/pin_store.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 
@@ -18,7 +19,9 @@ const int pinMinLength = 4;
 const int pinMaxLength = 6;
 
 /// Time in the background before the lock returns.
-const Duration lockGrace = Duration(seconds: 45);
+final Provider<Duration> lockGraceProvider = Provider<Duration>(
+  (Ref ref) => const Duration(seconds: 45),
+);
 
 final Provider<PinStore> pinStoreProvider = Provider<PinStore>(
   (Ref ref) => const PinStore(),
@@ -124,7 +127,7 @@ Future<BiometricResult> authenticateBiometric({int retries = 0}) async {
 final GlobalKey<NavigatorState> _lockNavigator = GlobalKey<NavigatorState>();
 
 /// True while the lock screen is up. Locked at a cold start, and again after
-/// [lockGrace] in the background.
+/// [lockGraceProvider] in the background.
 class AppLockController extends Notifier<bool> with WidgetsBindingObserver {
   DateTime? _hiddenAt;
 
@@ -144,9 +147,15 @@ class AppLockController extends Notifier<bool> with WidgetsBindingObserver {
         final DateTime? hiddenAt = _hiddenAt;
         _hiddenAt = null;
         if (hiddenAt != null &&
-            DateTime.now().difference(hiddenAt) >= lockGrace &&
+            DateTime.now().difference(hiddenAt) >=
+                ref.read(lockGraceProvider) &&
             ref.read(appLockEnabledProvider)) {
           this.state = true;
+          // A confirmed Recovery Key counts no longer. Its prompt stays, since
+          // the key may come from another app.
+          _lockNavigator.currentState?.popUntil(
+            (Route<dynamic> r) => r.isFirst || r is! PageRoute<dynamic>,
+          );
         }
       case AppLifecycleState.inactive || AppLifecycleState.detached:
         break;
@@ -174,14 +183,34 @@ final NotifierProvider<AppLockController, bool> appLockProvider =
     NotifierProvider<AppLockController, bool>(AppLockController.new);
 
 /// Covers [child] with the lock screen while locked.
-class AppLockGate extends ConsumerWidget {
+class AppLockGate extends ConsumerStatefulWidget {
   const AppLockGate({required this.child, super.key});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppLockGate> createState() => _AppLockGateState();
+}
+
+class _AppLockGateState extends ConsumerState<AppLockGate> {
+  /// Whether Back has something to close in the app under the lock.
+  bool _appHandlesBack = false;
+
+  /// Kept from the system while locked: Back then belongs to the lock screen.
+  bool _noteAppBack(NavigationNotification notification) {
+    _appHandlesBack = notification.canHandlePop;
+    return ref.read(appLockProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final bool locked = ref.watch(appLockProvider);
+    // The lock screen's navigator told the system about its own pages.
+    ref.listen(appLockProvider, (bool? _, bool locked) {
+      if (!locked) {
+        unawaited(SystemNavigator.setFrameworkHandlesBack(_appHandlesBack));
+      }
+    });
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -190,7 +219,13 @@ class AppLockGate extends ConsumerWidget {
           excluding: locked,
           child: ExcludeFocus(
             excluding: locked,
-            child: IgnorePointer(ignoring: locked, child: child),
+            child: IgnorePointer(
+              ignoring: locked,
+              child: NotificationListener<NavigationNotification>(
+                onNotification: _noteAppBack,
+                child: widget.child,
+              ),
+            ),
           ),
         ),
         // Appears at once, fades out.
@@ -408,11 +443,13 @@ class _ChoosePinState extends State<_ChoosePin> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.sage.surface,
     appBar: AppBar(),
-    body: PinEntry(
-      key: ValueKey<bool>(_first == null),
-      title: tr(_first == null ? 'lock.choosePin' : 'lock.repeatPin'),
-      error: _error,
-      onAccepted: _accept,
+    body: SafeArea(
+      child: PinEntry(
+        key: ValueKey<bool>(_first == null),
+        title: tr(_first == null ? 'lock.choosePin' : 'lock.repeatPin'),
+        error: _error,
+        onAccepted: _accept,
+      ),
     ),
   );
 }
@@ -601,6 +638,63 @@ class _PinEntryState extends State<PinEntry>
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final TextTheme text = Theme.of(context).textTheme;
+    final List<Widget> entered = <Widget>[
+      Icon(Icons.lock_outline, size: 40, color: sage.inkSecondary),
+      const SizedBox(height: SageSpace.md),
+      Text(widget.title, style: text.titleLarge, textAlign: TextAlign.center),
+      const SizedBox(height: SageSpace.xl),
+      AnimatedBuilder(
+        animation: _shake,
+        builder: (BuildContext context, Widget? child) {
+          final double t = _shake.value;
+          return Transform.translate(
+            offset: Offset(math.sin(t * math.pi * 6) * 12 * (1 - t), 0),
+            child: child,
+          );
+        },
+        child: _Dots(
+          filled: _rejected > 0 ? _rejected : _pin.length,
+          rejected: _rejected > 0,
+        ),
+      ),
+      const SizedBox(height: SageSpace.md),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 20),
+        child: Semantics(
+          liveRegion: true,
+          label: _waiting ? _spokenWait : _message ?? '',
+          excludeSemantics: true,
+          child: Text(
+            _message ?? '',
+            textAlign: TextAlign.center,
+            style: text.bodySmall?.copyWith(color: sage.danger),
+          ),
+        ),
+      ),
+    ];
+    final List<Widget> otherWays = <Widget>[
+      if (widget.onBiometric != null) ...<Widget>[
+        const SizedBox(height: SageSpace.md),
+        TextButton.icon(
+          onPressed: _useBiometric,
+          icon: const Icon(Icons.fingerprint),
+          label: Text(tr('lock.useBiometric')),
+        ),
+      ],
+      if (widget.onForgotten != null) ...<Widget>[
+        const SizedBox(height: SageSpace.md),
+        TextButton(
+          onPressed: widget.onForgotten,
+          child: Text(tr('lock.forgotPin')),
+        ),
+      ],
+    ];
+    Widget keypad(double cell) => _Keypad(
+      cellSize: cell,
+      onDigit: _type,
+      onErase: _erase,
+      onSubmit: _pin.length >= pinMinLength && !_waiting ? _submit : null,
+    );
     return ErasesOnBackspace(
       child: Focus(
         autofocus: true,
@@ -609,80 +703,41 @@ class _PinEntryState extends State<PinEntry>
         onKeyEvent: _onKey,
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) => Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(SageSpace.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(Icons.lock_outline, size: 40, color: sage.inkSecondary),
-                  const SizedBox(height: SageSpace.md),
-                  Text(
-                    widget.title,
-                    style: text.titleLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: SageSpace.xl),
-                  AnimatedBuilder(
-                    animation: _shake,
-                    builder: (BuildContext context, Widget? child) {
-                      final double t = _shake.value;
-                      return Transform.translate(
-                        offset: Offset(
-                          math.sin(t * math.pi * 6) * 12 * (1 - t),
-                          0,
-                        ),
-                        child: child,
-                      );
-                    },
-                    child: _Dots(
-                      filled: _rejected > 0 ? _rejected : _pin.length,
-                      rejected: _rejected > 0,
+            child: isSideways(context)
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SageSpace.xl,
                     ),
-                  ),
-                  const SizedBox(height: SageSpace.md),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 20),
-                    child: Semantics(
-                      liveRegion: true,
-                      label: _waiting ? _spokenWait : _message ?? '',
-                      excludeSemantics: true,
-                      child: Text(
-                        _message ?? '',
-                        textAlign: TextAlign.center,
-                        style: text.bodySmall?.copyWith(color: sage.danger),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Row(
+                        children: <Widget>[
+                          // All the width beside the keys, so they stay in
+                          // place when the title or message changes.
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[...entered, ...otherWays],
+                            ),
+                          ),
+                          const SizedBox(width: 2 * SageSpace.xl),
+                          keypad(box.maxHeight / 4),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: SageSpace.md),
-                  _Keypad(
-                    keySize:
-                        ((box.maxWidth - 2 * SageSpace.xl) / 3 -
-                                2 * _Keypad.gap)
-                            .clamp(48, 88),
-                    onDigit: _type,
-                    onErase: _erase,
-                    onSubmit: _pin.length >= pinMinLength && !_waiting
-                        ? _submit
-                        : null,
-                  ),
-                  if (widget.onBiometric != null) ...<Widget>[
-                    const SizedBox(height: SageSpace.md),
-                    TextButton.icon(
-                      onPressed: _useBiometric,
-                      icon: const Icon(Icons.fingerprint),
-                      label: Text(tr('lock.useBiometric')),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(SageSpace.xl),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        ...entered,
+                        const SizedBox(height: SageSpace.md),
+                        keypad((box.maxWidth - 2 * SageSpace.xl) / 3),
+                        ...otherWays,
+                      ],
                     ),
-                  ],
-                  if (widget.onForgotten != null) ...<Widget>[
-                    const SizedBox(height: SageSpace.md),
-                    TextButton(
-                      onPressed: widget.onForgotten,
-                      child: Text(tr('lock.forgotPin')),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+                  ),
           ),
         ),
       ),
@@ -733,15 +788,16 @@ class _Dots extends StatelessWidget {
 
 class _Keypad extends StatelessWidget {
   const _Keypad({
-    required this.keySize,
+    required this.cellSize,
     required this.onDigit,
     required this.onErase,
     required this.onSubmit,
   });
 
-  static const double gap = 8;
+  static const double _maxGap = 8;
 
-  final double keySize;
+  /// Room for one key with the gap around it.
+  final double cellSize;
   final ValueChanged<String> onDigit;
   final VoidCallback onErase;
   final VoidCallback? onSubmit;
@@ -749,13 +805,17 @@ class _Keypad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
+    final double keySize = (cellSize - 2 * _maxGap).clamp(48, 88);
+    // Keys never go under the touch target, so on the lowest screens the gap
+    // gives way.
+    final double gap = ((cellSize - keySize) / 2).clamp(2, _maxGap);
     Widget key(
       Widget label,
       VoidCallback? onTap, {
       String? tooltip,
       bool filled = false,
     }) => Padding(
-      padding: const EdgeInsets.all(gap),
+      padding: EdgeInsets.all(gap),
       child: SizedBox.square(
         dimension: keySize,
         child: IconButton(

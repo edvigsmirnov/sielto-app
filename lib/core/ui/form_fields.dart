@@ -37,7 +37,9 @@ const List<TextInputFormatter> nameLimit = <TextInputFormatter>[
 ];
 
 /// A form's main action: stays on screen, above the keyboard, while the
-/// fields scroll. Goes in `Scaffold.bottomNavigationBar`.
+/// fields scroll. On a low screen it steps aside while the keyboard is open:
+/// both together leave no room for the focused field. Goes in
+/// `Scaffold.bottomNavigationBar`.
 class FormActionBar extends StatelessWidget {
   const FormActionBar({required this.child, this.onDelete, super.key});
 
@@ -47,37 +49,41 @@ class FormActionBar extends StatelessWidget {
   final VoidCallback? onDelete;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: ColoredBox(
-      color: context.sage.surface,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            SageSpace.formGutter,
-            SageSpace.sm,
-            SageSpace.formGutter,
-            SageSpace.md,
-          ),
-          child: onDelete == null
-              ? child
-              : Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: DangerButton(
-                        label: tr('common.delete'),
-                        onPressed: onDelete,
+  Widget build(BuildContext context) {
+    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    if (keyboard > 0 && isLow(context)) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: ColoredBox(
+        color: context.sage.surface,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SageSpace.formGutter,
+              SageSpace.sm,
+              SageSpace.formGutter,
+              SageSpace.md,
+            ),
+            child: onDelete == null
+                ? child
+                : Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: DangerButton(
+                          label: tr('common.delete'),
+                          onPressed: onDelete,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: SageSpace.sm),
-                    Expanded(child: child),
-                  ],
-                ),
+                      const SizedBox(width: SageSpace.sm),
+                      Expanded(child: child),
+                    ],
+                  ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// A small form in a bottom sheet: centred title and text, fields, and a

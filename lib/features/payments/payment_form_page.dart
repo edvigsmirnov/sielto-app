@@ -493,6 +493,29 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
 
     final bool canDelete = _existing != null && !_isFrozen;
     final bool wide = isWide(context);
+    // On a low screen the preview scrolls with the fields.
+    final bool low = isLow(context);
+    final Widget? preview = _isFrozen
+        ? null
+        : _LivePreview(
+            amount: _parsedAmount,
+            date: _date,
+            replacingId: _existing?.id,
+            paid: _isPaid,
+            isRecurring: _isRecurring && _existing == null,
+            occurrences: _occurrences,
+            interval: _interval,
+            money: money,
+            periodChoice: _periodChoice,
+            margin: low
+                ? const EdgeInsets.only(bottom: SageSpace.md)
+                : const EdgeInsets.fromLTRB(
+                    SageSpace.formGutter,
+                    SageSpace.md,
+                    SageSpace.formGutter,
+                    0,
+                  ),
+          );
     return DiscardGuard(
       isDirty: () => _pristine != null && _fingerprint != _pristine,
       child: Scaffold(
@@ -532,22 +555,12 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
         body: SafeArea(
           child: Column(
             children: <Widget>[
-              if (!_isFrozen)
-                _LivePreview(
-                  amount: _parsedAmount,
-                  date: _date,
-                  replacingId: _existing?.id,
-                  paid: _isPaid,
-                  isRecurring: _isRecurring && _existing == null,
-                  occurrences: _occurrences,
-                  interval: _interval,
-                  money: money,
-                  periodChoice: _periodChoice,
-                ),
+              if (!low) ?preview,
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.all(SageSpace.formGutter),
                   children: <Widget>[
+                    if (low) ?preview,
                     if (_isFrozen) const FreezeNotice(),
                     if (_seriesLength > 1) ...<Widget>[
                       _SeriesNotice(
@@ -704,6 +717,7 @@ class _LivePreview extends ConsumerWidget {
     required this.interval,
     required this.money,
     required this.periodChoice,
+    required this.margin,
   });
 
   final Decimal? amount;
@@ -716,6 +730,8 @@ class _LivePreview extends ConsumerWidget {
   final MoneyFormat money;
 
   final PeriodChoice periodChoice;
+
+  final EdgeInsets margin;
 
   /// The cycle of the draft's date. Null before any cycle exists or beyond the
   /// materialised periods.
@@ -854,12 +870,7 @@ class _LivePreview extends ConsumerWidget {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(
-        SageSpace.formGutter,
-        SageSpace.md,
-        SageSpace.formGutter,
-        0,
-      ),
+      margin: margin,
       padding: const EdgeInsets.all(SageSpace.md),
       decoration: BoxDecoration(
         color: sage.accentTint,

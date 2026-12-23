@@ -3,8 +3,26 @@ import 'package:flutter/widgets.dart';
 
 const double sidebarBreakpoint = 960;
 
+/// Room for the desktop layout. A phone held sideways has the width, never the
+/// height.
 bool isWide(BuildContext context) =>
-    MediaQuery.sizeOf(context).width >= sidebarBreakpoint;
+    MediaQuery.sizeOf(context).width >= sidebarBreakpoint && !isLow(context);
+
+/// Android's limit of a compact window height.
+const double lowBreakpoint = 480;
+
+/// Sideways, or half of a split screen: bars that stay in place leave little
+/// room for the content.
+bool isLow(BuildContext context) =>
+    MediaQuery.sizeOf(context).height < lowBreakpoint;
+
+/// Android's limit of a compact window width.
+const double sidewaysBreakpoint = 600;
+
+/// A phone held sideways: what stands above or below the content upright goes
+/// beside it.
+bool isSideways(BuildContext context) =>
+    isLow(context) && MediaQuery.sizeOf(context).width >= sidewaysBreakpoint;
 
 const double readableWidth = 720;
 

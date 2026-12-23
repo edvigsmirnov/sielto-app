@@ -73,6 +73,9 @@ class CalendarPage extends ConsumerWidget {
         // right. Otherwise today sits in the header.
         final bool oneRow =
             wide && box.maxWidth - SageSpace.gutter * 2 >= _oneRowWidth;
+        // A low screen keeps its height for the days.
+        final bool sideBySide =
+            isLow(context) && box.maxWidth >= _sideBySideWidth;
         final Widget controls = Padding(
           padding: const EdgeInsets.symmetric(horizontal: SageSpace.gutter),
           child: oneRow
@@ -100,11 +103,23 @@ class CalendarPage extends ConsumerWidget {
                 )
               : Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    _ViewSwitcher(view: view, wide: wide),
-                    const SizedBox(height: SageSpace.sm),
-                    navigator,
-                  ],
+                  children: sideBySide
+                      ? <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Expanded(child: navigator),
+                              const SizedBox(width: SageSpace.sm),
+                              Expanded(
+                                child: _ViewSwitcher(view: view, wide: wide),
+                              ),
+                            ],
+                          ),
+                        ]
+                      : <Widget>[
+                          _ViewSwitcher(view: view, wide: wide),
+                          const SizedBox(height: SageSpace.sm),
+                          navigator,
+                        ],
                 ),
         );
         return Scaffold(
@@ -188,6 +203,9 @@ class CalendarPage extends ConsumerWidget {
   }
 
   static const double _oneRowWidth = 860;
+
+  /// Beside the tabs of a phone 800 wide, with a camera cutout and larger text.
+  static const double _sideBySideWidth = 600;
 }
 
 /// A horizontal swipe steps the view, like the arrows. Off in the Day view and

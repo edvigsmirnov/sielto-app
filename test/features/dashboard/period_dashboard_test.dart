@@ -12,6 +12,7 @@ import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/dashboard_page.dart';
+import 'package:sielto/features/dashboard/dashboard_parts.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
@@ -112,6 +113,41 @@ void main() {
         amount: Decimal.parse('1000'),
         schedule: FixedDateSchedule(5),
       );
+
+  testWidgets('the end of the Dashboard scrolls clear of the system bar', (
+    WidgetTester tester,
+  ) async {
+    const double barHeight = 48;
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(600, 400)
+      ..padding = const FakeViewPadding(bottom: barHeight);
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await anchor(
+        Repositories(
+          db: db,
+          clock: SpaceClock(timezone: 'UTC'),
+          userId: 'user-1',
+        ),
+      );
+      await tester.pumpWidget(harness());
+      await pumpUntil(
+        tester,
+        () => find.byType(ListView).evaluate().isNotEmpty,
+        awaited: 'the figures',
+      );
+      await pumpUntilIdle(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await pumpUntilIdle(tester);
+    });
+
+    expect(
+      tester.getRect(find.byType(AnalyticsLink)).bottom,
+      lessThanOrEqualTo(400 - barHeight),
+    );
+    await unmount(tester);
+  });
 
   testWidgets('first regular income', (WidgetTester tester) async {
     await covered(tester, anchor);

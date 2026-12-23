@@ -29,7 +29,8 @@ import 'package:sielto/features/sync/activity.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 import 'package:sielto/features/update/update_controller.dart';
 
-/// Dashboard, Feed and Calendar, switched by the bottom bar or, wide, the sidebar.
+/// Dashboard, Feed and Calendar, switched by the bottom bar, the rail of a phone
+/// held sideways or, wide, the sidebar.
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -439,6 +440,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     final int index = ref.watch(shellTabProvider);
     final bool selecting = ref.watch(feedSelectionProvider).isActive;
     final bool wide = isWide(context);
+    final bool sideways = isSideways(context);
     final ShellMode mode = !wide
         ? ShellMode.phone
         : ref.watch(threeColumnsProvider) &&
@@ -521,6 +523,25 @@ class _MainShellState extends ConsumerState<MainShell> {
             body: ShellLayout(
               mode: mode,
               child: switch (mode) {
+                ShellMode.phone when sideways => Row(
+                  children: <Widget>[
+                    FocusTraversalGroup(
+                      child: _TabRail(index: index, onSelect: _goTo),
+                    ),
+                    Expanded(
+                      // The rail keeps clear of the left edge itself.
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeLeft: true,
+                        child: SafeArea(
+                          top: false,
+                          bottom: false,
+                          child: pages,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 ShellMode.phone => pages,
                 ShellMode.sidebar => Column(
                   children: <Widget>[
@@ -566,7 +587,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                 ShellMode.columns => _columns(context),
               },
             ),
-            bottomNavigationBar: wide
+            bottomNavigationBar: wide || sideways
                 ? null
                 : FocusTraversalGroup(
                     // A swipe up opens the Spaces switcher.
@@ -600,6 +621,36 @@ class _MainShellState extends ConsumerState<MainShell> {
       ),
     );
   }
+}
+
+/// The tabs of a phone held sideways, where a bottom bar would take a fifth of
+/// the height.
+class _TabRail extends StatelessWidget {
+  const _TabRail({required this.index, required this.onSelect});
+
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    // As NavigationBar limits its labels.
+    maxScaleFactor: 1.3,
+    child: NavigationRail(
+      selectedIndex: index,
+      onDestinationSelected: onSelect,
+      labelType: NavigationRailLabelType.all,
+      groupAlignment: 0,
+      scrollable: true,
+      destinations: <NavigationRailDestination>[
+        for (final (IconData icon, IconData selected, String name) in shellTabs)
+          NavigationRailDestination(
+            icon: Icon(icon),
+            selectedIcon: Icon(selected),
+            label: Text(tr(name)),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Keeps a tab alive while another is shown.

@@ -562,4 +562,28 @@ void main() {
     size: desktop,
     platform: TargetPlatform.linux,
   );
+
+  const Size sideways = Size(914, 411);
+  for (final String tab in <String>['Dashboard', 'Feed', 'Calendar']) {
+    guidelines(
+      'sideways, $tab',
+      () => const MainShell(),
+      then: tap(tab),
+      size: sideways,
+    );
+  }
+  for (final String name in <String>[
+    'payment form',
+    'income form',
+    'app lock',
+    'new PIN',
+  ]) {
+    guidelines(
+      'sideways, $name',
+      pages[name]!.page,
+      before: pages[name]!.before,
+      then: pages[name]!.then,
+      size: sideways,
+    );
+  }
 }
