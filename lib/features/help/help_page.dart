@@ -7,7 +7,8 @@ import 'package:sielto/core/ui/plain_markdown.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 
 /// Help's sections, in the order shown. Each has `help.<name>.title` and
-/// `help.<name>.body`.
+/// `help.<name>.body`; [gestures] is `gesturesDesktop` with a keyboard and a
+/// mouse.
 enum HelpTopic {
   spaceTypes,
   periods,
@@ -16,8 +17,15 @@ enum HelpTopic {
   feed,
   calendar,
   categories,
+  gestures,
   sharing,
-  backups,
+  backups;
+
+  String get title => tr('help.$_section.title');
+  String get body => tr('help.$_section.body');
+
+  String get _section =>
+      this == gestures && desktopInput ? 'gesturesDesktop' : name;
 }
 
 /// Opens Help at [topic] where pages opened from [context] go.
@@ -93,6 +101,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
+    final TextTheme text = Theme.of(context).textTheme;
     return ExpansionTile(
       initiallyExpanded: expanded,
       shape: const Border(),
@@ -108,12 +117,11 @@ class _Section extends StatelessWidget {
       collapsedTextColor: sage.ink,
       iconColor: sage.inkLabel,
       collapsedIconColor: sage.inkLabel,
-      title: Text(
-        tr('help.${topic.name}.title'),
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
+      title: Text(topic.title, style: text.titleSmall),
       children: <Widget>[
-        SelectionArea(child: MarkdownColumn(tr('help.${topic.name}.body'))),
+        SelectionArea(
+          child: MarkdownColumn(topic.body, headingStyle: text.labelLarge),
+        ),
       ],
     );
   }

@@ -53,12 +53,19 @@ class PlainMarkdown extends StatelessWidget {
   );
 }
 
-/// The blocks of [markdown], one under another.
+/// The blocks of [markdown], one under another. Headings take [headingStyle],
+/// or the size of a page's section title when it is null.
 class MarkdownColumn extends StatelessWidget {
-  const MarkdownColumn(this.markdown, {super.key, this.keepTitle = false});
+  const MarkdownColumn(
+    this.markdown, {
+    super.key,
+    this.keepTitle = false,
+    this.headingStyle,
+  });
 
   final String markdown;
   final bool keepTitle;
+  final TextStyle? headingStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +80,9 @@ class MarkdownColumn extends StatelessWidget {
           header: true,
           child: Text(
             b.text,
-            style: text.titleMedium?.copyWith(color: sage.ink),
+            style: (headingStyle ?? text.titleMedium)?.copyWith(
+              color: sage.ink,
+            ),
           ),
         ),
       ),

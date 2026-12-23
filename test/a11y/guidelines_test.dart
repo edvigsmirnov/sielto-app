@@ -351,6 +351,11 @@ void main() {
       before: null,
       then: null,
     ),
+    'help, gestures': (
+      page: () => const HelpPage(topic: HelpTopic.gestures),
+      before: null,
+      then: null,
+    ),
     'whats new': (
       page: () => WhatsNewPage(
         release: (
@@ -547,6 +552,12 @@ void main() {
     'desktop, Feed search',
     () => const MainShell(),
     then: openSearch,
+    size: desktop,
+    platform: TargetPlatform.linux,
+  );
+  guidelines(
+    'desktop, help on keyboard and mouse',
+    () => const HelpPage(topic: HelpTopic.gestures),
     size: desktop,
     platform: TargetPlatform.linux,
   );
