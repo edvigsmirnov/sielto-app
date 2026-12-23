@@ -247,6 +247,7 @@ void main() {
             ),
             isFrozen: true,
             isCovered: true,
+            holdHint: 'select',
             density: FeedDensity.compact,
             money: MoneyFormat(locale: 'en', currencyCode: 'EUR'),
             category: null,

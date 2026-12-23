@@ -365,6 +365,7 @@ class _CategoryTile extends StatelessWidget {
       },
       child: CallbackShortcuts(
         bindings: <ShortcutActivator, VoidCallback>{
+          ...menuKeys(onSecondaryTap),
           if (!selecting)
             const SingleActivator(LogicalKeyboardKey.delete): onDelete,
         },
@@ -377,6 +378,8 @@ class _CategoryTile extends StatelessWidget {
           },
           child: Semantics(
             selected: selecting ? isSelected : null,
+            // A hold deselects a selected category.
+            onLongPressHint: isSelected ? null : tr('a11y.hold.select'),
             child: Ink(
               color: isSelected ? sage.accentTint : Colors.transparent,
               child: Padding(

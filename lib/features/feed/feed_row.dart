@@ -8,6 +8,7 @@ import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
@@ -54,6 +55,7 @@ class FeedRowTile extends StatelessWidget {
     required this.onTogglePaid,
     required this.onDelete,
     required this.onLongPress,
+    required this.holdHint,
     this.onSecondaryTap,
     this.table,
     this.isFrozen = false,
@@ -78,7 +80,11 @@ class FeedRowTile extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onLongPress;
 
-  /// Right-click; the long press when null.
+  /// What a screen reader says a hold does, as in "hold to select". Not said
+  /// for a selected row, which a hold deselects.
+  final String holdHint;
+
+  /// Right-click and the menu keys; the long press when null.
   final VoidCallback? onSecondaryTap;
 
   /// The wide layout's table columns; null for the narrow row.
@@ -129,6 +135,7 @@ class FeedRowTile extends StatelessWidget {
     ].join('. '),
     selected: isSelected,
     button: true,
+    onLongPressHint: selecting && isSelected ? null : holdHint,
     child: row,
   );
 
@@ -201,6 +208,7 @@ class FeedRowTile extends StatelessWidget {
                 Expanded(
                   child: CallbackShortcuts(
                     bindings: <ShortcutActivator, VoidCallback>{
+                      ...menuKeys(onSecondaryTap ?? onLongPress),
                       if (!selecting &&
                           !isFrozen) ...<ShortcutActivator, VoidCallback>{
                         const SingleActivator(LogicalKeyboardKey.delete):
@@ -511,6 +519,9 @@ class FeedTableHeader extends ConsumerWidget {
     FeedColumnLayout layout,
     FeedColumnsController columns,
   ) async {
+    final double Function(FeedColumn)? fit = fitWidth;
+    final double room =
+        context.size!.width - FeedColumns.lead - FeedColumns.trail;
     final Object? picked = await showMenu<Object>(
       context: context,
       popUpAnimationStyle: AnimationStyle.noAnimation,
@@ -525,6 +536,8 @@ class FeedTableHeader extends ConsumerWidget {
             child: Text(tr('feed.table.${c.name}')),
           ),
         const PopupMenuDivider(),
+        if (fit != null)
+          PopupMenuItem<Object>(value: #fit, child: Text(tr('feed.table.fit'))),
         PopupMenuItem<Object>(
           value: #reset,
           child: Text(tr('feed.table.reset')),
@@ -532,6 +545,7 @@ class FeedTableHeader extends ConsumerWidget {
       ],
     );
     if (picked is FeedColumn) await columns.toggle(picked);
+    if (picked == #fit) await columns.fit(room, fit!);
     if (picked == #reset) await columns.reset();
   }
 }

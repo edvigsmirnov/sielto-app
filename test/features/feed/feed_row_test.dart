@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/core/format/money_format.dart';
@@ -11,6 +12,8 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/feed/feed_row.dart';
 
+import '../../support/test_app.dart';
+
 void main() {
   final MoneyFormat money = MoneyFormat(locale: 'en', currencyCode: 'EUR');
 
@@ -18,6 +21,8 @@ void main() {
     WidgetTester tester, {
     required String amount,
     FeedDensity density = FeedDensity.standard,
+    bool isSelected = false,
+    VoidCallback? onSecondaryTap,
   }) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
@@ -46,6 +51,10 @@ void main() {
               onTogglePaid: () {},
               onDelete: () {},
               onLongPress: () {},
+              holdHint: 'select',
+              onSecondaryTap: onSecondaryTap,
+              selecting: isSelected,
+              isSelected: isSelected,
             ),
           ),
         ),
@@ -91,4 +100,49 @@ void main() {
     expect(t.getSize(find.bySemanticsLabel('feed.bulk.mark.paid')).height, 48);
     handle.dispose();
   });
+
+  for (final (bool isSelected, String? expected) in <(bool, String?)>[
+    (false, 'select'),
+    (true, null),
+  ]) {
+    testWidgets(
+      'the hold hint is $expected for a row with selected = $isSelected',
+      (WidgetTester t) async {
+        final SemanticsHandle handle = t.ensureSemantics();
+        await pumpRow(t, amount: '12.50', isSelected: isSelected);
+        expect(holdHintOf(t, find.byType(FeedRowTile)), expected);
+        handle.dispose();
+      },
+    );
+  }
+
+  for (final (String keys, List<LogicalKeyboardKey> pressed)
+      in <(String, List<LogicalKeyboardKey>)>[
+        ('the Menu key', <LogicalKeyboardKey>[LogicalKeyboardKey.contextMenu]),
+        (
+          'Shift+F10',
+          <LogicalKeyboardKey>[
+            LogicalKeyboardKey.shiftLeft,
+            LogicalKeyboardKey.f10,
+          ],
+        ),
+      ]) {
+    testWidgets('$keys on a focused row does what a right-click does', (
+      WidgetTester t,
+    ) async {
+      int menus = 0;
+      await pumpRow(t, amount: '12.50', onSecondaryTap: () => menus++);
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(menus, 0);
+
+      for (final LogicalKeyboardKey key in pressed) {
+        await t.sendKeyDownEvent(key);
+      }
+      for (final LogicalKeyboardKey key in pressed.reversed) {
+        await t.sendKeyUpEvent(key);
+      }
+
+      expect(menus, 1);
+    });
+  }
 }

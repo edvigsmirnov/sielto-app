@@ -6,6 +6,7 @@ import 'package:sielto/core/db/repositories/calendar_repository.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/calendar/day_marks.dart';
 
@@ -41,8 +42,25 @@ List<String> describeTotals(DayTotals? totals, MoneyFormat money) => <String>[
     tr('calendar.legend.noAmount'),
 ];
 
-/// A day cell's tap, long-press and spoken [label]. A right-click counts as a
-/// long press.
+/// The centre of the selected day's cell below [context]; null in a view
+/// without day cells.
+Offset? selectedDayCenter(BuildContext context) {
+  RenderBox? cell;
+  void visit(Element element) {
+    if (element.widget case DayCellTap(isSelected: true)) {
+      // The last one: a view sliding out comes before the current one.
+      cell = element.findRenderObject() as RenderBox?;
+    } else {
+      element.visitChildElements(visit);
+    }
+  }
+
+  context.visitChildElements(visit);
+  return cell?.localToGlobal(cell!.size.center(Offset.zero));
+}
+
+/// A day cell's tap, long-press and spoken [label]. A right-click and the menu
+/// keys count as a long press.
 class DayCellTap extends StatefulWidget {
   const DayCellTap({
     required this.label,
@@ -86,22 +104,26 @@ class _DayCellTapState extends State<DayCellTap> {
       excludeSemantics: true,
       onTap: onTap,
       onLongPress: hold,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: hold,
-        onSecondaryTapUp: (TapUpDetails _) => hold(),
-        onHover: (bool hover) => setState(() => _hover = hover),
-        borderRadius: BorderRadius.circular(radius),
-        // Over the cell's own background, which hides the ink below it.
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            color: _hover
-                ? context.sage.ink.withValues(alpha: 0.07)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(radius),
+      onLongPressHint: tr('a11y.hold.addToDay'),
+      child: CallbackShortcuts(
+        bindings: menuKeys(hold),
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: hold,
+          onSecondaryTapUp: (TapUpDetails _) => hold(),
+          onHover: (bool hover) => setState(() => _hover = hover),
+          borderRadius: BorderRadius.circular(radius),
+          // Over the cell's own background, which hides the ink below it.
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              color: _hover
+                  ? context.sage.ink.withValues(alpha: 0.07)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(radius),
+            ),
+            child: widget.child,
           ),
-          child: widget.child,
         ),
       ),
     );

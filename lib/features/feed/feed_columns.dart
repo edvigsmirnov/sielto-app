@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,6 +106,33 @@ class FeedColumnLayout {
         (double sum, FeedColumn o) => o == c ? sum : sum + widthOf(o),
       );
 
+  /// The columns shown in [width], each as wide as [fit] says. When that
+  /// leaves the title too little, the columns dropped first stay narrower;
+  /// the amount never does.
+  FeedColumnLayout fitted(double width, double Function(FeedColumn c) fit) {
+    final List<FeedColumn> visible = shownIn(width);
+    double spare = width - titleMin - visible.length * FeedColumn.minWidth;
+    FeedColumnLayout layout = this;
+    for (final FeedColumn c in <FeedColumn>[
+      FeedColumn.amount,
+      ..._dropOrder.reversed,
+    ]) {
+      if (!visible.contains(c)) continue;
+      final double wanted =
+          fit(c).clamp(FeedColumn.minWidth, FeedColumn.maxWidth) -
+          FeedColumn.minWidth;
+      final double extra = c == FeedColumn.amount
+          ? wanted
+          : math.max(0, math.min(wanted, spare));
+      spare -= extra;
+      layout = layout.withWidth(c, FeedColumn.minWidth + extra);
+    }
+    // Narrower columns can bring back a dropped one, which is fitted too.
+    return layout.shownIn(width).length > visible.length
+        ? layout.fitted(width, fit)
+        : layout;
+  }
+
   FeedColumnLayout withWidth(FeedColumn c, double width) => FeedColumnLayout(
     widths: <FeedColumn, double>{
       ...widths,
@@ -155,6 +183,11 @@ class FeedColumnsController extends Notifier<FeedColumnLayout> {
 
   Future<void> toggle(FeedColumn c) async {
     state = state.toggled(c);
+    await save();
+  }
+
+  Future<void> fit(double width, double Function(FeedColumn c) fit) async {
+    state = state.fitted(width, fit);
     await save();
   }
 

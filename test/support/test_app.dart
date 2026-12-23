@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +126,19 @@ Future<void> pumpUntilIdle(WidgetTester tester) {
     quietRounds = isBusy ? 0 : quietRounds + 1;
     return quietRounds == 8;
   }, awaited: 'a screen at rest');
+}
+
+/// What a screen reader says a hold on [target] does, as in "hold to select";
+/// null without a hint.
+String? holdHintOf(WidgetTester tester, Finder target) {
+  final List<int> ids =
+      tester.getSemantics(target).getSemanticsData().customSemanticsActionIds ??
+      const <int>[];
+  return ids
+      .map((int id) => CustomSemanticsAction.getAction(id)!)
+      .where((CustomSemanticsAction a) => a.action == SemanticsAction.longPress)
+      .map((CustomSemanticsAction a) => a.hint)
+      .firstOrNull;
 }
 
 /// Ends a test that shows database streams. Disposing the scope posts drift's

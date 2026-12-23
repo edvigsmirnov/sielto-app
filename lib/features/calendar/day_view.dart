@@ -122,6 +122,7 @@ class DayView extends StatelessWidget {
                   onTogglePaid: () => onTogglePaid(record),
                   onDelete: () => onDelete(record),
                   onLongPress: () => onHoldRecord(record),
+                  holdHint: tr('a11y.hold.openMenu'),
                   isFrozen: isFrozen(record.budgetPeriodId),
                   isOverdue: record.isOverdue(today),
                 );

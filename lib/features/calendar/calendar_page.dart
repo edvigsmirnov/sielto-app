@@ -14,10 +14,12 @@ import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/features/calendar/calendar_cell.dart';
 import 'package:sielto/features/calendar/calendar_data.dart';
 import 'package:sielto/features/calendar/calendar_legend.dart';
 import 'package:sielto/features/calendar/calendar_picker.dart';
@@ -64,6 +66,12 @@ class CalendarPage extends ConsumerWidget {
       today: today,
       dates: dates,
       money: money,
+      wide: wide,
+    );
+    final String todayTooltip = _tooltip(
+      tr('feed.today'),
+      'today',
+      hasKeys: wide,
     );
     void showToday() => ref.read(selectedDateProvider.notifier).select(today);
 
@@ -86,9 +94,13 @@ class CalendarPage extends ConsumerWidget {
                     ),
                     child: Row(
                       children: <Widget>[
-                        OutlinedButton(
-                          onPressed: showToday,
-                          child: Text(tr('feed.today')),
+                        Tooltip(
+                          message: todayTooltip,
+                          excludeFromSemantics: true,
+                          child: OutlinedButton(
+                            onPressed: showToday,
+                            child: Text(tr('feed.today')),
+                          ),
                         ),
                         const SizedBox(width: SageSpace.sm),
                         SizedBox(width: 400, child: navigator),
@@ -134,7 +146,7 @@ class CalendarPage extends ConsumerWidget {
                       child: SoftIconButton(
                         size: 44,
                         icon: Icons.today_outlined,
-                        tooltip: tr('feed.today'),
+                        tooltip: todayTooltip,
                         onTap: showToday,
                       ),
                     ),
@@ -208,6 +220,11 @@ class CalendarPage extends ConsumerWidget {
   static const double _sideBySideWidth = 600;
 }
 
+/// [label] with its key's name from `shortcut.[key]`. The narrow layout has no
+/// Calendar keys.
+String _tooltip(String label, String key, {required bool hasKeys}) =>
+    hasKeys ? withShortcut(label, tr('shortcut.$key')) : label;
+
 /// A horizontal swipe steps the view, like the arrows. Off in the Day view,
 /// whose rows swipe themselves.
 class _Swipe extends ConsumerWidget {
@@ -261,6 +278,10 @@ class _ViewSwitcher extends ConsumerWidget {
             : CalendarView.values,
         selected: view,
         labelOf: (CalendarView v) => tr('calendar.view.${v.name}'),
+        tooltipOf: wide && desktopInput
+            ? (CalendarView v) =>
+                  _tooltip(tr('calendar.view.${v.name}'), v.name, hasKeys: true)
+            : null,
         onChanged: (CalendarView v) =>
             ref.read(calendarViewProvider.notifier).select(v),
       );
@@ -274,6 +295,7 @@ class _DateNavigator extends ConsumerWidget {
     required this.today,
     required this.dates,
     required this.money,
+    required this.wide,
   });
 
   final CalendarView view;
@@ -281,6 +303,7 @@ class _DateNavigator extends ConsumerWidget {
   final CalendarDate today;
   final DateLabels dates;
   final MoneyFormat money;
+  final bool wide;
 
   /// Fixed width, so the label does not shift when an arrow hides.
   static const double _slot = 48;
@@ -309,7 +332,7 @@ class _DateNavigator extends ConsumerWidget {
           onPressed: () => step(-1),
           icon: const Icon(Icons.chevron_left),
           color: sage.accentStrong,
-          tooltip: tr('calendar.previous'),
+          tooltip: _tooltip(tr('calendar.previous'), 'previous', hasKeys: wide),
         ),
         Expanded(
           child: InkWell(
@@ -339,7 +362,7 @@ class _DateNavigator extends ConsumerWidget {
           onPressed: () => step(1),
           icon: const Icon(Icons.chevron_right),
           color: sage.accentStrong,
-          tooltip: tr('calendar.next'),
+          tooltip: _tooltip(tr('calendar.next'), 'next', hasKeys: wide),
         ),
         SizedBox(
           width: _slot,
@@ -634,8 +657,9 @@ class _DayPane extends ConsumerWidget {
 }
 
 /// Desktop keys: arrows move the day, or the month in the Year view, PageUp and
-/// PageDown step the view, T goes to today, W, M and Y switch views. The wheel
-/// steps the view too, unless a list under the pointer takes it.
+/// PageDown step the view, T goes to today, W, M and Y switch views, the menu
+/// keys open the selected day's menu. The wheel steps the view too, unless a
+/// list under the pointer takes it.
 class _Keys extends ConsumerStatefulWidget {
   const _Keys({required this.view, required this.enabled, required this.child});
 
@@ -692,6 +716,12 @@ class _KeysState extends ConsumerState<_Keys> {
             : 7),
   );
 
+  void _openDayMenu() {
+    final Offset? at = selectedDayCenter(context);
+    if (at == null) return;
+    showDayMenu(context, ref, date: ref.read(selectedDateProvider), at: at);
+  }
+
   void _show(CalendarView view) =>
       ref.read(calendarViewProvider.notifier).select(view);
 
@@ -734,6 +764,7 @@ class _KeysState extends ConsumerState<_Keys> {
             _show(CalendarView.month),
         const SingleActivator(LogicalKeyboardKey.keyY): () =>
             _show(CalendarView.year),
+        ...menuKeys(_openDayMenu),
       },
       child: Focus(
         focusNode: _focus,
@@ -853,15 +884,17 @@ class _DayBody extends ConsumerWidget {
 }
 
 /// Long-press on a day, its pane's Add and the Day view's FAB: the + button's
-/// actions on that day.
+/// actions on that day. A desktop menu opens at [at] when given.
 Future<void> showDayMenu(
   BuildContext context,
   WidgetRef ref, {
   required CalendarDate date,
+  Offset? at,
 }) => showQuickAddMenu(
   context,
   ref,
   date: date,
   title: context.dates.weekdayAndDate(date),
   askDate: false,
+  at: at,
 );

@@ -191,6 +191,7 @@ class SegmentedChoice<T> extends StatelessWidget {
     required this.labelOf,
     required this.onChanged,
     this.enabled = true,
+    this.tooltipOf,
     super.key,
   });
 
@@ -198,6 +199,7 @@ class SegmentedChoice<T> extends StatelessWidget {
   final T selected;
   final String Function(T value) labelOf;
   final ValueChanged<T> onChanged;
+  final String Function(T value)? tooltipOf;
 
   /// Disabled still shows the selected value.
   final bool enabled;
@@ -218,6 +220,7 @@ class SegmentedChoice<T> extends StatelessWidget {
             for (final T value in values)
               _Segment<T>(
                 label: labelOf(value),
+                tooltip: tooltipOf?.call(value),
                 isSelected: value == selected,
                 onTap: enabled ? () => onChanged(value) : null,
               ),
@@ -260,9 +263,11 @@ class _Segment<T> extends StatelessWidget {
     required this.label,
     required this.isSelected,
     required this.onTap,
+    required this.tooltip,
   });
 
   final String label;
+  final String? tooltip;
   final bool isSelected;
   final VoidCallback? onTap;
 
@@ -271,7 +276,7 @@ class _Segment<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
-    return Semantics(
+    final Widget segment = Semantics(
       button: true,
       selected: isSelected,
       inMutuallyExclusiveGroup: true,
@@ -301,6 +306,9 @@ class _Segment<T> extends StatelessWidget {
         ),
       ),
     );
+    return tooltip == null
+        ? segment
+        : Tooltip(message: tooltip, excludeFromSemantics: true, child: segment);
   }
 }
 

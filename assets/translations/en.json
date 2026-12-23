@@ -27,6 +27,23 @@
     "moveUp": "Move up",
     "moveDown": "Move down"
   },
+  "shortcut": {
+    "search": "Ctrl+F",
+    "addExpense": "Ctrl+N",
+    "today": "T",
+    "week": "W",
+    "month": "M",
+    "year": "Y",
+    "previous": "Page Up",
+    "next": "Page Down"
+  },
+  "a11y": {
+    "hold": {
+      "select": "select",
+      "openMenu": "open the menu",
+      "addToDay": "add to this day"
+    }
+  },
   "theme": {
     "system": "System",
     "light": "Light",
@@ -198,9 +215,9 @@
   },
   "feed": {
     "empty": "Nothing here yet. Tap + to add an expense or an income.",
-    "emptyDesktop": "Nothing here yet. Click + or press Ctrl+N to add an expense or an income.",
+    "emptyDesktop": "Nothing here yet. Click + to add an expense or an income. Ctrl+N opens a new expense.",
     "emptyBudget": "Nothing here yet. Tap + to add an expense or a top-up.",
-    "emptyDesktopBudget": "Nothing here yet. Click + or press Ctrl+N to add an expense or a top-up.",
+    "emptyDesktopBudget": "Nothing here yet. Click + to add an expense or a top-up. Ctrl+N opens a new expense.",
     "today": "Today",
     "periodEmpty": "period starts, nothing planned yet",
     "currentMoney": "Balance",
@@ -271,6 +288,7 @@
       "hint": "Space marks paid · Delete removes · Right-click for more · Ctrl-click selects · drag a row to change its order within a day",
       "kind": "Type",
       "left": "Left after",
+      "fit": "Fit to contents",
       "reset": "Reset columns",
       "columns": "Columns"
     }

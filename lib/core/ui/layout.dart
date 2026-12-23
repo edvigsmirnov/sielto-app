@@ -64,6 +64,10 @@ bool get desktopInput => switch (defaultTargetPlatform) {
   _ => false,
 };
 
+/// [label] followed by its key, as in "Today (T)", where a keyboard is at hand.
+String withShortcut(String label, String shortcut) =>
+    desktopInput ? '$label ($shortcut)' : label;
+
 /// Centres [child] at most [maxWidth] wide.
 class Readable extends StatelessWidget {
   const Readable({

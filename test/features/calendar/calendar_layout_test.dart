@@ -258,6 +258,124 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   }
 
+  for (final CalendarView view in <CalendarView>[
+    CalendarView.week,
+    CalendarView.month,
+  ]) {
+    testWidgets(
+      'the Menu key opens the menu of the day chosen with arrows, ${view.name}',
+      (WidgetTester tester) async {
+        final ProviderContainer container = await openCalendar(
+          tester,
+          desktop,
+          view,
+        );
+        container
+            .read(shellTabProvider.notifier)
+            .show(ShellTabController.calendar);
+        await settle(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await settle(tester);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+        await settle(tester);
+
+        final Finder menu = find
+            .ancestor(
+              of: find.text('Add expense'),
+              matching: find.byType(Material),
+            )
+            .first;
+        final Finder day = find.byWidgetPredicate(
+          (Widget w) => w is DayCellTap && w.isSelected,
+        );
+        expect(
+          find.descendant(of: menu, matching: find.textContaining('Saturday')),
+          findsOneWidget,
+        );
+        expect(tester.getTopLeft(menu), tester.getCenter(day));
+        // The key adds on today, not on this day.
+        expect(find.text('Ctrl+N'), findsNothing);
+        await unmount(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    );
+  }
+
+  testWidgets('the Menu key opens nothing in the Year view', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openCalendar(
+      tester,
+      desktop,
+      CalendarView.year,
+    );
+    container.read(shellTabProvider.notifier).show(ShellTabController.calendar);
+    await settle(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await settle(tester);
+
+    expect(find.text('Add expense'), findsNothing);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  const List<String> named = <String>[
+    'Today (T)',
+    'Week (W)',
+    'Month (M)',
+    'Year (Y)',
+    'Back (Page Up)',
+    'Forward (Page Down)',
+  ];
+  for (final (String where, Size size, TargetPlatform platform, int expected)
+      in <(String, Size, TargetPlatform, int)>[
+        ('a wide desktop window', desktop, TargetPlatform.linux, 1),
+        ('a narrow desktop window', phone, TargetPlatform.linux, 0),
+        ('a tablet', desktop, TargetPlatform.android, 0),
+      ]) {
+    testWidgets('tooltips name $expected key each in $where', (
+      WidgetTester tester,
+    ) async {
+      await openCalendar(tester, size, CalendarView.month);
+
+      expect(
+        <String, int>{
+          for (final String tooltip in named)
+            tooltip: find.byTooltip(tooltip).evaluate().length,
+        },
+        <String, int>{for (final String tooltip in named) tooltip: expected},
+      );
+      await unmount(tester);
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  for (final Set<ControlsScreen> atBottom in <Set<ControlsScreen>>[
+    <ControlsScreen>{ControlsScreen.calendar},
+    <ControlsScreen>{},
+  ]) {
+    final String place = atBottom.isEmpty ? 'top' : 'bottom';
+    testWidgets('a swipe steps the month with the controls at the $place', (
+      WidgetTester tester,
+    ) async {
+      await tester.runAsync(() => settings.setControlsAtBottom(atBottom));
+      final ProviderContainer container = await openCalendar(
+        tester,
+        phone,
+        CalendarView.month,
+      );
+
+      await tester.fling(find.byType(MonthView), const Offset(-200, 0), 1000);
+      await settle(tester);
+
+      expect(
+        container.read(selectedDateProvider),
+        const CalendarDate(2026, 9, 14),
+      );
+      await unmount(tester);
+    });
+  }
+
   testWidgets('choosing the view again hides the way back', (
     WidgetTester tester,
   ) async {

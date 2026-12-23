@@ -16,44 +16,54 @@ import 'package:sielto/features/space/budget_ledger.dart';
 
 enum _QuickAdd { payment, income, nonWorkingDay }
 
-/// Add an expense, an income or a day off on [date].
-List<SheetAction<_QuickAdd>> _quickAdd(WidgetRef ref) =>
-    <SheetAction<_QuickAdd>>[
-      SheetAction<_QuickAdd>(
-        Icons.remove_circle_outline,
-        tr('payment.add'),
-        _QuickAdd.payment,
-      ),
-      SheetAction<_QuickAdd>(
-        Icons.add_circle_outline,
-        // In Budget mode an income is a top-up of the fund.
-        ref.read(currentSpaceProvider)!.budgetMode == BudgetMode.budget
-            ? tr('budget.topUp')
-            : tr('income.add'),
-        _QuickAdd.income,
-      ),
-      // A day off only moves when regular income is expected.
-      if (ref.read(currentSpaceProvider)!.budgetMode == BudgetMode.incomeDriven)
-        SheetAction<_QuickAdd>(
-          Icons.event_busy_outlined,
-          tr('holidays.markDay'),
-          _QuickAdd.nonWorkingDay,
-        ),
-    ];
+/// Add an expense, an income or a day off.
+List<SheetAction<_QuickAdd>> _quickAdd(
+  WidgetRef ref, {
+  required bool showShortcut,
+}) => <SheetAction<_QuickAdd>>[
+  SheetAction<_QuickAdd>(
+    Icons.remove_circle_outline,
+    tr('payment.add'),
+    _QuickAdd.payment,
+    shortcut: showShortcut ? tr('shortcut.addExpense') : null,
+  ),
+  SheetAction<_QuickAdd>(
+    Icons.add_circle_outline,
+    // In Budget mode an income is a top-up of the fund.
+    ref.read(currentSpaceProvider)!.budgetMode == BudgetMode.budget
+        ? tr('budget.topUp')
+        : tr('income.add'),
+    _QuickAdd.income,
+  ),
+  // A day off only moves when regular income is expected.
+  if (ref.read(currentSpaceProvider)!.budgetMode == BudgetMode.incomeDriven)
+    SheetAction<_QuickAdd>(
+      Icons.event_busy_outlined,
+      tr('holidays.markDay'),
+      _QuickAdd.nonWorkingDay,
+    ),
+];
 
 /// The + button and a Calendar day's long press share these actions.
+/// [showShortcut] names the key for a new expense, which always adds on today.
+/// A desktop menu opens at [at] when given.
 Future<void> showQuickAddMenu(
   BuildContext context,
   WidgetRef ref, {
   required CalendarDate date,
   required String title,
   bool askDate = true,
+  bool showShortcut = false,
+  Offset? at,
 }) async {
   HapticFeedback.lightImpact();
   final _QuickAdd? choice = await showActionSheet<_QuickAdd>(
     context,
     title: title,
-    groups: <List<SheetAction<_QuickAdd>>>[_quickAdd(ref)],
+    groups: <List<SheetAction<_QuickAdd>>>[
+      _quickAdd(ref, showShortcut: showShortcut),
+    ],
+    at: at,
   );
   if (choice == null || !context.mounted) return;
   HapticFeedback.lightImpact();

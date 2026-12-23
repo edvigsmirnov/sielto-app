@@ -197,6 +197,7 @@ class OverduePage extends ConsumerWidget {
                             onDelete: () => deleteRecord(context, ref, record),
                             onLongPress: () =>
                                 showRecordMenu(context, ref, record: record),
+                            holdHint: tr('a11y.hold.openMenu'),
                           ),
                         ],
                       );

@@ -23,6 +23,7 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/calendar/calendar_page.dart';
 import 'package:sielto/features/calendar/calendar_scope.dart';
 import 'package:sielto/features/calendar/day_view.dart';
+import 'package:sielto/features/feed/feed_columns.dart';
 import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
 import 'package:sielto/features/security/recovery_key.dart';
@@ -248,6 +249,51 @@ void main() {
       await unmount(tester);
     });
   }
+
+  testWidgets('the Feed names its keys for search and a new expense', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openShell(tester, oneColumn);
+    container.read(shellTabProvider.notifier).show(ShellTabController.feed);
+    await settle(tester);
+    // The toolbar holds an invisible copy of its buttons.
+    expect(
+      find.byTooltip('Search and filter (Ctrl+F)').hitTestable(),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find
+          .descendant(of: find.byType(FeedPage), matching: find.text('Add'))
+          .hitTestable(),
+    );
+    await settle(tester);
+
+    expect(
+      tester.getCenter(find.text('Ctrl+N')).dy,
+      closeTo(tester.getCenter(find.text('Add expense')).dy, 1),
+    );
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('Fit to contents in the columns menu sets and keeps the widths', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openShell(tester, oneColumn);
+    container.read(shellTabProvider.notifier).show(ShellTabController.feed);
+    await settle(tester);
+    expect(container.read(feedColumnsProvider).widths, isEmpty);
+
+    await tester.tap(find.byTooltip('Columns'));
+    await settle(tester);
+    await tester.tap(find.text('Fit to contents'));
+    await settle(tester);
+
+    final FeedColumnLayout fitted = container.read(feedColumnsProvider);
+    expect(fitted.widths.keys, contains(FeedColumn.amount));
+    expect(FeedColumnLayout.decode(settings.feedColumns), fitted);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('system Back closes the panel and keeps the app open', (
     WidgetTester tester,

@@ -13,13 +13,24 @@ class SheetAction<T> {
     this.label,
     this.value, {
     this.destructive = false,
+    this.shortcut,
   });
 
   final IconData icon;
   final String label;
   final T value;
   final bool destructive;
+
+  /// The key that does the same, shown in a desktop menu only.
+  final String? shortcut;
 }
+
+/// The keys that open the menu a right-click opens, for [CallbackShortcuts].
+Map<ShortcutActivator, VoidCallback> menuKeys(VoidCallback open) =>
+    <ShortcutActivator, VoidCallback>{
+      const SingleActivator(LogicalKeyboardKey.contextMenu): open,
+      const SingleActivator(LogicalKeyboardKey.f10, shift: true): open,
+    };
 
 Offset? _lastPointer;
 
@@ -42,18 +53,20 @@ Rect? get keyboardTarget {
 Offset _menuOrigin() => keyboardTarget?.center ?? _lastPointer ?? Offset.zero;
 
 /// Actions in groups, divided by a hairline; empty groups are skipped. Null
-/// when dismissed. On desktop, a context menu.
+/// when dismissed. On desktop, a context menu at [at], or where the click or
+/// the focus is.
 Future<T?> showActionSheet<T>(
   BuildContext context, {
   required String title,
   required List<List<SheetAction<T>>> groups,
+  Offset? at,
 }) {
   final List<List<SheetAction<T>>> shown = <List<SheetAction<T>>>[
     for (final List<SheetAction<T>> g in groups)
       if (g.isNotEmpty) g,
   ];
   return desktopInput
-      ? _showMenu(context, title: title, groups: shown)
+      ? _showMenu(context, title: title, groups: shown, at: at)
       : showModalBottomSheet<T>(
           context: context,
           showDragHandle: true,
@@ -242,11 +255,17 @@ Future<T?> _showMenu<T>(
   BuildContext context, {
   required String title,
   required List<List<SheetAction<T>>> groups,
+  required Offset? at,
 }) async {
   _menusOpen++;
   _menuNavigator = Navigator.of(context, rootNavigator: true);
   try {
-    return await _openMenu(context, title: title, groups: groups);
+    return await _openMenu(
+      context,
+      title: title,
+      groups: groups,
+      at: at ?? _menuOrigin(),
+    );
   } finally {
     if (--_menusOpen == 0) _menuNavigator = null;
     _maybeReplay();
@@ -257,10 +276,10 @@ Future<T?> _openMenu<T>(
   BuildContext context, {
   required String title,
   required List<List<SheetAction<T>>> groups,
+  required Offset at,
 }) {
   final SageColors sage = context.sage;
   final TextTheme text = Theme.of(context).textTheme;
-  final Offset at = _menuOrigin();
   return showMenu<T>(
     context: context,
     popUpAnimationStyle: AnimationStyle.noAnimation,
@@ -296,7 +315,7 @@ Future<T?> _openMenu<T>(
                   color: action.destructive ? sage.danger : sage.accentStrong,
                 ),
                 const SizedBox(width: SageSpace.md),
-                Flexible(
+                Expanded(
                   child: Text(
                     action.label,
                     style: text.bodyMedium?.copyWith(
@@ -304,6 +323,13 @@ Future<T?> _openMenu<T>(
                     ),
                   ),
                 ),
+                if (action.shortcut case final String shortcut) ...<Widget>[
+                  const SizedBox(width: SageSpace.lg),
+                  Text(
+                    shortcut,
+                    style: text.bodySmall?.copyWith(color: sage.inkSecondary),
+                  ),
+                ],
               ],
             ),
           ),

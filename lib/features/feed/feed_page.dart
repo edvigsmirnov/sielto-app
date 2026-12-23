@@ -439,7 +439,10 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                     child: SoftIconButton(
                       size: 44,
                       icon: Icons.search,
-                      tooltip: tr('feed.filter.title'),
+                      tooltip: withShortcut(
+                        tr('feed.filter.title'),
+                        tr('shortcut.search'),
+                      ),
                       onTap: () => showFeedFilter(context),
                     ),
                   ),
@@ -467,6 +470,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 ref,
                 date: source.today,
                 title: tr('feed.today'),
+                showShortcut: true,
               ),
               child: const Icon(Icons.add),
             ),
@@ -504,6 +508,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                     ref,
                     date: source.today,
                     title: tr('feed.today'),
+                    showShortcut: true,
                   ),
                 ),
               if (selection.isActive)
@@ -944,6 +949,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           isBeyondDeadline: beyondDeadline.contains(record.id),
           onLongPress: () =>
               ref.read(feedSelectionProvider.notifier).toggle(record.id),
+          holdHint: tr('a11y.hold.select'),
           // The grip is outside the row's gesture area, so the row's long-press does not
           // compete with it.
           dragHandle: canReorder ? DragGrip(index: index) : null,
@@ -1466,10 +1472,17 @@ class _TableToolbar extends StatelessWidget {
             isLabelVisible: filtered,
             backgroundColor: sage.accentStrong,
             smallSize: 8,
-            child: OutlinedButton.icon(
-              onPressed: onSearch,
-              icon: const Icon(Icons.search, size: 18),
-              label: Text(tr('feed.filter.title')),
+            child: Tooltip(
+              message: withShortcut(
+                tr('feed.filter.title'),
+                tr('shortcut.search'),
+              ),
+              excludeFromSemantics: true,
+              child: OutlinedButton.icon(
+                onPressed: onSearch,
+                icon: const Icon(Icons.search, size: 18),
+                label: Text(tr('feed.filter.title')),
+              ),
             ),
           ),
           FilledButton.icon(
