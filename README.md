@@ -24,24 +24,34 @@ It doesn't connect to your bank. You enter every figure yourself, so it works
 the same for a salary, freelance income that comes and goes, or a trip with
 friends.
 
-## Your money, your device
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-dark.png"><img src=".github/assets/desktop-light.png" width="75%" alt="Sielto on a computer: the Dashboard with €1,186.90 left to spend, the Feed of payments and the Calendar, side by side."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/phone-dashboard-dark.png"><img src=".github/assets/phone-dashboard-light.png" width="23%" alt="The same budget on a phone: the Dashboard with €1,186.90 left to spend."></picture>
+</p>
 
-- **No account.** No email, no phone number, no password. You pick a name, and
-  that's it.
-- **Nothing is collected.** No telemetry, no ads, no analytics.
-- **Works offline.** Everything lives in an encrypted database on your device.
-- **Hard to lose.** A recovery key opens your backups on a new device. Only you
-  have that key.
-- **Shared only if you choose.** A Space set to Cloud syncs between your devices
-  and the people you invite. The server can read the Spaces you put there.
+## Why Sielto
 
-What reaches the network, and only when you turn it on, is in the
-[privacy policy](PRIVACY.md).
+Sielto began with my own budget, which I kept in a spreadsheet. It was hard to
+maintain and awkward to use on the go, and sharing it with family meant they
+had to find their way around it too. Not everyone likes tables full of numbers.
+
+So I decided to make an app for myself. Then I realised that, as a developer, I
+could design it for many people: a family with a salary, someone with irregular
+income, friends planning a trip.
+
+You plan on the computer, where there is room to see everything, and check or
+add a number on the phone. You can share a budget with family or friends, and
+everyone sees the same figures.
+
+I wanted it to be as simple as a calculator, with enough depth for a real
+budget. It has no ads, no tracking and no AI features, and it needs no account.
+
+"Sielto" is a word from an Italian dialect. It means "chosen".
 
 ## Three ways to budget
 
-Each Space is one budget with its own type, so home, a trip and freelance work
-don't get mixed up.
+Each budget lives in its own Space, so home, a trip and freelance work don't
+get mixed up. A Space has one of three types:
 
 - **Regular income.** For a household with a salary or a stipend. Periods run
   from one payday to the next on their own, and a payday that lands on a
@@ -51,39 +61,101 @@ don't get mixed up.
 - **Budget.** For a goal or an event. Set an amount, a date or both, record
   what you spend, and see whether you're staying within it.
 
-## Everything in one place
+## What's inside
 
-- **Dashboard.** One figure for what you can spend, with a short explanation
-  in your own numbers of how it was worked out.
-- **Feed.** Every payment and income in date order, past and planned. Swipe to
-  mark something paid, drag to set what gets covered first when money runs
-  short, and search or filter when the list grows long.
-- **Calendar.** Day, week, month and year views, with non-working days,
-  holidays and busy spending days marked.
+- **Dashboard.** One figure for what you can spend, explained in your own
+  numbers.
+- **Feed.** Every payment and income in date order, past and planned. A red
+  line shows where the money would run out.
+- **Calendar.** Day, week, month and year, with weekends, holidays and days of
+  heavy spending marked. Public holidays for 204 countries are built in.
 - **Analytics.** Where the money went, by category or by name, over any range
-  of dates you choose.
-- **Regular payments.** Monthly or weekly. Change one date or everything from
-  now on.
-- **Holidays for 204 countries**, including regional ones, built in and
-  available offline. Add your own days off too.
+  of dates.
+- **Regular payments and incomes.** Enter them once. Change one date, or
+  everything from then on.
 
-## Safe by default
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/phone-feed-dark.png"><img src=".github/assets/phone-feed-light.png" width="30%" alt="The Feed: payments by date, the paid ones with a filled circle."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/phone-calendar-dark.png"><img src=".github/assets/phone-calendar-light.png" width="30%" alt="The Calendar: a month with income in green and spending in red on each day."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/phone-analytics-dark.png"><img src=".github/assets/phone-analytics-light.png" width="30%" alt="Analytics: a ring chart of spending by category, with rent as the largest part."></picture>
+</p>
 
-- The database is encrypted with SQLCipher, and its key stays in your
-  system's secure storage.
-- Lock the app with a PIN or biometrics. On Android you can also keep it out
-  of screenshots and the recent apps view.
-- Back up to a file you keep, or to your own Google Drive once a day. Restore
-  it on any device, or import it as a copy next to what you already have.
+Before you save an expense, Sielto shows what it would leave you:
 
-Available in English, German and Russian, in light and dark.
+<p align="center">
+  <img src=".github/assets/phone-add-expense.gif" width="260" alt="Adding “Coffee with Anna” for €12: the amount left to spend goes from €1,186.90 to €1,174.90.">
+</p>
+
+Sielto is available in English, German and Russian, in light and dark.
+
+## Your money, your device
+
+- **No account.** No email, no phone number. Even your name is optional.
+- **Nothing is collected.** No telemetry and no analytics about you.
+- **Encrypted and offline.** Everything lives in an encrypted database on your
+  device. You can lock the app with a PIN or biometrics.
+- **Backups only you can open.** Save them to a file, or to your own Google
+  Drive once a day. The recovery key that opens them is yours alone.
+- **Shared only if you choose.** A Space set to Cloud syncs between your devices
+  and the people you invite. The server can read the Spaces you put there.
+
+What reaches the network, and only when you turn it on, is in the
+[privacy policy](PRIVACY.md).
+
+## Install
+
+Every version is on the
+[Releases](https://github.com/edvigsmirnov/sielto-app/releases) page. Open the
+top one and pick the file for your system under Assets. Sielto can also tell you
+about new versions once you allow it to check.
+
+### Android 7 or newer
+
+1. On the phone, download the file that ends in `.apk`.
+2. Open it. If Android says that your browser isn't allowed to install apps,
+   open the settings it offers and allow it.
+3. Go back and tap **Install**.
+
+### Windows 10 and 11
+
+1. Download the file that ends in `-windows-setup.exe` and open it.
+2. If Windows shows "Windows protected your PC", choose **More info**, then
+   **Run anyway**. Windows shows this for apps without a paid signing
+   certificate, and Sielto has none.
+
+On some Windows 11 PCs, Smart App Control blocks unsigned apps and offers no way
+to allow a single one. Sielto runs there only with Smart App Control turned off
+in Windows Security, which removes that protection for every app.
+
+The `-windows.zip` file runs without installing: unpack it and open
+`sielto.exe`.
+
+### Linux
+
+The files are for 64-bit Intel and AMD processors, and for Ubuntu 22.04, Mint 21,
+Debian 12, Fedora 36 or newer systems. Run the command for yours in the folder
+with the downloaded file:
+
+| System | File | Command |
+|---|---|---|
+| Debian, Ubuntu, Mint | `.deb` | `sudo apt install ./sielto-app_*.deb` |
+| Fedora | `.rpm` | `sudo dnf install ./sielto-app-*.rpm` |
+| Others | `.AppImage` | `chmod +x sielto-app-*.AppImage && ./sielto-app-*.AppImage` |
+
+The `.tar.gz` file runs from any folder, and its `INSTALL.txt` lists what it
+needs. Without a desktop keyring, Sielto asks for a password at each start.
+
+## Help
+
+- The [manual](MANUAL.md) covers every part of the app, step by step. Shorter
+  answers are in the app under Settings › Help.
+- Questions, ideas and bugs:
+  [Discussions](https://github.com/edvigsmirnov/sielto-app/discussions), or
+  sieltoapp@gmail.com.
 
 ## Status
 
-In testing before version 1.0. Test versions for Android, Windows and Linux are
-on the [Releases](https://github.com/edvigsmirnov/sielto-app/releases) page.
-
-Apple platforms are out of scope for now.
+In testing before version 1.0. Apple platforms are out of scope for now.
 
 ## Building
 
@@ -116,7 +188,7 @@ tools/package_linux.sh 1.0.0 1
 You'll need `dpkg-deb` and `tar`. `rpmbuild` and `appimagetool` are optional,
 and their formats are skipped when they're missing. At runtime the app needs
 GTK 3 and libsecret. libsecret keeps the database key in the desktop keyring,
-and when there's no keyring the app asks for a passphrase instead.
+and when there's no keyring the app asks for a password instead.
 
 ## License
 
