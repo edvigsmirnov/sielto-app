@@ -16,6 +16,7 @@ class AppLocale {
 abstract final class AppLocales {
   static const Locale en = Locale('en');
   static const Locale ru = Locale('ru');
+  static const Locale de = Locale('de');
 
   /// Pseudo-accented English for layout testing. See `PseudoAssetLoader`.
   static const Locale pseudo = Locale('en', 'XA');
@@ -27,6 +28,7 @@ abstract final class AppLocales {
   /// In picker order.
   static const List<AppLocale> shipped = <AppLocale>[
     AppLocale(en, 'English'),
+    AppLocale(de, 'Deutsch'),
     AppLocale(ru, 'Русский'),
   ];
 

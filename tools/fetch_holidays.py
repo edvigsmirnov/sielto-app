@@ -117,8 +117,9 @@ def write_region_names(out: pathlib.Path, locales: list[str],
             continue
         # CLDR writes `deby` for `DE-BY`.
         by_cldr = {c.replace('-', '').lower(): c for c in codes}
+        # A superscript digit marks a name CLDR uses twice: "La Rioja²".
         localized = {
-            by_cldr[s.get('type', '')]: s.text
+            by_cldr[s.get('type', '')]: s.text.rstrip('¹²³')
             for s in root.iter('subdivision')
             if s.get('type') in by_cldr and s.text
         }
@@ -175,11 +176,12 @@ def main() -> int:
     parser.add_argument('--all', action='store_true',
                         help='every country in countries.json')
     parser.add_argument('--names', nargs='*', metavar='LOCALE',
-                        default=['en', 'ru'],
-                        help='locales to write country names for; '
+                        default=['en', 'ru', 'de'],
+                        help='locales to write country and region names for; '
                              'pass with no values to skip')
     parser.add_argument('--names-only', action='store_true',
-                        help='refresh country names, leaving holidays alone')
+                        help='refresh country and region names, leaving '
+                             'holidays alone')
     args = parser.parse_args()
 
     out = args.root / 'assets' / 'holidays'
@@ -192,6 +194,12 @@ def main() -> int:
             (out / 'countries.json').read_text(encoding='utf-8'))
         write_country_names(
             out, args.names, {r['code'] for r in existing})
+        regions = {
+            region
+            for path in (out / 'regions').glob('*.json')
+            for region in json.loads(path.read_text(encoding='utf-8'))
+        }
+        write_region_names(out, args.names, regions)
         return 0
 
     index = out / 'index.json'

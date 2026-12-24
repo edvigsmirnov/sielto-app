@@ -630,23 +630,36 @@ class _DayPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
-      Row(
-        children: <Widget>[
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                dates.weekdayAndDate(day, reference: today),
-                style: Theme.of(context).textTheme.titleSmall,
+      LayoutBuilder(
+        builder: (BuildContext _, BoxConstraints box) {
+          void add() => showDayMenu(context, ref, date: day);
+          return Row(
+            children: <Widget>[
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    dates.weekdayAndDate(day, reference: today),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
               ),
-            ),
-          ),
-          TextButton.icon(
-            onPressed: () => showDayMenu(context, ref, date: day),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(tr('common.add')),
-          ),
-        ],
+              // With large text a labelled button leaves the date no width.
+              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(300))
+                IconButton(
+                  onPressed: add,
+                  icon: const Icon(Icons.add, size: 18),
+                  tooltip: tr('common.add'),
+                )
+              else
+                TextButton.icon(
+                  onPressed: add,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(tr('common.add')),
+                ),
+            ],
+          );
+        },
       ),
       const SizedBox(height: SageSpace.sm),
       Expanded(

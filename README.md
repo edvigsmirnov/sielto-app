@@ -76,7 +76,7 @@ don't get mixed up.
 - Back up to a file you keep, or to your own Google Drive once a day. Restore
   it on any device, or import it as a copy next to what you already have.
 
-Available in English and Russian, in light and dark.
+Available in English, German and Russian, in light and dark.
 
 ## Status
 

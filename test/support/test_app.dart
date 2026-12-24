@@ -28,6 +28,32 @@ class _FileAssetLoader extends AssetLoader {
   }
 }
 
+/// The app's texts in [locale] by their English text. Where one English text
+/// has several keys, the first key's translation.
+Map<String, String> translationsOfEnglish(Locale locale) {
+  Map<String, dynamic> read(Locale of) => json.decode(
+    File('${AppLocales.path}/${of.languageCode}.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
+
+  final Map<String, String> out = <String, String>{};
+  void pair(Map<String, dynamic> english, Map<String, dynamic> translated) {
+    for (final MapEntry<String, dynamic> entry in english.entries) {
+      final Object? other = translated[entry.key];
+      if (entry.value is String && other is String) {
+        out.putIfAbsent(entry.value as String, () => other);
+      } else if (entry.value is Map && other is Map) {
+        pair(
+          entry.value as Map<String, dynamic>,
+          other as Map<String, dynamic>,
+        );
+      }
+    }
+  }
+
+  pair(read(AppLocales.en), read(locale));
+  return out;
+}
+
 /// What the app's start prepares before the first widget. For `setUpAll`.
 Future<void> initializeTestApp() async {
   TestWidgetsFlutterBinding.ensureInitialized();

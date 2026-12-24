@@ -19,7 +19,37 @@ extension CountryNames on List<HolidayCountry> {
   /// The code itself when unknown.
   String nameOf(String code) =>
       where((HolidayCountry c) => c.code == code).firstOrNull?.name ?? code;
+
+  void _sortByName() => sort(
+    (HolidayCountry a, HolidayCountry b) =>
+        _sortKey(a.name).compareTo(_sortKey(b.name)),
+  );
 }
+
+/// The accented letters that occur in the bundled names.
+const Map<String, String> _plainLetters = <String, String>{
+  'â': 'a',
+  'ã': 'a',
+  'ä': 'a',
+  'å': 'a',
+  'ç': 'c',
+  'é': 'e',
+  'í': 'i',
+  'ó': 'o',
+  'ô': 'o',
+  'ö': 'o',
+  'ü': 'u',
+  'ß': 'ss',
+  'ё': 'е',
+};
+
+final RegExp _accentedLetter = RegExp('[${_plainLetters.keys.join()}]');
+
+/// Sorts an accented letter with its plain one: "Österreich" under O.
+String _sortKey(String name) => name.toLowerCase().replaceAllMapped(
+  _accentedLetter,
+  (Match letter) => _plainLetters[letter[0]]!,
+);
 
 const String _dir = 'assets/holidays';
 
@@ -48,11 +78,7 @@ final holidayCountriesProvider =
       ];
 
       // countries.json is sorted by English name.
-      countries.sort(
-        (HolidayCountry a, HolidayCountry b) =>
-            a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      );
-      return countries;
+      return countries.._sortByName();
     });
 
 /// Empty when no names are bundled for [language].
@@ -100,8 +126,5 @@ final holidayRegionsProvider =
             code: code,
             name: localized[code] ?? english[code] ?? code,
           ),
-      ]..sort(
-        (HolidayCountry a, HolidayCountry b) =>
-            a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      );
+      ].._sortByName();
     });

@@ -376,10 +376,12 @@ class _Chip extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: selected ? sage.accentOn : sage.ink),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: selected ? sage.accentOn : sage.ink),
+                  ),
                 ),
               ],
             ),

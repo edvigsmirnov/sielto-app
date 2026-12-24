@@ -81,13 +81,17 @@ void main() {
     expect(find.text('System'), findsOneWidget);
   });
 
-  testWidgets('locale toggle cycles en to ru to the pseudolocale', (
+  testWidgets('locale toggle cycles through every offered locale', (
     WidgetTester tester,
   ) async {
     await pump(tester, harness());
     expect(find.text('Add expense'), findsOneWidget);
 
     await tester.tap(find.text('en'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ausgabe hinzufügen'), findsOneWidget);
+
+    await tester.tap(find.text('de'));
     await tester.pumpAndSettle();
     expect(find.text('Добавить расход'), findsOneWidget);
 
@@ -102,6 +106,17 @@ void main() {
     expect(find.text('2 paid expenses already included'), findsOneWidget);
 
     await tester.tap(find.text('en'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('1 bezahlte Ausgabe schon berücksichtigt'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('2 bezahlte Ausgaben schon berücksichtigt'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('de'));
     await tester.pumpAndSettle();
     // Russian: 2 is "few", 5 is "many".
     expect(find.text('1 оплаченный расход уже учтён'), findsOneWidget);

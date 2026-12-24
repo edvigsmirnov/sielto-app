@@ -72,16 +72,17 @@ class NewerSpacePage extends StatelessWidget {
     appBar: sageAppBar(context, title: Text(tr('space.choose'))),
     body: Readable(
       maxWidth: 560,
-      child: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(SageSpace.gutter),
-            child: Text(tr('space.needsNewerApp')),
-          ),
-          const Expanded(
-            child: _SpaceSwitcher(heading: false, settings: false),
-          ),
-        ],
+      // One scroll: with large text the notice alone fills a phone.
+      child: SingleChildScrollView(
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(SageSpace.gutter),
+              child: Text(tr('space.needsNewerApp')),
+            ),
+            const _SpaceSwitcher(heading: false, settings: false),
+          ],
+        ),
       ),
     ),
   );

@@ -76,9 +76,10 @@ class DateLabels {
     if (from == to) return dayMonth(from, reference: reference);
     final String end = dayMonth(to, reference: reference);
     if (from.year == to.year && from.month == to.month) {
-      if (_dayMonth.pattern?.startsWith('d') ?? true) {
-        return '${dayOfMonth(from)} – $end';
-      }
+      final String pattern = _dayMonth.pattern ?? 'd MMMM';
+      // An ordinal day: "12.–18. August" in German.
+      if (pattern.startsWith('d.')) return '${dayOfMonth(from)}.–$end';
+      if (pattern.startsWith('d')) return '${dayOfMonth(from)} – $end';
       // Month first: "August 12 – 18", the year after the last day.
       final bool withYear = reference != null && reference.year != to.year;
       return '${_dayMonth.format(from.toUtcMidnight())} – ${dayOfMonth(to)}'

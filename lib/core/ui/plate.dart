@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 
 /// A closable note at the top of the Dashboard. With [onTap] it opens
-/// something; [action] is a button beside the close one.
+/// something; [action] is a button beside the close one, or under the text
+/// where that is too narrow.
 class Plate extends StatelessWidget {
   const Plate({
     required this.icon,
@@ -47,6 +48,11 @@ class Plate extends StatelessWidget {
         ],
       ),
     );
+    final Widget note = Semantics(
+      container: true,
+      button: onTap == null ? null : true,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         SageSpace.gutter,
@@ -58,24 +64,30 @@ class Plate extends StatelessWidget {
         color: warning ? sage.warningTint : sage.accentTint,
         borderRadius: BorderRadius.circular(SageRadius.card),
         clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: onTap == null
-                  ? Semantics(container: true, child: content)
-                  : Semantics(
-                      container: true,
-                      button: true,
-                      child: InkWell(onTap: onTap, child: content),
-                    ),
-            ),
-            ?action,
-            IconButton(
-              tooltip: closeTooltip ?? tr('common.close'),
-              icon: Icon(Icons.close, size: 18, color: sage.inkLabel),
-              onPressed: onClose,
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            // With large text the button leaves the note no width beside it.
+            final bool actionBelow =
+                box.maxWidth < MediaQuery.textScalerOf(context).scale(280);
+            return Row(
+              children: <Widget>[
+                Expanded(
+                  child: actionBelow
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[note, ?action],
+                        )
+                      : note,
+                ),
+                if (!actionBelow) ?action,
+                IconButton(
+                  tooltip: closeTooltip ?? tr('common.close'),
+                  icon: Icon(Icons.close, size: 18, color: sage.inkLabel),
+                  onPressed: onClose,
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

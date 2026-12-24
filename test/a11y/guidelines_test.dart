@@ -154,10 +154,20 @@ void main() {
     home: WithSpace(page),
   );
 
-  Finder labelled(String label) => find.byWidgetPredicate(
-    (Widget w) =>
-        w is Text && (w.data == label || w.data == pseudolocalize(label)),
-  );
+  final Map<String, String> german = translationsOfEnglish(AppLocales.de);
+
+  /// The text [label], given in English, in any language the runs use.
+  Finder labelled(String label) {
+    final Set<String> shown = <String>{
+      label,
+      pseudolocalize(label),
+      german[label] ?? label,
+    };
+    return find.byWidgetPredicate(
+      (Widget w) => w is Text && shown.contains(w.data),
+    );
+  }
+
   Future<void> Function(WidgetTester) tap(String label) =>
       (WidgetTester t) => t.tap(labelled(label));
   Future<void> waitFor(WidgetTester t, String label) => pumpUntil(
@@ -451,7 +461,8 @@ void main() {
     Size size = const Size(1080 / 2.625, 2400 / 2.625),
     TargetPlatform? platform,
   }) {
-    // Pseudo-accented text, a third longer, checks for overflow.
+    // Pseudo-accented text, a third longer, and German, whose long words do
+    // not wrap, check for overflow.
     for (final (String, ThemeData, double, Locale) run
         in <(String, ThemeData, double, Locale)>[
           ('light, x1', SageTheme.light, 1, AppLocales.en),
@@ -459,6 +470,7 @@ void main() {
           ('dark, x1', SageTheme.dark, 1, AppLocales.en),
           ('dark, x2', SageTheme.dark, 2, AppLocales.en),
           ('dark, pseudo', SageTheme.dark, 1, AppLocales.pseudo),
+          ('light, German, x2', SageTheme.light, 2, AppLocales.de),
         ]) {
       final (String label, ThemeData theme, double scale, Locale locale) = run;
       testWidgets('$name, $label', (WidgetTester tester) async {

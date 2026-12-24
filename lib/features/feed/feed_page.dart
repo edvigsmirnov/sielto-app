@@ -770,7 +770,9 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           children: <Widget>[
             if (header) FeedTableHeader(fitWidth: fitWidth),
             Expanded(child: child),
-            if (desktopInput && header && box.maxHeight > 200)
+            if (desktopInput &&
+                header &&
+                box.maxHeight > MediaQuery.textScalerOf(context).scale(200))
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
