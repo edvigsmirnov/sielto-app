@@ -29,15 +29,15 @@ Payments and incomes dated more than 30 days in the past are deleted from the se
 
 ## Linking devices
 
-A device link code is stored only as a hash and expires after 5 minutes. Your Recovery Key passes from one device to the other encrypted for the receiving device, so the server never sees it.
+A device link code is stored only as a hash and expires after 5 minutes. Your recovery key passes from one device to the other encrypted for the receiving device, so the server never sees it.
 
 ## Google Drive backups
 
-Only if you connect Google Drive. Sielto then saves a daily backup into a hidden app folder in your own Drive, which other apps can't see. Each backup is encrypted with your Recovery Key before it leaves the device, so Google can't read it. Sielto keeps your Google email on the device to show which account is connected. Google's privacy policy applies to your Google account.
+Only if you connect Google Drive. Sielto then saves a daily backup into a hidden app folder in your own Drive, which other apps can't see. Each backup is encrypted with your recovery key before it leaves the device, so Google can't read it. Sielto keeps your Google email on the device to show which account is connected. Google's privacy policy applies to your Google account.
 
 ## Android backup
 
-When backup is on in the phone's settings, Android copies app data to your Google account, Sielto's included. The copy of the database is encrypted, and the key that opens it stays on the phone, so Google can't read your entries. On another phone your Recovery Key opens it. The app's settings are copied without Sielto's encryption, among them your name, the random user id and the email of a connected Google account. You can turn this backup off in the phone's settings. Fully offline in Sielto does not affect it.
+When backup is on in the phone's settings, Android copies app data to your Google account, Sielto's included. The copy of the database is encrypted, and the key that opens it stays on the phone, so Google can't read your entries. On another phone your recovery key opens it. The app's settings are copied without Sielto's encryption, among them your name, the random user id and the email of a connected Google account. You can turn this backup off in the phone's settings. Fully offline in Sielto does not affect it.
 
 ## Holidays
 

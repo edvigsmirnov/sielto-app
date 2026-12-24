@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +9,7 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/space_repository.dart';
+import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/enums.dart';
@@ -20,10 +22,9 @@ const Map<String, String> _json = <String, String>{
 };
 
 /// A signed-in anonymous user, as the auth server answers.
-String _session() {
+String _session({Duration validFor = const Duration(hours: 1)}) {
   final int expiresAt =
-      DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
-      1000;
+      DateTime.now().add(validFor).millisecondsSinceEpoch ~/ 1000;
   String part(Map<String, Object> claims) =>
       base64Url.encode(utf8.encode(jsonEncode(claims))).replaceAll('=', '');
   return jsonEncode(<String, Object>{
@@ -45,9 +46,63 @@ String _session() {
   });
 }
 
-/// The device list of a device whose sign-in still counts on the server.
+http.Response _answer(http.Request request, Object? body, {int status = 200}) =>
+    http.Response(jsonEncode(body), status, headers: _json, request: request);
+
+/// Runs [body] with the app's providers against a server that signs everyone
+/// in and answers the other calls with [server], or with nothing for null.
+Future<T> _withServer<T>(
+  AppDatabase db,
+  LocalSettings settings, {
+  required http.Response? Function(String call, http.Request request) server,
+  required Future<T> Function(ProviderContainer container) body,
+}) => http.runWithClient(
+  () async {
+    final ProviderContainer container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        localSettingsProvider.overrideWithValue(settings),
+      ],
+    );
+    addTearDown(container.dispose);
+    return body(container);
+  },
+  () => MockClient((http.Request request) async {
+    final String call = request.url.pathSegments.last;
+    if (call == 'signup') {
+      return http.Response(_session(), 200, headers: _json);
+    }
+    return server(call, request) ?? http.Response('', 204, request: request);
+  }),
+);
+
+/// What a device does once the server no longer knows it.
 void main() {
+  late AppDatabase db;
+  late LocalSettings settings;
+
   setUpAll(initializeTestApp);
+
+  setUp(() async {
+    settings = await freshSettings();
+    db = inMemoryDatabase();
+  });
+
+  tearDown(() => db.close());
+
+  Future<Space> createSpace(StorageMode storage) =>
+      SpaceRepository(
+        db: db,
+        clock: SpaceClock(timezone: 'UTC'),
+      ).create(
+        title: storage.name,
+        spaceType: SpaceType.personal,
+        budgetMode: BudgetMode.flow,
+        ownerId: settings.userId,
+        timezone: 'UTC',
+        currencyCode: 'EUR',
+        storageMode: storage,
+      );
 
   for (final (String name, bool listsThisDevice, CloudResult result)
       in <(String, bool, CloudResult)>[
@@ -56,67 +111,121 @@ void main() {
       ]) {
     test('a device list $name', () async {
       String deviceId = '';
-      final AppDatabase db = inMemoryDatabase();
-      addTearDown(db.close);
       // A device without Spaces would start over as a fresh install.
-      await SpaceRepository(
-        db: db,
-        clock: SpaceClock(timezone: 'UTC'),
-      ).create(
-        title: 'Mine',
-        spaceType: SpaceType.personal,
-        budgetMode: BudgetMode.flow,
-        ownerId: 'owner',
-        timezone: 'UTC',
-        currencyCode: 'EUR',
-        storageMode: StorageMode.local,
-      );
+      await createSpace(StorageMode.local);
 
-      final (CloudResult, bool) seen = await http.runWithClient(
-        () async {
-          final ProviderContainer container = ProviderContainer(
-            overrides: [
-              databaseProvider.overrideWithValue(db),
-              localSettingsProvider.overrideWithValue(await freshSettings()),
-            ],
-          );
-          addTearDown(container.dispose);
-          final CloudResult answer =
-              (await container.read(syncProvider.notifier).devices()).result;
-          return (answer, container.read(syncProvider).unlinked);
-        },
-        () => MockClient((http.Request request) async {
-          final String path = request.url.path;
-          if (path.endsWith('/signup')) {
-            return http.Response(_session(), 200, headers: _json);
-          }
-          if (path.endsWith('/register_new_user')) {
-            deviceId =
-                (jsonDecode(request.body)
-                        as Map<String, dynamic>)['p_device_id']
-                    as String;
-            return http.Response('', 204, request: request);
-          }
-          if (path.endsWith('/user_devices')) {
-            return http.Response(
-              jsonEncode(<Map<String, String?>>[
+      final (CloudResult, bool) seen = await _withServer(
+        db,
+        settings,
+        server: (String call, http.Request request) {
+          switch (call) {
+            case 'register_new_user':
+              deviceId =
+                  (jsonDecode(request.body)
+                          as Map<String, dynamic>)['p_device_id']
+                      as String;
+            case 'user_devices':
+              return _answer(request, <Map<String, String?>>[
                 if (listsThisDevice)
                   <String, String?>{
                     'device_id': deviceId,
                     'display_name': null,
                     'last_seen': '2026-12-01T00:00:00Z',
                   },
-              ]),
-              200,
-              headers: _json,
-              request: request,
-            );
+              ]);
           }
-          return http.Response('', 204, request: request);
-        }),
+          return null;
+        },
+        body: (ProviderContainer container) async => (
+          (await container.read(syncProvider.notifier).devices()).result,
+          container.read(syncProvider).unlinked,
+        ),
       );
 
       expect(seen, (result, !listsThisDevice));
     });
   }
+
+  test(
+    'a refused sign-in removes the cloud Spaces before the answer',
+    () async {
+      final Space local = await createSpace(StorageMode.local);
+      final Space cloud = await createSpace(StorageMode.cloud);
+      await (db.update(
+        db.spaces,
+      )..where(($SpacesTable t) => t.id.equals(cloud.id))).write(
+        SpacesCompanion(
+          syncStatus: const Value<SyncStatus>(SyncStatus.synced),
+          serverReceivedAt: Value<DateTime?>(DateTime.utc(2026, 12)),
+        ),
+      );
+
+      final (CloudResult, List<String>) seen = await _withServer(
+        db,
+        settings,
+        server: (String call, http.Request request) => call == 'token'
+            ? _answer(request, <String, Object>{
+                'error_code': 'refresh_token_not_found',
+                'msg': 'Invalid Refresh Token',
+              }, status: 400)
+            : null,
+        body: (ProviderContainer container) async {
+          final SyncController sync = container.read(syncProvider.notifier);
+          // The sync at start finds no cloud use yet and stays out of the way.
+          await sync.syncNow();
+          await db
+              .into(db.cloudIdentity)
+              .insert(
+                CloudIdentityData(
+                  deviceId: 'device',
+                  registered: true,
+                  session: _session(validFor: const Duration(hours: -1)),
+                ),
+              );
+          final CloudResult answer = (await sync.devices()).result;
+          return (
+            answer,
+            <String>[
+              for (final Space s in await db.select(db.spaces).get()) s.id,
+            ],
+          );
+        },
+      );
+
+      expect(seen.$1, CloudResult.unlinked);
+      expect(seen.$2, <String>[local.id]);
+    },
+  );
+
+  test('a device linked to an account hands its own Spaces to it', () async {
+    final Space own = await createSpace(StorageMode.local);
+
+    final JoinResult result = await _withServer(
+      db,
+      settings,
+      server: (String call, http.Request request) => switch (call) {
+        'link_device_by_code' => _answer(request, true),
+        'device_link_claim' => _answer(request, <Map<String, String?>>[
+          <String, String?>{
+            'status': 'allowed',
+            'user_id': 'account',
+            'encrypted_payload': null,
+          },
+        ]),
+        _ => null,
+      },
+      body: (ProviderContainer container) async =>
+          (await container
+                  .read(syncProvider.notifier)
+                  .join('ABCD2345', keepGoing: () => true))
+              .result,
+    );
+
+    expect(result, JoinResult.joined);
+    expect(settings.userId, 'account');
+    final Space stored = await (db.select(
+      db.spaces,
+    )..where(($SpacesTable t) => t.id.equals(own.id))).getSingle();
+    expect(stored.ownerId, 'account');
+  });
 }

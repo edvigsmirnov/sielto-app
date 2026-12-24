@@ -854,10 +854,13 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
   Future<CloudResult> _signIn() async {
     if (ref.read(offlineModeProvider)) return CloudResult.offlineMode;
     try {
-      return switch (await _identity.ensure()) {
-        CloudAccess.ready => CloudResult.done,
-        CloudAccess.unlinked => CloudResult.unlinked,
-      };
+      if (await _identity.ensure() == CloudAccess.ready) {
+        return CloudResult.done;
+      }
+      // Now, or the next check would do it while this device is linked again
+      // and end the new sign-in.
+      if (await _usesCloud()) await _unlinked();
+      return CloudResult.unlinked;
     } on Exception {
       return CloudResult.noNetwork;
     }

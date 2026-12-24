@@ -245,6 +245,29 @@ void main() {
     await unmount(tester);
   });
 
+  for (final (StorageMode from, String choice, String action)
+      in <(StorageMode, String, String)>[
+        (StorageMode.local, 'Cloud', 'Move'),
+        (StorageMode.cloud, 'Local', 'Keep'),
+      ]) {
+    testWidgets('choosing $choice storage is confirmed with $action', (
+      WidgetTester tester,
+    ) async {
+      members.complete(onlyMe);
+      await tester.runAsync(
+        () => db
+            .update(db.spaces)
+            .write(SpacesCompanion(storageMode: Value<StorageMode>(from))),
+      );
+      await open(tester, SpaceSettingsPage(space: await stored(tester)));
+      await tester.tap(find.text(choice));
+      await settle(tester);
+
+      expect(inDialog(find.text(action)), findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
   testWidgets('deleting a cloud Space shows progress and takes no second tap', (
     WidgetTester tester,
   ) async {

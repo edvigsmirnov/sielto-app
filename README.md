@@ -30,7 +30,7 @@ friends.
   that's it.
 - **Nothing is collected.** No telemetry, no ads, no analytics.
 - **Works offline.** Everything lives in an encrypted database on your device.
-- **Hard to lose.** A Recovery Key opens your backups on a new device. Only you
+- **Hard to lose.** A recovery key opens your backups on a new device. Only you
   have that key.
 - **Shared only if you choose.** A Space set to Cloud syncs between your devices
   and the people you invite. The server can read the Spaces you put there.
