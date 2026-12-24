@@ -1,0 +1,690 @@
+{
+  "common": {
+    "blockedByOffline": "Nicht verfügbar, solange „Komplett offline“ aktiv ist.",
+    "add": "Hinzufügen",
+    "discardTitle": "Änderungen verwerfen?",
+    "discardBody": "Ihre Eingaben werden nicht gespeichert.",
+    "discard": "Verwerfen",
+    "cancel": "Abbrechen",
+    "continue": "Weiter",
+    "saveFailed": "Die Änderung konnte nicht gespeichert werden. Versuchen Sie es noch einmal. Hilft das nicht, starten Sie die App neu.",
+    "saveFailedFull": "Die Änderung konnte nicht gespeichert werden: Der Speicher des Geräts ist voll. Schaffen Sie Platz und versuchen Sie es noch einmal.",
+    "save": "Speichern",
+    "delete": "Löschen",
+    "close": "Schließen",
+    "undo": "Rückgängig",
+    "loading": "Wird geladen",
+    "loadFailed": "Die Daten konnten nicht geladen werden.",
+    "savedByNewerApp": "Die Daten auf diesem Gerät stammen aus einer neueren Version der App. Installieren Sie die neueste Version, um sie zu öffnen.",
+    "next": "Weiter",
+    "skip": "Überspringen",
+    "clear": "Leeren",
+    "show": "Anzeigen",
+    "hide": "Ausblenden",
+    "more": "Mehr",
+    "select": "Auswählen",
+    "move": "Verschieben",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten"
+  },
+  "nav": {
+    "dashboard": "Übersicht",
+    "feed": "Feed",
+    "calendar": "Kalender"
+  },
+  "mode": {
+    "incomeDriven": {
+      "name": "Regelmäßiges Einkommen",
+      "body": "Für ein Haushaltsbudget oder das eigene Budget mit regelmäßigem Einkommen. Ein Zeitraum reicht von einem Zahltag bis zum nächsten, einmalige Einnahmen kommen dazu.",
+      "examples": "Familienbudget, Gehalt, Stipendium."
+    },
+    "budget": {
+      "name": "Budget",
+      "body": "Für ein Ziel oder ein Ereignis mit einer Grenze: einem Betrag, einem Datum oder beidem. Sie legen das Budget fest, tragen Ausgaben ein und sehen, ob es reicht.",
+      "examples": "Eine Reise, eine Renovierung, eine Anschaffung fürs Büro."
+    },
+    "flow": {
+      "name": "Geldfluss",
+      "body": "Für unregelmäßige Einnahmen oder wenn Sie kommende Ausgaben im Blick behalten möchten. Ausgangspunkt ist das Geld, das jetzt da ist. Sie sehen, wie weit es reicht.",
+      "examples": "Freiberufliche Arbeit, Leben vom Ersparten, Planung ohne Enddatum."
+    }
+  },
+  "feedOrder": {
+    "grouped": "Nach Art",
+    "free": "Von Hand",
+    "groupedHint": "Innerhalb eines Tages stehen zuerst die Einnahmen, dann die Fixkosten, dann alles andere. Durch Ziehen ändern Sie die Reihenfolge in einer Gruppe.",
+    "freeHint": "Innerhalb eines Tages lassen sich Zahlungen und Einnahmen in jede Reihenfolge ziehen.",
+    "priorityHint": "Wenn das Geld nicht reicht, werden die Zahlungen zuerst gedeckt, die an einem Tag weiter oben stehen."
+  },
+  "dashboard": {
+    "freeMoney": "Noch verfügbar",
+    "lasts": "Reicht bis",
+    "overspend": "Es fehlen {amount}",
+    "currentMoney": "Guthaben",
+    "balanceSetOn": "Stand vom {date}",
+    "notCovered": "Dafür reicht das Geld nicht",
+    "planned": "Geplant",
+    "paid": "Bezahlt",
+    "leftToPay": "Noch zu zahlen",
+    "incomeToday": "Heute",
+    "incomeInDays": {
+      "one": "In {} Tag",
+      "other": "In {} Tagen"
+    },
+    "noUpcomingIncome": "Noch keine Einnahme geplant.",
+    "projection": {
+      "one": "Nächster Tag",
+      "other": "Nächste {} Tage"
+    },
+    "nearestIncome": "Nächste Einnahme",
+    "atAverageSpend": "Geplante Ausgaben: {amount} pro Tag in den nächsten {days} Tagen",
+    "perDay": "Geplante Ausgaben pro Tag",
+    "moneyEndsOn": "Das Geld reicht bis {date}",
+    "afterBills": "Nur Fixkosten",
+    "afterBillsLeft": "Bleibt nach den Fixkosten",
+    "shortFrom": "Reicht nicht ab",
+    "perDayEmpty": "Erscheint, sobald Ausgaben geplant sind"
+  },
+  "balance": {
+    "sheetTitle": "Guthaben eintragen",
+    "sheetBody": "Das Geld, das Sie jetzt haben. Bis heute bezahlte Ausgaben werden nicht noch einmal abgezogen.",
+    "excludedFromWalker": {
+      "one": "{} bezahlte Ausgabe schon berücksichtigt",
+      "other": "{} bezahlte Ausgaben schon berücksichtigt"
+    }
+  },
+  "feed": {
+    "empty": "Hier ist noch nichts. Tippen Sie auf +, um eine Ausgabe oder Einnahme hinzuzufügen.",
+    "emptyDesktop": "Hier ist noch nichts. Klicken Sie auf +, um eine Ausgabe oder Einnahme hinzuzufügen. Strg+N öffnet eine neue Ausgabe.",
+    "emptyBudget": "Hier ist noch nichts. Tippen Sie auf +, um eine Ausgabe oder Aufstockung hinzuzufügen.",
+    "emptyDesktopBudget": "Hier ist noch nichts. Klicken Sie auf +, um eine Ausgabe oder Aufstockung hinzuzufügen. Strg+N öffnet eine neue Ausgabe.",
+    "today": "Heute",
+    "periodEmpty": "Zeitraum beginnt, noch nichts geplant",
+    "currentMoney": "Guthaben",
+    "runsShort": "Reicht nicht",
+    "cutoff": "Hier geht das Geld aus",
+    "deleted": "„{title}“ gelöscht",
+    "addBefore": "Am Vortag hinzufügen",
+    "addAfter": "Am Folgetag hinzufügen",
+    "duplicateBefore": "Auf den Vortag kopieren",
+    "duplicateAfter": "Auf den Folgetag kopieren",
+    "bulk": {
+      "mark": {
+        "paid": "Als bezahlt markieren",
+        "received": "Als erhalten markieren",
+        "done": "Als bezahlt oder erhalten markieren"
+      },
+      "unmark": {
+        "paid": "Als nicht bezahlt markieren",
+        "received": "Als nicht erhalten markieren",
+        "done": "Als nicht bezahlt oder erhalten markieren"
+      },
+      "title": "Aktionen",
+      "selected": "Ausgewählt: {count}",
+      "selectHint": "Tippen Sie auf Einträge, um sie auszuwählen",
+      "category": "Kategorie ändern",
+      "deleted": "Gelöscht: {count}",
+      "skipped": "Nicht geändert, weil der Zeitraum abgeschlossen ist: {count}"
+    },
+    "filter": {
+      "title": "Suchen und filtern",
+      "search": "Name oder Notiz",
+      "clear": "Filter zurücksetzen",
+      "nothing": "Nichts gefunden. Versuchen Sie ein anderes Wort oder setzen Sie die Filter zurück.",
+      "kind": {
+        "all": "Alle",
+        "mandatory": "Fixkosten",
+        "variable": "Variabel",
+        "income": "Einnahmen"
+      },
+      "status": {
+        "all": "Alle",
+        "any": {
+          "done": "Bezahlt oder erhalten",
+          "pending": "Geplant"
+        },
+        "expense": {
+          "done": "Bezahlt",
+          "pending": "Noch nicht bezahlt"
+        },
+        "income": {
+          "done": "Erhalten",
+          "pending": "Erwartet"
+        }
+      },
+      "statusLabel": "Status",
+      "keys": "Esc schließt · Strg+F öffnet"
+    },
+    "income": "Einnahme",
+    "a11y": {
+      "showNote": "Notiz anzeigen"
+    },
+    "table": {
+      "date": "Datum",
+      "title": "Name",
+      "category": "Kategorie",
+      "note": "Notiz",
+      "amount": "Betrag",
+      "hint": "Leertaste markiert als bezahlt · Entf löscht · Rechtsklick zeigt mehr · Strg-Klick wählt aus · Ziehen ändert die Reihenfolge innerhalb eines Tages",
+      "kind": "Art",
+      "left": "Rest danach",
+      "fit": "An Inhalt anpassen",
+      "reset": "Spalten zurücksetzen",
+      "columns": "Spalten"
+    }
+  },
+  "payment": {
+    "add": "Ausgabe hinzufügen",
+    "edit": "Ausgabe bearbeiten",
+    "fieldTitle": "Name",
+    "fieldAmount": "Betrag",
+    "fieldDate": "Datum",
+    "fieldCategory": "Kategorie",
+    "fieldType": "Art",
+    "fieldNotes": "Notiz",
+    "markPaid": "Schon bezahlt",
+    "paidFirst": "Nur die erste",
+    "paidAll": "Alle",
+    "togglePaid": "Bezahlt",
+    "paid": "Bezahlt",
+    "unpaid": "Geplant",
+    "mandatory": "Fixkosten",
+    "overdue": "Überfällig",
+    "uncertain": "Unsicher",
+    "oneOff": "Einmalig",
+    "recurring": "Wiederkehrend",
+    "recurringPreview": "{count} Zahlungen, je {now}. Gesamt: {total}",
+    "dateOutOfRange": "Dieses Datum liegt weit entfernt. Prüfen Sie es oder speichern Sie es so.",
+    "mandatoryConfirmTitle": "Diese Ausgabe gehört zu den Fixkosten",
+    "mandatoryConfirm": {
+      "move": "Trotzdem verschieben?",
+      "unpay": "Trotzdem als nicht bezahlt markieren?",
+      "delete": "Trotzdem löschen?"
+    },
+    "fieldPeriod": "Zeitraum",
+    "periodAuto": "Nach Datum",
+    "periodCurrent": "Aktueller Zeitraum",
+    "periodNext": "Nächster Zeitraum",
+    "periodHint": "„Nach Datum“ richtet sich nach der Fälligkeit. Ein gewählter Zeitraum bleibt, auch wenn sich das Gehalt verschiebt.",
+    "notesHint": "Was später noch wichtig sein könnte",
+    "seriesPosition": "Wiederkehrende Zahlung: {position} von {count}",
+    "seriesHint": "Beim Speichern wählen Sie, welche Zahlungen geändert werden.",
+    "deleteSeries": "Wiederkehrende Zahlung löschen"
+  },
+  "expenseType": {
+    "mandatory": "Fixkosten",
+    "variable": "Variabel"
+  },
+  "recurrence": {
+    "monthly": "Monatlich",
+    "weekly": "Wöchentlich",
+    "indefinitely": "Unbegrenzt",
+    "times": {
+      "one": "{} Mal",
+      "other": "{} Mal"
+    }
+  },
+  "series": {
+    "title": "Diese Zahlung wiederholt sich",
+    "body": "Welche Zahlungen möchten Sie ändern? Bezahlte bleiben, wie sie sind.",
+    "thisOne": "Nur diese",
+    "allFuture": "Diese und spätere",
+    "wholeSeries": "Alle",
+    "deleteTitle": "Wiederkehrende Zahlung löschen?",
+    "deleteBody": "Bereits bezahlte Zahlungen bleiben in jedem Fall erhalten."
+  },
+  "statusScope": {
+    "paid": "Auch die anderen Termine als bezahlt markieren?",
+    "notPaid": "Auch die anderen Termine als nicht bezahlt markieren?",
+    "received": "Auch die anderen Termine als erhalten markieren?",
+    "notReceived": "Auch die anderen Termine als nicht erhalten markieren?",
+    "receivedBody": "Termine ohne Betrag bleiben, wie sie sind.",
+    "thisOne": "Nur diesen",
+    "earlier": "Diesen und frühere",
+    "later": "Diesen und spätere",
+    "all": "Alle"
+  },
+  "income": {
+    "pastTitle": "Ist „{title}“ am {date} eingegangen?",
+    "pastReceived": "Ja, eingegangen",
+    "pastExpected": "Nein, noch erwartet",
+    "pastSkip": "Mit dem nächsten Termin beginnen",
+    "pastEarlierTitle": "Auch frühere Monate hinzufügen?",
+    "pastEarlierBody": "Sie gelten als erhalten. So reichen Verlauf und Auswertung weiter zurück.",
+    "pastEarlierNone": "Nein, nur diese Einnahme",
+    "pastEarlierOther": "Andere Anzahl von Monaten",
+    "pastEarlierAsk": "Wie viele Monate zurück?",
+    "pastEarlierMonths": {
+      "one": "{} Monat zurück",
+      "other": "{} Monate zurück"
+    },
+    "add": "Einnahme hinzufügen",
+    "edit": "Einnahme bearbeiten",
+    "fieldTitle": "Name",
+    "fieldAmount": "Betrag",
+    "fieldDate": "Erwartet am",
+    "fieldNotes": "Notiz",
+    "amountOptional": "Leer lassen, wenn unbekannt",
+    "amountUnknown": "Betrag unbekannt",
+    "amountRequired": "Tragen Sie den Betrag ein, um die Einnahme als erhalten zu markieren.",
+    "markReceived": "Schon erhalten",
+    "received": "Erhalten",
+    "expected": "Erwartet",
+    "makeRegular": "Regelmäßig wiederholen",
+    "makeRegularHint": "Kommt nach einem Zeitplan wieder statt nur einmal.",
+    "partOfSeries": "Ein Termin einer regelmäßigen Einnahme.",
+    "fieldActualDate": "Erhalten am",
+    "actualDateNote": "Nur zur Erinnerung. Die Zahlen ändern sich dadurch nicht.",
+    "role": "Rolle",
+    "roleAnchor": "Anker",
+    "roleAdditional": "Zusätzlich",
+    "roleAnchorHint": "Ein Zeitraum reicht von einer Ankereinnahme bis zur nächsten.",
+    "roleAdditionalHint": "Erhöht das Geld des Zeitraums, in den sie fällt, ohne einen neuen zu beginnen.",
+    "regularTitle": "Regelmäßige Einnahmen",
+    "noRegular": "Noch keine regelmäßige Einnahme. Fügen Sie Ihr Gehalt hinzu, um in Zeiträumen zu planen.",
+    "noRegularDated": "Noch keine regelmäßige Einnahme. Fügen Sie eine hinzu, und ihre Termine erscheinen im Feed.",
+    "anchorBadge": "Anker",
+    "makeAnchor": "Zum Anker machen",
+    "makeAdditional": "Als zusätzlich führen",
+    "lastAnchorRequired": "Machen Sie zuerst eine andere Einnahme zum Anker.",
+    "deleteRuleTitle": "Regelmäßige Einnahme löschen?",
+    "deleteRuleBody": "Kommende Termine von „{title}“ werden gelöscht. Bereits erhaltenes Geld bleibt eingetragen.",
+    "editRule": "Regelmäßige Einnahme bearbeiten",
+    "ruleAmountHint": "Gilt für alle kommenden Termine. Als erhalten markierte behalten ihren Betrag.",
+    "ruleScheduleHint": "Ein neuer Zeitplan verschiebt alle kommenden Termine. Als erhalten markierte bleiben, wo sie sind.",
+    "landsIn": "Zählt zum Zeitraum {period}",
+    "regenerate": "Auf Zeitplan zurücksetzen",
+    "regenerateTitle": "„{title}“ auf den Zeitplan zurücksetzen?",
+    "regenerateBody": "Kommende Termine folgen wieder dem Zeitplan: Gelöschte kehren zurück, geänderte Beträge und Namen werden zurückgesetzt. Erhaltene Termine und abgeschlossene Zeiträume bleiben, wie sie sind.",
+    "regenerated": {
+      "one": "{} Termin wiederhergestellt",
+      "other": "{} Termine wiederhergestellt"
+    },
+    "regenerateNothing": "Alles entspricht schon dem Zeitplan.",
+    "anchorHelpTitle": "Was ist eine Ankereinnahme?",
+    "anchorHelpBody": "Ihr Geld wird in Zeiträumen geplant, meist von einem Zahltag bis zum nächsten. Die Einnahme, mit der ein Zeitraum beginnt, ist die Ankereinnahme, meistens das Gehalt.\n\nEin Zeitraum beginnt mit dem Betrag der Ankereinnahme. Alles, was vor der nächsten fällig ist, geht davon ab, und die Übersicht zeigt, was übrig bleibt.\n\nAndere regelmäßige Einnahmen sind zusätzlich: Sie erhöhen das Geld des Zeitraums, in den sie fallen, beginnen aber keinen neuen.\n\nMit der Stecknadel unter „Regelmäßige Einnahmen“ ändern Sie, welche Einnahme der Anker ist. Mindestens eine regelmäßige Einnahme bleibt immer der Anker."
+  },
+  "category": {
+    "title": "Kategorien",
+    "add": "Neue Kategorie",
+    "empty": "Noch keine Kategorien. Fügen Sie eine hinzu, um Ausgaben zu ordnen.",
+    "none": "Ohne Kategorie",
+    "fieldTitle": "Name",
+    "fieldColor": "Farbe",
+    "fieldDefaultType": "Art neuer Ausgaben",
+    "titleFrozen": "Der Name lässt sich nicht ändern, weil es schon Ausgaben mit ihm gibt. Farbe und Art können Sie weiterhin ändern.",
+    "deleteTitle": "Diese Kategorie löschen?",
+    "deleteBody": "Ausgaben in „{title}“ behalten den Namen, für neue steht die Kategorie nicht mehr zur Wahl.",
+    "deleted": "„{title}“ gelöscht",
+    "fieldIcon": "Symbol",
+    "searchEmoji": "Emoji suchen oder eingeben",
+    "noRecentEmoji": "Hier erscheinen Emojis, die Sie auswählen.",
+    "noEmoji": "Kein Emoji mit diesem Namen.",
+    "emojiGroup": {
+      "recent": "Zuletzt verwendet",
+      "smileys": "Smileys und Menschen",
+      "animals": "Tiere und Natur",
+      "foods": "Essen und Trinken",
+      "activities": "Aktivitäten",
+      "travel": "Reisen und Orte",
+      "objects": "Gegenstände",
+      "symbols": "Symbole",
+      "flags": "Flaggen"
+    },
+    "colorN": "Farbe {}",
+    "customIcon": "Eigenes Emoji",
+    "pick": "Kategorie auswählen",
+    "search": "Kategorien suchen",
+    "titleTaken": "Eine Kategorie mit diesem Namen gibt es schon.",
+    "moveRecords": "Ausgaben verschieben nach …",
+    "moveFirst": "Ausgaben zuerst verschieben",
+    "moved": "Verschobene Ausgaben: {count}",
+    "deleteManyTitle": "Diese Kategorien löschen?",
+    "deleteManyBody": "{titles}. Die Ausgaben darin behalten die Namen.",
+    "deletedLabel": "{title} (gelöscht)"
+  },
+  "starterCategory": {
+    "rent": "Miete",
+    "loans": "Kredite",
+    "utilities": "Nebenkosten",
+    "internet": "Internet",
+    "flexible": "Alltagsausgaben"
+  },
+  "calendar": {
+    "view": {
+      "day": "Tag",
+      "week": "Woche",
+      "month": "Monat",
+      "year": "Jahr"
+    },
+    "previous": "Zurück",
+    "next": "Vor",
+    "noRecords": "Nichts geplant",
+    "dayExpenses": "Ausgaben",
+    "dayIncome": "Einnahmen",
+    "dayEmpty": "Für diesen Tag ist nichts geplant.",
+    "back": "Zur vorigen Ansicht",
+    "holiday": "Feiertag",
+    "legend": {
+      "units": "Die Monatsansicht zeigt ganze Beträge in {symbol}, ohne Zeichen.",
+      "title": "Was die Farben bedeuten",
+      "expenses": "An dem Tag ausgegeben oder geplant",
+      "income": "Einnahmen an dem Tag",
+      "noAmount": "Einnahme noch ohne Betrag",
+      "today": "Heute",
+      "selected": "Ausgewählter Tag: öffnet sich in der Tagesansicht",
+      "nonWorking": "Wochenende oder freier Tag",
+      "holiday": "Feiertag oder eigener freier Tag",
+      "highLoad": "Tag mit hohen Ausgaben",
+      "highLoadOver": "Tag mit hohen Ausgaben: ab {amount}",
+      "uncertainIncome": "Das Gehalt kann an jedem dieser Tage kommen",
+      "hardDeadline": "Festes Datum: danach lässt sich nichts hinzufügen",
+      "softDeadline": "Datum nur zur Orientierung"
+    }
+  },
+  "coverage": {
+    "covered": "Gedeckt, mit Reserve",
+    "exact": "Gedeckt, aber ohne Reserve",
+    "short": "Reicht nicht bis zur nächsten Einnahme"
+  },
+  "schedule": {
+    "type": "Zeitplan",
+    "dayOfMonth": "Tag im Monat",
+    "ordinal": "Welcher",
+    "weekday": "Wochentag",
+    "rangeStart": "Von Tag",
+    "rangeEnd": "Bis Tag",
+    "boundaryEnd": "Gezählt ab",
+    "boundaryCount": "Anzahl der Tage",
+    "shortMonthHint": "In kurzen Monaten gilt der letzte Tag des Monats.",
+    "latestDayRule": "Geplant wird mit dem spätesten möglichen Tag. So rechnen Sie nie mit Geld, das noch nicht da ist.",
+    "rangeInverted": "Der letzte Tag kann nicht vor dem ersten liegen.",
+    "incomplete": "Zeitplan unvollständig",
+    "fixedDate": {
+      "name": "Ein festes Datum",
+      "hint": "Jeden Monat am selben Tag.",
+      "summary": "Am {day}. jedes Monats"
+    },
+    "weekdayRule": {
+      "name": "Ein Wochentag",
+      "hint": "Der erste Montag, der letzte Freitag.",
+      "summary": {
+        "first": {
+          "monday": "Erster Montag",
+          "tuesday": "Erster Dienstag",
+          "wednesday": "Erster Mittwoch",
+          "thursday": "Erster Donnerstag",
+          "friday": "Erster Freitag",
+          "saturday": "Erster Samstag",
+          "sunday": "Erster Sonntag"
+        },
+        "second": {
+          "monday": "Zweiter Montag",
+          "tuesday": "Zweiter Dienstag",
+          "wednesday": "Zweiter Mittwoch",
+          "thursday": "Zweiter Donnerstag",
+          "friday": "Zweiter Freitag",
+          "saturday": "Zweiter Samstag",
+          "sunday": "Zweiter Sonntag"
+        },
+        "third": {
+          "monday": "Dritter Montag",
+          "tuesday": "Dritter Dienstag",
+          "wednesday": "Dritter Mittwoch",
+          "thursday": "Dritter Donnerstag",
+          "friday": "Dritter Freitag",
+          "saturday": "Dritter Samstag",
+          "sunday": "Dritter Sonntag"
+        },
+        "fourth": {
+          "monday": "Vierter Montag",
+          "tuesday": "Vierter Dienstag",
+          "wednesday": "Vierter Mittwoch",
+          "thursday": "Vierter Donnerstag",
+          "friday": "Vierter Freitag",
+          "saturday": "Vierter Samstag",
+          "sunday": "Vierter Sonntag"
+        },
+        "last": {
+          "monday": "Letzter Montag",
+          "tuesday": "Letzter Dienstag",
+          "wednesday": "Letzter Mittwoch",
+          "thursday": "Letzter Donnerstag",
+          "friday": "Letzter Freitag",
+          "saturday": "Letzter Samstag",
+          "sunday": "Letzter Sonntag"
+        }
+      }
+    },
+    "dateRange": {
+      "name": "Mehrere mögliche Tage",
+      "hint": "Irgendwann zwischen zwei Tagen im Monat.",
+      "summary": "Zwischen dem {start}. und dem {end}."
+    },
+    "boundaryDays": {
+      "name": "Anfang oder Ende des Monats",
+      "hint": "Die ersten oder letzten Tage des Monats.",
+      "fromStart": {
+        "one": "Erster Tag des Monats",
+        "other": "Erste {} Tage des Monats"
+      },
+      "fromEnd": {
+        "one": "Letzter Tag des Monats",
+        "other": "Letzte {} Tage des Monats"
+      }
+    },
+    "uncertaintyNote": "Fällt das Datum auf ein Wochenende oder einen Feiertag, verschiebt sich die Einnahme auf den nächsten Arbeitstag. Liegt der in einem anderen Monat, gilt der Arbeitstag davor.",
+    "weekdayNote": "Ist das ein Feiertag oder ein eigener freier Tag, verschiebt sich die Einnahme auf den nächsten Arbeitstag. Liegt der in einem anderen Monat, gilt der Arbeitstag davor."
+  },
+  "ordinal": {
+    "first": "Erster",
+    "second": "Zweiter",
+    "third": "Dritter",
+    "fourth": "Vierter",
+    "last": "Letzter"
+  },
+  "weekday": {
+    "monday": "Montag",
+    "tuesday": "Dienstag",
+    "wednesday": "Mittwoch",
+    "thursday": "Donnerstag",
+    "friday": "Freitag",
+    "saturday": "Samstag",
+    "sunday": "Sonntag"
+  },
+  "boundary": {
+    "start": "Anfang",
+    "end": "Ende"
+  },
+  "incomeScope": {
+    "title": "Diese Einnahme wiederholt sich",
+    "body": "Soll der neue Betrag nur für diese Einnahme gelten oder auch für spätere? Bereits erhaltenes Geld bleibt, wie es ist.",
+    "thisOne": "Nur diese",
+    "allFuture": "Diese und spätere"
+  },
+  "period": {
+    "previous": "Vorheriger Zeitraum",
+    "next": "Nächster Zeitraum",
+    "current": "Aktuell",
+    "pinReleased": "Den für „{title}“ gewählten Zeitraum gibt es nicht mehr. Die Ausgabe zählt jetzt zum Zeitraum ihres Datums.",
+    "pinsReleased": {
+      "one": "Den für {} Ausgabe gewählten Zeitraum gibt es nicht mehr. Sie zählt jetzt zum Zeitraum ihres Datums.",
+      "other": "Den für {} Ausgaben gewählten Zeitraum gibt es nicht mehr. Sie zählen jetzt zum Zeitraum ihres jeweiligen Datums."
+    },
+    "noAnchorTitle": "Fügen Sie eine Ankereinnahme hinzu, um in Zeiträumen zu planen",
+    "noAnchorBody": "Ohne regelmäßige Einnahme passt „Geldfluss“ oder „Budget“ vielleicht besser. Sie können aber auch hier weitermachen.",
+    "amountUnknownTitle": "Einnahme erwartet, noch ohne Betrag",
+    "amountUnknownBody": "Alle Ausgaben sind eingerechnet. Tragen Sie den Betrag ein, um zu sehen, was übrig bleibt.",
+    "setAmount": "Betrag eintragen"
+  },
+  "holidays": {
+    "region": "Region mit eigenen Feiertagen",
+    "wholeCountry": "Ganzes Land",
+    "addDay": "Datum hinzufügen",
+    "consentAllow": "Erlauben",
+    "consentBody": "Die Liste kommt vom offenen Dienst date.nager.at. Ohne sie gelten die mitgelieferten Feiertage, die Wochenenden und Ihre eigenen freien Tage.",
+    "consentTitle": "Feiertage herunterladen?",
+    "country": "Land",
+    "countryHint": "Bestimmt die Feiertage in Bereichen, für die kein eigenes Land gewählt ist.",
+    "customTitle": "Eigene freie Tage",
+    "customWarning": "Ein freier Tag beeinflusst nur, wann Einnahmen erwartet werden.",
+    "dayTitle": "Name des Tages",
+    "dayTitleHint": "Betriebsfrei, Brückentag …",
+    "download": "Feiertagsliste herunterladen",
+    "incomplete": "Die Feiertage dieses Jahres sind noch nicht geladen. Termine von Einnahmen können sich noch verschieben.",
+    "markDay": "Freien Tag eintragen",
+    "noCountry": "Kein Land",
+    "noCountryBody": "Nur Wochenenden und eigene freie Tage zählen.",
+    "noCustomDays": "Noch keine eigenen freien Tage eingetragen.",
+    "notLoaded": "Für dieses Jahr noch nicht geladen.",
+    "needsDownload": "Die mitgelieferte Liste endet vor diesem Jahr. Schalten Sie oben das Herunterladen ein, um die Feiertage dieses Jahres zu erhalten.",
+    "noCountryFound": "Kein Land mit diesem Namen.",
+    "dayDeleted": "„{title}“ gelöscht",
+    "publicTitle": "Feiertage",
+    "searchCountry": "Suchen",
+    "source": "Vom offenen Dienst date.nager.at",
+    "title": "Wochenenden und Feiertage"
+  },
+  "freeze": {
+    "addNote": "Notiz hinzufügen",
+    "addNoteHint": "Wird mit dem heutigen Datum ergänzt. Vorhandener Text bleibt.",
+    "formNotice": "Dieser Zeitraum ist abgeschlossen, seine Zahlen bleiben, wie sie sind. Eine Notiz können Sie weiterhin ergänzen.",
+    "frozenBody": "Die Zahlen hier sind endgültig. Kategorien können Sie weiterhin ändern und Notizen ergänzen.",
+    "frozenTitle": "Zeitraum abgeschlossen",
+    "reasonHint": "Grund",
+    "refused": "Der Zeitraum ist abgeschlossen. Daran lässt sich nichts mehr ändern.",
+    "soonBody": {
+      "zero": "Er wird heute abgeschlossen. Prüfen Sie die Zahlen, solange sie sich noch ändern lassen.",
+      "one": "Er wird in {} Tag abgeschlossen. Prüfen Sie die Zahlen, solange sie sich noch ändern lassen.",
+      "other": "Er wird in {} Tagen abgeschlossen. Prüfen Sie die Zahlen, solange sie sich noch ändern lassen."
+    },
+    "soonTitle": "Dieser Zeitraum wird bald abgeschlossen",
+    "unfreeze": "Wieder öffnen",
+    "unfreezeBody": "Danach sind 48 Stunden lang Änderungen möglich. Geben Sie kurz den Grund an: Alle im Bereich sehen ihn.",
+    "unfreezeTitle": "Diesen Zeitraum wieder öffnen?",
+    "reopenedTitle": "Wieder geöffnet bis {}",
+    "reopenedReason": "Grund: {}",
+    "addedOn": "Ergänzt am {date}: ",
+    "infoTitle": "Abgeschlossene Zeiträume",
+    "infoWhat": "Ein Zeitraum wird 15 Tage nach seinem Ende abgeschlossen. Danach lassen sich Beträge, Termine und Bezahlt-Markierungen nicht mehr ändern. So bleiben frühere Summen für alle im Bereich gleich.",
+    "infoNote": "Kategorien können Sie weiterhin ändern und Notizen ergänzen. Wer den Bereich verwaltet, kann einen abgeschlossenen Zeitraum für 48 Stunden wieder öffnen. Den Grund sehen alle."
+  },
+  "overdue": {
+    "title": "Überfällige Zahlungen",
+    "count": {
+      "one": "{} überfällige Zahlung",
+      "other": "{} überfällige Zahlungen"
+    },
+    "allSettled": "Alle fälligen Zahlungen sind erledigt."
+  },
+  "budget": {
+    "remaining": "Rest vom Budget",
+    "ofFund": "von {amount}",
+    "spent": "Ausgegeben",
+    "setFund": "Budget festlegen",
+    "setDeadline": "Datum festlegen",
+    "fund": "Gesamtbudget",
+    "target": "Budget",
+    "targetHint": "Leer lassen, um nur Ausgaben festzuhalten",
+    "noTarget": "Nicht festgelegt",
+    "contributions": "Aufstockungen",
+    "fundSheetTitle": "Budget festlegen",
+    "fundSheetBody": "So viel möchten Sie ausgeben. Aufstockungen im Feed kommen dazu.",
+    "noDeadline": "Kein Datum",
+    "deadlineSheetTitle": "Datum festlegen",
+    "deadlineSheetBody": "Zum Beispiel der Tag einer Reise oder einer Feier. Sie können es jederzeit verschieben.",
+    "deadlineToday": "Heute",
+    "daysLeft": {
+      "one": "Noch {} Tag",
+      "other": "Noch {} Tage"
+    },
+    "daysAgo": {
+      "one": "Vor {} Tag",
+      "other": "Vor {} Tagen"
+    },
+    "hard": "Fest",
+    "hardDeadline": "Festes Datum",
+    "hardDeadlineHint": "Danach lässt sich nichts hinzufügen. Ausgeschaltet dient das Datum nur zur Orientierung.",
+    "refusedBeyondDeadline": "Das Datum ist auf den {date} festgelegt. Danach lässt sich nichts hinzufügen.",
+    "topUp": "Budget aufstocken"
+  },
+  "analytics": {
+    "title": "Auswertung",
+    "open": "Ausführliche Auswertung",
+    "empty": "Keine Ausgaben in dieser Zeit.",
+    "inRange": "in dieser Zeit",
+    "allTypes": "Alles",
+    "unit": {
+      "title": "Anzeigen",
+      "period": "Zeitraum",
+      "month": "Monat",
+      "quarter": "Quartal",
+      "year": "Jahr",
+      "custom": "Tage wählen …"
+    },
+    "dates": {
+      "title": "Tage anzeigen",
+      "from": "Von",
+      "to": "Bis"
+    },
+    "records": {
+      "one": "{} Eintrag",
+      "other": "{} Einträge"
+    },
+    "by": {
+      "category": "Nach Kategorie",
+      "name": "Nach Name"
+    },
+    "averageTicket": "Durchschnittliche Zahlung in dieser Zeit",
+    "swipeBack": "Nach rechts wischen, um zurückzugehen"
+  },
+  "info": {
+    "spent": "So viel haben Sie für dieses Ziel ausgegeben. Geplante Zahlungen zählen, sobald sie als bezahlt markiert sind.",
+    "spentPeriod": "So viel haben Sie in diesem Zeitraum ausgegeben. Geplante Zahlungen zählen, sobald sie als bezahlt markiert sind.",
+    "dot": {
+      "covered": "Grüner Punkt: gedeckt, mit Reserve.",
+      "exact": "Oranger Punkt: gedeckt, aber ohne Reserve.",
+      "short": "Roter Punkt: Das Geld reicht nicht für alles Geplante."
+    },
+    "explain": "Wie wird das berechnet?",
+    "income": "Einnahmen",
+    "now": "jetzt vorhanden",
+    "budget": "Budget und Aufstockungen",
+    "comingIn": "kommen noch dazu",
+    "planned": "geplant",
+    "bills": "Fixkosten",
+    "spentAndPlanned": "ausgegeben und geplant",
+    "paid": "schon bezahlt",
+    "toPay": "noch zu zahlen",
+    "left": "bleiben übrig",
+    "short": "fehlen",
+    "leftPeriod": "So viel bleibt in diesem Zeitraum übrig, wenn alles Geplante bezahlt ist.",
+    "leftFlow": "So viel bleibt von dem Geld, das Sie jetzt haben, wenn alles Geplante bezahlt ist.",
+    "leftBudget": "So viel können Sie für dieses Ziel noch ausgeben.",
+    "lasts": "Bis {date} ist alles gedeckt. Danach sind die geplanten Ausgaben höher als das vorhandene Geld.",
+    "lastsTitle": "Reicht bis {date}",
+    "shortNow": "Das Geld reicht schon jetzt nicht",
+    "shortToday": "Was bis heute fällig ist, kostet mehr, als Sie gerade haben.",
+    "lastsAdvice": "Verschieben oder streichen Sie eine spätere Ausgabe oder tragen Sie eine erwartete Einnahme ein.",
+    "afterBills": "So viel bleibt, wenn Sie nur die Fixkosten zahlen, zum Beispiel Miete und Kredite.",
+    "billsAdvice": "In diesem Zeitraum reicht das Geld nicht einmal für die Fixkosten. Beginnen Sie mit ihnen.",
+    "totals": "Alle Ausgaben hier: was schon bezahlt ist und was noch kommt.",
+    "balance": "Das Geld, das Sie haben, wie zuletzt eingetragen. Tippen Sie darauf, um es zu ändern.",
+    "balanceDesktop": "Das Geld, das Sie haben, wie zuletzt eingetragen. Klicken Sie darauf, um es zu ändern.",
+    "balanceNote": "Ausgaben, die da schon bezahlt waren, werden nicht noch einmal abgezogen.",
+    "perDay": "Die geplanten Ausgaben der nächsten 10 Tage, gleichmäßig auf die Tage verteilt.",
+    "plannedFor": {
+      "one": "für {} Tag geplant",
+      "other": "für {} Tage geplant"
+    },
+    "days": "Tage",
+    "aDay": "pro Tag",
+    "projection": "Ihr Guthaben am Ende jedes Tages, wenn alles nach Plan läuft.",
+    "projectionNote": "Rot sind die Tage, für die das Geld nicht reicht.",
+    "fund": "So viel steht für dieses Ziel insgesamt bereit: das festgelegte Budget und alle Aufstockungen.",
+    "budgetSet": "Budget",
+    "topUps": "Aufstockungen",
+    "toSpend": "stehen bereit",
+    "shortTodayAdvice": "Verschieben Sie eine Zahlung auf einen späteren Tag oder ändern Sie Ihr Guthaben, wenn mehr Geld da ist."
+  }
+}
