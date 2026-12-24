@@ -49,6 +49,10 @@ class DriveAuth {
   static const List<String> _scopes = <String>[DriveBackups.scope];
   static Future<void>? _initialized;
 
+  /// The latest sign-in that [storage] refused, kept until the app closes.
+  /// Static, since each use creates its own [DriveAuth].
+  static AccessCredentials? _unstored;
+
   final FlutterSecureStorage storage;
 
   static ClientId get _desktopId =>
@@ -130,6 +134,7 @@ class DriveAuth {
       await GoogleSignIn.instance.disconnect();
       return;
     }
+    _unstored = null;
     try {
       await storage.delete(key: _credentials);
     } on Exception {
@@ -138,6 +143,7 @@ class DriveAuth {
   }
 
   Future<AccessCredentials?> _read() async {
+    if (_unstored != null) return _unstored;
     try {
       final String? raw = await storage.read(key: _credentials);
       return raw == null
@@ -154,8 +160,10 @@ class DriveAuth {
         key: _credentials,
         value: jsonEncode(credentials.toJson()),
       );
+      _unstored = null;
     } on Exception {
       // No keyring: the sign-in lasts for this run.
+      _unstored = credentials;
     }
   }
 

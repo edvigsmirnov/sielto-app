@@ -223,6 +223,11 @@ class DatabaseKeyManager {
     }
   }
 
+  /// Keeps [recoveryKey] for later backups. It must have passed
+  /// [checkRecoveryKey].
+  Future<void> storeRecoveryKey(String recoveryKey) =>
+      _keyStore.writeRecoveryKey(recoveryKey);
+
   /// Opens envelope B and issues a new envelope A. Throws [EnvelopeException]
   /// when [recoveryKey] is wrong.
   Future<DatabaseKey> recover(String recoveryKey) async {

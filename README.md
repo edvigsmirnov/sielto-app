@@ -144,6 +144,8 @@ with the downloaded file:
 
 The `.tar.gz` file runs from any folder, and its `INSTALL.txt` lists what it
 needs. Without a desktop keyring, Sielto asks for a password at each start.
+The daily Google Drive backup then runs again only after you choose **Back up
+now**, enter the recovery key and sign in.
 
 ## Help
 

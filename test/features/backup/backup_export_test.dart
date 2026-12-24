@@ -50,15 +50,11 @@ class _Selector extends FileSelectorPlatform {
 void main() {
   setUpAll(() => Kdf.cheap = true);
 
-  testWidgets('saving a backup where it cannot be written says it failed', (
+  /// The Backup page over one Space, with a Recovery Key set.
+  Future<AppDatabase> pumpBackupPage(
     WidgetTester tester,
+    DatabaseKeyManager keys,
   ) async {
-    final Directory gone = Directory.systemTemp.createTempSync('sielto_')
-      ..deleteSync();
-    final String target = '${gone.path}/backup.finbackup';
-    final FileSelectorPlatform selector = FileSelectorPlatform.instance;
-    FileSelectorPlatform.instance = _Selector(target);
-    addTearDown(() => FileSelectorPlatform.instance = selector);
     SharedPreferences.setMockInitialValues(<String, Object>{});
     SpaceClock.initialize();
     final LocalSettings settings = await LocalSettings.load();
@@ -84,14 +80,28 @@ void main() {
           databaseProvider.overrideWithValue(db),
           localSettingsProvider.overrideWithValue(settings),
           recoveryKeySetProvider.overrideWithBuild((_, _) => true),
-          keyManagerProvider.overrideWithValue(
-            DatabaseKeyManager(
-              directory: Directory.systemTemp,
-              keyStore: _KeyStore(),
-            ),
-          ),
+          keyManagerProvider.overrideWithValue(keys),
         ],
         child: MaterialApp(theme: SageTheme.light, home: const BackupPage()),
+      ),
+    );
+    return db;
+  }
+
+  testWidgets('saving a backup where it cannot be written says it failed', (
+    WidgetTester tester,
+  ) async {
+    final Directory gone = Directory.systemTemp.createTempSync('sielto_')
+      ..deleteSync();
+    final String target = '${gone.path}/backup.finbackup';
+    final FileSelectorPlatform selector = FileSelectorPlatform.instance;
+    FileSelectorPlatform.instance = _Selector(target);
+    addTearDown(() => FileSelectorPlatform.instance = selector);
+    final AppDatabase db = await pumpBackupPage(
+      tester,
+      DatabaseKeyManager(
+        directory: Directory.systemTemp,
+        keyStore: _KeyStore(),
       ),
     );
     final Finder failed = find.text(tr('backup.saveFailed'));
@@ -109,6 +119,50 @@ void main() {
     expect(File(target).existsSync(), isFalse);
     // Disposing the scope posts drift's cancellation timers; they must fire
     // before the end-of-test timer check.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('a key asked for after a start without a keyring is kept', (
+    WidgetTester tester,
+  ) async {
+    final Directory directory = Directory.systemTemp.createTempSync('sielto_');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    DatabaseKeyManager started() => DatabaseKeyManager(
+      directory: directory,
+      keyStore: PassphraseKeyStore(directory: directory, passphrase: 'pass'),
+    );
+    await tester.runAsync(() async {
+      final DatabaseKeyManager first = started();
+      await first.resolve();
+      await first.setRecoveryKey('correct horse');
+    });
+    final String target = '${directory.path}/backup.finbackup';
+    final FileSelectorPlatform selector = FileSelectorPlatform.instance;
+    FileSelectorPlatform.instance = _Selector(target);
+    addTearDown(() => FileSelectorPlatform.instance = selector);
+    final DatabaseKeyManager restarted = started();
+    final AppDatabase db = await pumpBackupPage(tester, restarted);
+    final Finder prompt = find.text(tr('decryption.enterRecoveryKey'));
+
+    await tester.runAsync(() async {
+      Future<void> pumpUntil(bool Function() done) async {
+        for (int i = 0; i < 200 && !done(); i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      }
+
+      await tester.tap(find.text(tr('backup.export')));
+      await pumpUntil(() => prompt.evaluate().isNotEmpty);
+      await tester.enterText(find.byType(TextField), 'correct horse');
+      await tester.tap(find.text(tr('common.continue')));
+      await pumpUntil(() => File(target).existsSync());
+    });
+
+    expect(File(target).existsSync(), isTrue);
+    expect(await restarted.storedRecoveryKey(), 'correct horse');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
     await tester.runAsync(db.close);

@@ -85,10 +85,13 @@ const List<(IconData, String, bool)> _sources = <(IconData, String, bool)>[
   (Icons.cloud_download_outlined, 'drive.fromDrive', true),
 ];
 
-Future<void> _export(BuildContext context, WidgetRef ref) async {
+/// The Recovery Key that seals a backup: sets one first when there is none, and
+/// asks for it when it is not stored, as after a start without a keyring. Null
+/// when the user leaves without it.
+Future<String?> _keyForBackup(BuildContext context, WidgetRef ref) async {
   if (!ref.read(recoveryKeySetProvider)) {
     await _openRecoveryKeyPage(context);
-    if (!ref.read(recoveryKeySetProvider) || !context.mounted) return;
+    if (!context.mounted || !ref.read(recoveryKeySetProvider)) return null;
   }
   final DatabaseKeyManager manager = ref.read(keyManagerProvider);
   String? recoveryKey = await manager.storedRecoveryKey();
@@ -97,12 +100,17 @@ Future<void> _export(BuildContext context, WidgetRef ref) async {
       context,
       onSubmit: (String typed) async {
         if (!await manager.checkRecoveryKey(typed)) return false;
+        await manager.storeRecoveryKey(typed);
         recoveryKey = typed;
         return true;
       },
     );
   }
-  final String? key = recoveryKey;
+  return recoveryKey;
+}
+
+Future<void> _export(BuildContext context, WidgetRef ref) async {
+  final String? key = await _keyForBackup(context, ref);
   if (key == null || !context.mounted) return;
 
   // A backup of everything holds the archived ones too.
@@ -468,10 +476,7 @@ class _DriveSection extends ConsumerWidget {
   const _DriveSection();
 
   Future<void> _connect(BuildContext context, WidgetRef ref) async {
-    if (!ref.read(recoveryKeySetProvider)) {
-      await _openRecoveryKeyPage(context);
-      if (!context.mounted || !ref.read(recoveryKeySetProvider)) return;
-    }
+    if (await _keyForBackup(context, ref) == null) return;
     final bool connected = await ref.read(driveProvider.notifier).connect();
     if (!connected && context.mounted) {
       ScaffoldMessenger.of(context).say(tr('drive.failed'));
@@ -479,6 +484,7 @@ class _DriveSection extends ConsumerWidget {
   }
 
   Future<void> _backUpNow(BuildContext context, WidgetRef ref) async {
+    if (await _keyForBackup(context, ref) == null) return;
     final bool done = await ref
         .read(driveProvider.notifier)
         .backUp(interactive: true);

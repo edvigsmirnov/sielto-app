@@ -1,7 +1,8 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,15 @@ class _KeyStore extends WrappingKeyStore {
   Future<void> delete() async {}
 }
 
+/// A keyring that can be read but takes no new entries.
+class _ReadOnlyKeyring extends MapView<String, String> {
+  _ReadOnlyKeyring(super.entries);
+
+  @override
+  void operator []=(String key, String value) =>
+      throw PlatformException(code: 'locked');
+}
+
 /// Drive backups with a stored desktop sign-in.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,9 +52,12 @@ void main() {
   });
   tearDownAll(() => Kdf.cheap = false);
 
-  Future<ProviderContainer> signedIn({bool expired = false}) async {
+  Future<ProviderContainer> signedIn({
+    bool expired = false,
+    bool readOnlyKeyring = false,
+  }) async {
     final DateTime now = DateTime.now().toUtc();
-    FlutterSecureStorage.setMockInitialValues(<String, String>{
+    final Map<String, String> keyring = <String, String>{
       'drive_credentials': jsonEncode(
         AccessCredentials(
           AccessToken(
@@ -56,7 +69,12 @@ void main() {
           const <String>[],
         ).toJson(),
       ),
-    });
+    };
+    FlutterSecureStorage.setMockInitialValues(
+      readOnlyKeyring ? _ReadOnlyKeyring(keyring) : keyring,
+    );
+    // A refused sign-in stays in memory.
+    addTearDown(const DriveAuth().disconnect);
     SharedPreferences.setMockInitialValues(<String, Object>{
       'drive_email': 'edvig@example.com',
       // A backup just made keeps the daily one away.
@@ -134,4 +152,51 @@ void main() {
       expect((done.failed, done.busy), (false, false));
     });
   }
+
+  group('a renewed sign-in the keyring refuses to store', () {
+    late int renewals;
+
+    MockClient google() => MockClient((http.Request request) async {
+      if (request.url.path.endsWith('/token')) renewals++;
+      return http.Response(
+        '{"files":[],"access_token":"new","token_type":"Bearer",'
+        '"expires_in":3600}',
+        200,
+        headers: <String, String>{'content-type': 'application/json'},
+      );
+    });
+
+    setUp(() => renewals = 0);
+
+    test('serves later backups', () async {
+      final List<bool> backups = await http.runWithClient(() async {
+        final DriveController drive = (await signedIn(
+          expired: true,
+          readOnlyKeyring: true,
+        )).read(driveProvider.notifier);
+        return <bool>[
+          await drive.backUp(interactive: false),
+          await drive.backUp(interactive: false),
+        ];
+      }, google);
+
+      expect(backups, <bool>[true, true]);
+      expect(renewals, 1);
+    });
+
+    test('is gone after Drive backup is turned off', () async {
+      final http.Client? client = await http.runWithClient(() async {
+        final DriveController drive = (await signedIn(
+          expired: true,
+          readOnlyKeyring: true,
+        )).read(driveProvider.notifier);
+        await drive.backUp(interactive: false);
+        await drive.disconnect();
+        return const DriveAuth().client(interactive: false);
+      }, google);
+
+      expect(renewals, 1);
+      expect(client, isNull);
+    });
+  });
 }
