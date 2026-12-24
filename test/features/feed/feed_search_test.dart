@@ -17,11 +17,15 @@ import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/ui/bulk_button.dart';
+import 'package:sielto/domain/schedule/income_schedule.dart';
+import 'package:sielto/domain/schedule/working_days.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/dashboard/period_selector.dart';
 import 'package:sielto/features/feed/feed_filter.dart';
 import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/feed/feed_selection.dart';
+import 'package:sielto/features/periods/period_service.dart';
 
 class _FileAssetLoader extends AssetLoader {
   const _FileAssetLoader();
@@ -98,10 +102,13 @@ void main() {
         }
       });
 
+  final CalendarDate today = SpaceClock(timezone: 'UTC').today();
+
   Future<Repositories> open(
     WidgetTester tester,
-    Map<String, CalendarDate> expenses,
-  ) async {
+    Map<String, CalendarDate> expenses, {
+    BudgetMode budgetMode = BudgetMode.flow,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -116,11 +123,24 @@ void main() {
       final Space space = await repos.spaces.create(
         title: 'Household',
         spaceType: SpaceType.family,
-        budgetMode: BudgetMode.flow,
+        budgetMode: budgetMode,
         ownerId: 'user-1',
         timezone: 'UTC',
         currencyCode: 'EUR',
       );
+      if (budgetMode == BudgetMode.incomeDriven) {
+        await repos.incomeRules.createFirstAsAnchor(
+          spaceId: space.id,
+          mode: budgetMode,
+          title: 'Salary',
+          amount: Decimal.fromInt(1000),
+          schedule: FixedDateSchedule(1),
+        );
+        await PeriodService(
+          repos: repos,
+          calendar: WorkingDayCalendar.weekendsOnly(),
+        ).refresh(space, today);
+      }
       for (final MapEntry<String, CalendarDate> e in expenses.entries) {
         await repos.payments.create(
           spaceId: space.id,
@@ -137,8 +157,6 @@ void main() {
 
   ProviderContainer containerOf(WidgetTester tester) =>
       ProviderScope.containerOf(tester.element(find.byType(FeedPage)));
-
-  final CalendarDate today = SpaceClock(timezone: 'UTC').today();
 
   for (final int months in <int>[-14, 14]) {
     testWidgets('search finds an entry $months months away', (
@@ -200,6 +218,35 @@ void main() {
       filter.clear();
       await waitFor(tester, find.text('Left to spend'));
       expect(find.text('Left to spend'), findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
+  for (final (String place, Set<ControlsScreen> atBottom)
+      in <(String, Set<ControlsScreen>)>[
+        ('above the list', <ControlsScreen>{}),
+        ('at the bottom', <ControlsScreen>{ControlsScreen.feed}),
+      ]) {
+    testWidgets('a search beside missed payments hides the arrows $place', (
+      WidgetTester tester,
+    ) async {
+      await tester.runAsync(() => settings.setControlsAtBottom(atBottom));
+      await open(tester, <String, CalendarDate>{
+        'Food': today.addDays(-1),
+      }, budgetMode: BudgetMode.incomeDriven);
+      await waitFor(tester, find.text('Missed payments'));
+      expect(find.byType(PeriodSelector), findsOneWidget);
+
+      final FeedFilterController filter = containerOf(tester).read(
+        feedFilterProvider.notifier,
+      )..set(const FeedFilter(query: 'insur'));
+      await waitFor(tester, find.text('Nothing matches.'));
+      expect(find.text('Missed payments'), findsOneWidget);
+      expect(find.byType(PeriodSelector), findsNothing);
+
+      filter.clear();
+      await waitFor(tester, find.byType(PeriodSelector));
+      expect(find.byType(PeriodSelector), findsOneWidget);
       await unmount(tester);
     });
   }
