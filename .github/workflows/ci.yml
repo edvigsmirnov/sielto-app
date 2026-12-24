@@ -335,14 +335,19 @@ jobs:
           merge-multiple: true
           skip-decompress: true
 
-      # Release asset names drop the build number: GitHub rewrites "+". The rpm
-      # has it after a hyphen.
+      # The website links to releases/latest/download/<name>, so the names are
+      # the same in every release: without version and build number.
       - name: Name and checksum
         working-directory: dist
         run: |
+          version=$(echo "${GITHUB_REF_NAME#v}" | sed 's/\./\\./g')
           for f in *; do
-            n=$(echo "$f" | sed 's/+[0-9]*//; s/-[0-9]*\(\.x86_64\.rpm\)$/\1/')
-            [ "$f" = "$n" ] || mv "$f" "$n"
+            n=$(echo "$f" | sed "s/[-_]$version[+-][0-9]*//; s/\.x86_64\.rpm$/-x86_64.rpm/")
+            if [ "$f" = "$n" ]; then
+              echo "::error::$f does not contain the version ${GITHUB_REF_NAME#v}."
+              exit 1
+            fi
+            mv "$f" "$n"
           done
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
