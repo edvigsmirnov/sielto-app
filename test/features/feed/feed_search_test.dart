@@ -178,6 +178,32 @@ void main() {
     await unmount(tester);
   });
 
+  for (final (String name, CalendarDate due, int notices)
+      in <(String, CalendarDate, int)>[
+        ('nothing is overdue', today, 0),
+        ('a payment is overdue', today.addDays(-1), 1),
+      ]) {
+    testWidgets('a search hides the four figures when $name', (
+      WidgetTester tester,
+    ) async {
+      await open(tester, <String, CalendarDate>{'Food': due});
+      await waitFor(tester, find.text('Food'));
+      expect(find.text('Left to spend'), findsOneWidget);
+
+      final FeedFilterController filter = containerOf(tester).read(
+        feedFilterProvider.notifier,
+      )..set(const FeedFilter(query: 'insur'));
+      await waitFor(tester, find.text('Nothing matches.'));
+      expect(find.text('Left to spend'), findsNothing);
+      expect(find.text('Missed payments'), findsNWidgets(notices));
+
+      filter.clear();
+      await waitFor(tester, find.text('Left to spend'));
+      expect(find.text('Left to spend'), findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
   testWidgets('the button of an empty Feed opens the add menu', (
     WidgetTester tester,
   ) async {

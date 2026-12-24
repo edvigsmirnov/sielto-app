@@ -398,9 +398,13 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     );
     // The bar has to know the notice's height before it is laid out.
     final int overdueLines = textGrowth(context) > 1 ? 2 : 1;
-    final _FeedTotals? totals = table
+    final bool anyOverdue = !ref.watch(overduePaymentsProvider).isEmpty;
+    // A search covers all periods, the figures and arrows only one.
+    final bool showsPeriod = !filter.isActive;
+    final _FeedTotals? totals = table || !(showsPeriod || anyOverdue)
         ? null
         : _FeedTotals(
+            showsFigures: showsPeriod,
             source: source,
             money: money,
             oneRow: isSideways(context),
@@ -409,16 +413,18 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                       showBalanceSheet(context, ref, space: space, money: money)
                 : null,
             overdueLines: overdueLines,
-            overdueHeight: ref.watch(overduePaymentsProvider).isEmpty
-                ? 0
-                : SageSpace.sm +
+            overdueHeight: anyOverdue
+                ? SageSpace.sm +
                       OverdueChip.heightFor(
                         context,
                         MediaQuery.textScalerOf(context)
                             .clamp(maxScaleFactor: _FeedTotals.maxTextScale),
                         nameLines: overdueLines,
-                      ),
-            selector: source.byPeriod && !atBottom ? selector : null,
+                      )
+                : 0,
+            selector: showsPeriod && source.byPeriod && !atBottom
+                ? selector
+                : null,
           );
     // Fixed bars would leave a low screen no room for entries.
     final bool floats = totals != null && isLow(context);
@@ -468,7 +474,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
               ],
         bottom: floats ? null : totals,
       ),
-      bottomNavigationBar: source.byPeriod && atBottom
+      bottomNavigationBar: source.byPeriod && atBottom && (table || showsPeriod)
           ? SafeArea(top: false, child: selector)
           : null,
       floatingActionButton: chosen.isNotEmpty
@@ -1043,11 +1049,13 @@ extension on FeedSource {
       : tr(available == null ? 'income.amountUnknown' : 'feed.runsShort');
 }
 
-/// The four figures above the list, in a 2x2 grid or in one row.
+/// The four figures above the list, in a 2x2 grid or in one row, and the
+/// notice on missed payments.
 class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
   const _FeedTotals({
     required this.source,
     required this.money,
+    required this.showsFigures,
     required this.selector,
     required this.overdueLines,
     required this.overdueHeight,
@@ -1057,6 +1065,9 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
 
   final FeedSource source;
   final MoneyFormat money;
+
+  /// Without the figures only the notice on missed payments is left.
+  final bool showsFigures;
 
   /// Flow only: the balance opens its sheet, as on the Dashboard.
   final VoidCallback? onBalanceTap;
@@ -1077,10 +1088,15 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
 
   static const double _tileHeight = 58;
 
+  double get _figuresHeight {
+    if (!showsFigures) return 0;
+    return oneRow ? _tileHeight : _tileHeight * 2 + SageSpace.sm;
+  }
+
   @override
   Size get preferredSize => Size.fromHeight(
     (selector == null ? 8 : 48 + SageSpace.sm) +
-        (oneRow ? _tileHeight : _tileHeight * 2 + SageSpace.sm) +
+        _figuresHeight +
         SageSpace.md +
         overdueHeight,
   );
@@ -1107,36 +1123,37 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
                 selector,
                 const SizedBox(height: SageSpace.sm),
               ],
-              ..._tileRows(<Widget>[
-                _Tile(
-                  label: tr(source.availableLabel),
-                  text: source.availableText(money),
-                  value: source.available,
-                  money: money,
-                  highlighted: true,
-                  onTap: onBalanceTap,
-                ),
-                _Tile(
-                  label: tr(source.freeLabel),
-                  text: source.freeText(money),
-                  value: source.free,
-                  money: money,
-                  // Only "not covered" is red.
-                  valueColor: source.runsShort ? context.sage.danger : null,
-                ),
-                _Tile(
-                  label: tr('dashboard.paid'),
-                  text: money.format(source.paid),
-                  value: source.paid,
-                  money: money,
-                ),
-                _Tile(
-                  label: tr('dashboard.leftToPay'),
-                  text: money.format(source.remaining),
-                  value: source.remaining,
-                  money: money,
-                ),
-              ]),
+              if (showsFigures)
+                ..._tileRows(<Widget>[
+                  _Tile(
+                    label: tr(source.availableLabel),
+                    text: source.availableText(money),
+                    value: source.available,
+                    money: money,
+                    highlighted: true,
+                    onTap: onBalanceTap,
+                  ),
+                  _Tile(
+                    label: tr(source.freeLabel),
+                    text: source.freeText(money),
+                    value: source.free,
+                    money: money,
+                    // Only "not covered" is red.
+                    valueColor: source.runsShort ? context.sage.danger : null,
+                  ),
+                  _Tile(
+                    label: tr('dashboard.paid'),
+                    text: money.format(source.paid),
+                    value: source.paid,
+                    money: money,
+                  ),
+                  _Tile(
+                    label: tr('dashboard.leftToPay'),
+                    text: money.format(source.remaining),
+                    value: source.remaining,
+                    money: money,
+                  ),
+                ]),
               OverdueChip(
                 money: money,
                 margin: const EdgeInsets.only(top: SageSpace.sm),
