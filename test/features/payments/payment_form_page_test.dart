@@ -269,7 +269,7 @@ void main() {
     await settle(tester);
     await tap(tester, find.text('Next period'));
     await tap(tester, saveButton());
-    await tap(tester, find.text('All future'));
+    await tap(tester, find.text('This and later'));
 
     final List<Payment> rows = await stored(tester);
     expect(
@@ -296,7 +296,7 @@ void main() {
     await tester.enterText(amountField(), '35');
     await settle(tester);
     await tap(tester, saveButton());
-    await tap(tester, find.text('All future'));
+    await tap(tester, find.text('This and later'));
 
     expect(
       (await stored(tester))

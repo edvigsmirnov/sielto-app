@@ -116,7 +116,7 @@ void main() {
 
   for (final (String answer, bool staysPaid) in <(String, bool)>[
     ('Cancel', true),
-    ('Continue', false),
+    ('Mark as not paid', false),
   ]) {
     testWidgets('unmarking a mandatory expense asks first: $answer', (
       WidgetTester tester,
@@ -149,7 +149,7 @@ void main() {
       await openFeed(tester, 'Salary');
 
       await tapAndRest(tester, find.bySemanticsLabel('Mark as received'));
-      expect(find.bySemanticsLabel('Actually received on'), findsOneWidget);
+      expect(find.bySemanticsLabel('Received on'), findsOneWidget);
       await tapAndRest(tester, find.text('Save'));
       income = await repos.incomes.byId(id);
     });
@@ -191,7 +191,7 @@ void main() {
         () => find.text('Undo').hitTestable().evaluate().isNotEmpty,
         awaited: 'the message with Undo',
       );
-      expect(find.text('Deleted "Groceries"'), findsOneWidget);
+      expect(find.text('Deleted “Groceries”'), findsOneWidget);
       expect(await repos.payments.inSpace(space.id), isEmpty);
 
       await tester.tap(find.text('Undo'));

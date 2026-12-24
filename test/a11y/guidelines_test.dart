@@ -321,7 +321,7 @@ void main() {
       then: (WidgetTester t) async {
         await waitFor(t, 'Forgot PIN?');
         await tap('Forgot PIN?')(t);
-        await waitFor(t, 'Enter Recovery Key');
+        await waitFor(t, 'Enter recovery key');
       },
     ),
     'new PIN': (

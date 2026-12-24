@@ -116,7 +116,7 @@ void main() {
     reportUncaughtError(error, StackTrace.empty);
     await tester.pump();
 
-    expect(find.textContaining('Not saved. Try again'), findsOne);
+    expect(find.textContaining('Couldn’t save. Try again'), findsOne);
   });
 
   testWidgets('an error outside the database shows no message', (

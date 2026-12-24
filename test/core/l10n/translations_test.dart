@@ -153,7 +153,7 @@ void main() {
 
   test('one kind of quotation mark and apostrophe per language', () {
     final Map<String, RegExp> foreignMarks = <String, RegExp>{
-      'en': RegExp('[“”‘’«»]'),
+      'en': RegExp('["\'‘«»]'),
       'ru': RegExp('[“”‘’"]'),
     };
     final List<String> found = <String>[];

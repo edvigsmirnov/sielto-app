@@ -421,6 +421,10 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
       if (!answer.allowed) return failed(JoinResult.refused);
       // The account's user id first: cloud use under another one is refused.
       final LocalSettings settings = ref.read(localSettingsProvider);
+      await ref
+          .read(repositoriesProvider)
+          .spaces
+          .changeOwner(from: settings.userId, to: answer.userId!);
       await settings.adoptUserId(answer.userId!);
       await settings.setJoinedAccount();
       await _identity.joined();
@@ -757,7 +761,8 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
     return true;
   }, (CloudResult _) => false);
 
-  /// This account's devices, most recently seen first.
+  /// This account's devices, most recently seen first. A list without this
+  /// device means that it has been unlinked.
   Future<({CloudResult result, List<LinkedDevice> devices})> devices() =>
       _cloud(
         () async {
@@ -766,18 +771,23 @@ class SyncController extends Notifier<SyncState> with WidgetsBindingObserver {
               .from('user_devices')
               .select('device_id, display_name, last_seen')
               .order('last_seen');
-          return (
-            result: CloudResult.done,
-            devices: <LinkedDevice>[
-              for (final Map<String, dynamic> r in rows.reversed)
-                (
-                  id: r['device_id'] as String,
-                  name: r['display_name'] as String?,
-                  lastSeen: DateTime.parse(r['last_seen'] as String),
-                  current: r['device_id'] == mine,
-                ),
-            ],
-          );
+          final List<LinkedDevice> devices = <LinkedDevice>[
+            for (final Map<String, dynamic> r in rows.reversed)
+              (
+                id: r['device_id'] as String,
+                name: r['display_name'] as String?,
+                lastSeen: DateTime.parse(r['last_seen'] as String),
+                current: r['device_id'] == mine,
+              ),
+          ];
+          if (!devices.any((LinkedDevice d) => d.current)) {
+            await _unlinked();
+            return (
+              result: CloudResult.unlinked,
+              devices: const <LinkedDevice>[],
+            );
+          }
+          return (result: CloudResult.done, devices: devices);
         },
         (CloudResult result) =>
             (result: result, devices: const <LinkedDevice>[]),

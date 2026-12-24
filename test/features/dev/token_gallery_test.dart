@@ -98,14 +98,14 @@ void main() {
 
   testWidgets('plurals resolve per locale', (WidgetTester tester) async {
     await pump(tester, harness());
-    expect(find.text('1 paid expense excluded'), findsOneWidget);
-    expect(find.text('2 paid expenses excluded'), findsOneWidget);
+    expect(find.text('1 paid expense already included'), findsOneWidget);
+    expect(find.text('2 paid expenses already included'), findsOneWidget);
 
     await tester.tap(find.text('en'));
     await tester.pumpAndSettle();
     // Russian: 2 is "few", 5 is "many".
-    expect(find.text('1 оплаченный расход исключён'), findsOneWidget);
-    expect(find.text('2 оплаченных расхода исключены'), findsOneWidget);
-    expect(find.text('5 оплаченных расходов исключено'), findsOneWidget);
+    expect(find.text('1 оплаченный расход уже учтён'), findsOneWidget);
+    expect(find.text('2 оплаченных расхода уже учтены'), findsOneWidget);
+    expect(find.text('5 оплаченных расходов уже учтены'), findsOneWidget);
   });
 }

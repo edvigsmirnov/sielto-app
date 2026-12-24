@@ -170,7 +170,7 @@ void main() {
       );
       expect(find.text('€1,000.00'), findsOneWidget);
       expect(
-        find.text('set on October 14\n1 paid expense excluded'),
+        find.text('set on October 14\n1 paid expense already included'),
         findsOneWidget,
       );
       expect(find.text('In 11 days'), findsOneWidget);
@@ -254,12 +254,12 @@ void main() {
 
       expect(find.text('Left of the budget'), findsOneWidget);
       expect(find.text('€1,300.00'), findsOneWidget);
-      expect(find.text('of a €2,150.00 fund'), findsOneWidget);
+      expect(find.text('of €2,150.00'), findsOneWidget);
       expect(find.text('October 30'), findsOneWidget);
       expect(find.text('16 days left'), findsOneWidget);
       expect(amountOf(tester, 'Budget'), '€2,000.00');
       expect(amountOf(tester, 'Top-ups'), '€150.00');
-      expect(amountOf(tester, 'Fund'), '€2,150.00');
+      expect(amountOf(tester, 'Total budget'), '€2,150.00');
       expect(amountOf(tester, 'Planned'), '€850.00');
       expect(amountOf(tester, 'Paid'), '€600.00');
       expect(amountOf(tester, 'Left to pay'), '€250.00');

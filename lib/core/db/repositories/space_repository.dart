@@ -93,6 +93,12 @@ class SpaceRepository {
       (db.update(db.spaces)..where(($SpacesTable t) => t.id.equals(spaceId)))
           .write(SpacesCompanion(isArchived: Value<bool>(isArchived)));
 
+  /// Hands the Spaces owned by [from] to [to], for a device that changes its
+  /// user id. Archived ones included.
+  Future<int> changeOwner({required String from, required String to}) =>
+      (db.update(db.spaces)..where(($SpacesTable t) => t.ownerId.equals(from)))
+          .write(SpacesCompanion(ownerId: Value<String>(to)));
+
   /// Hard delete of the Space and every row that belongs to it.
   Future<void> deleteForever(String spaceId) => db.transaction(() async {
     await (db.delete(

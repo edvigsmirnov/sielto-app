@@ -128,6 +128,30 @@ void main() {
       expect(categoriesLeft.map((Category c) => c.spaceId), <String>[kept.id]);
     });
 
+    test('a new owner takes over only the Spaces of the old one', () async {
+      final Space own = await makeSpace();
+      final Space archived = await makeSpace();
+      await spaces.setArchived(archived.id, isArchived: true);
+      final Space other = await spaces.create(
+        title: 'Shared',
+        spaceType: SpaceType.family,
+        budgetMode: BudgetMode.flow,
+        ownerId: 'user-2',
+        timezone: 'Europe/Berlin',
+        currencyCode: 'EUR',
+      );
+
+      await spaces.changeOwner(from: 'user-1', to: 'user-3');
+
+      expect(
+        <String?>[
+          for (final Space s in <Space>[own, archived, other])
+            (await spaces.byId(s.id))?.ownerId,
+        ],
+        <String>['user-3', 'user-3', 'user-2'],
+      );
+    });
+
     test('setting the manual balance stamps when it was true', () async {
       final Space space = await makeSpace(mode: BudgetMode.flow);
       await spaces.setManualBalance(space.id, Decimal.fromInt(842));

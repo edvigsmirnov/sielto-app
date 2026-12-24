@@ -128,4 +128,61 @@ void main() {
     expect(await clientA.from('spaces').select(), isEmpty);
     expect(await SyncWorker(db: a, client: clientA).syncAll(), isFalse);
   }, skip: skip);
+
+  test('an unlinked device joins the same account again', () async {
+    final AppDatabase a = inMemoryDatabase();
+    final AppDatabase b = inMemoryDatabase();
+    final SupabaseClient clientA = liveClient();
+    final SupabaseClient clientB = liveClient();
+    final CloudIdentity identityA = CloudIdentity(
+      db: a,
+      client: clientA,
+      userId: const Uuid().v4(),
+    );
+    final CloudIdentity identityB = CloudIdentity(
+      db: b,
+      client: clientB,
+      userId: const Uuid().v4(),
+    );
+    addTearDown(() async {
+      await identityA.dispose();
+      await identityB.dispose();
+      await a.close();
+      await b.close();
+    });
+    await identityA.ensure();
+    await _link(clientA, clientB, identityB);
+    await clientA.rpc<void>(
+      'unlink_device',
+      params: <String, String>{'p_device_id': await identityB.deviceId()},
+    );
+    expect(await SyncWorker(db: b, client: clientB).syncAll(), isFalse);
+    await identityB.forget();
+
+    await _link(clientA, clientB, identityB);
+
+    expect(await identityB.ensure(), CloudAccess.ready);
+    expect(await SyncWorker(db: b, client: clientB).syncAll(), isTrue);
+  }, skip: skip);
+}
+
+/// Links the device of [identityB] with a code from [clientA], which allows it.
+Future<void> _link(
+  SupabaseClient clientA,
+  SupabaseClient clientB,
+  CloudIdentity identityB,
+) async {
+  final String code = await clientA.rpc<String>('create_device_link_code');
+  final SimpleKeyPair pair = await DeviceLink.newKeyPair();
+  final bool claimed = await identityB.claim(
+    code,
+    await DeviceLink.publicKeyOf(pair),
+  );
+  expect(claimed, isTrue, reason: 'the code was refused');
+  final LinkClaim? claim = await DeviceLink.waitForClaim(clientA);
+  expect(claim, isNotNull, reason: 'the claim did not arrive');
+  await DeviceLink.answer(clientA, claim!, allow: true);
+  final LinkAnswer? answer = await DeviceLink.awaitAnswer(clientB, pair);
+  expect(answer?.allowed, isTrue, reason: 'the link was not allowed');
+  await identityB.joined();
 }

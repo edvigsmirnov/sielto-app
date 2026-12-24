@@ -343,7 +343,7 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
         'storage.${to}Body',
         namedArgs: <String, String>{'title': space.title},
       ),
-      confirmLabel: tr('common.ok'),
+      confirmLabel: tr('storage.${to}Action'),
     );
     if (!confirmed || !mounted) return;
     if (!await confirmIdentity(context, ref) || !mounted) return;

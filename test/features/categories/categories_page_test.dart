@@ -222,7 +222,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
     await settle(tester);
 
-    expect(find.text('Move entries to…'), findsOneWidget);
+    expect(find.text('Move expenses to…'), findsOneWidget);
     expect(find.text('Food'), findsNWidgets(2), reason: 'the row and title');
     await unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));

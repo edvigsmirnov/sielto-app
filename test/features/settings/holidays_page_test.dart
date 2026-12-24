@@ -145,7 +145,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete'));
     await settle(tester);
     expect(find.text('Company day'), findsNothing);
-    expect(find.text('Deleted "Company day"'), findsOneWidget);
+    expect(find.text('Deleted “Company day”'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await settle(tester);

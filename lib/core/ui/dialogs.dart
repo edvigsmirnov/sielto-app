@@ -30,7 +30,14 @@ class SageDialog extends StatelessWidget {
       scrollable: true,
       title: title == null
           ? null
-          : Text(title!, textAlign: TextAlign.center, style: text.titleMedium),
+          : SizedBox(
+              width: _width,
+              child: Text(
+                title!,
+                textAlign: TextAlign.center,
+                style: text.titleMedium,
+              ),
+            ),
       contentPadding: EdgeInsets.fromLTRB(
         _padding,
         SageSpace.gutter,
@@ -165,7 +172,12 @@ Future<bool> confirmMandatory(BuildContext context, MandatoryChange change) =>
       context,
       title: tr('payment.mandatoryConfirmTitle'),
       body: tr('payment.mandatoryConfirm.${change.name}'),
-      confirmLabel: tr('common.continue'),
+      confirmLabel: tr(switch (change) {
+        MandatoryChange.move => 'common.move',
+        MandatoryChange.unpay => 'feed.bulk.unmark.paid',
+        MandatoryChange.delete => 'common.delete',
+      }),
+      isDestructive: change == MandatoryChange.delete,
     );
 
 extension Say on ScaffoldMessengerState {

@@ -76,7 +76,7 @@ void main() {
     labels: <String, MemberLabel>{},
   );
   const String limitHint = 'How many people';
-  const String noNetwork = "Can't reach the cloud";
+  const String noNetwork = 'Can’t reach the cloud';
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();

@@ -11,6 +11,7 @@ import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/devices/add_device_page.dart';
+import 'package:sielto/features/devices/join_page.dart';
 import 'package:sielto/features/security/security_page.dart';
 import 'package:sielto/features/sync/cloud_body.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
@@ -92,6 +93,11 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
     if (mounted) _load();
   }
 
+  Future<void> _linkAgain() async {
+    await pushPage<void>(context, const JoinPage());
+    if (mounted) _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
@@ -105,6 +111,10 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
       body: CloudBody(
         result: loaded?.result,
         onRetry: _load,
+        unlinkedAction: FilledButton(
+          onPressed: _linkAgain,
+          child: Text(tr('devices.joinTitle')),
+        ),
         builder: (BuildContext context) {
           final List<LinkedDevice> devices = loaded!.devices;
           return ListView(

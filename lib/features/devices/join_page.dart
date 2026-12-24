@@ -10,7 +10,8 @@ import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/sync/codes.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
-/// A fresh install joins an existing account with a code from another device.
+/// A fresh install or an unlinked device joins an account with a code from
+/// another device.
 class JoinPage extends ConsumerStatefulWidget {
   const JoinPage({super.key});
 
@@ -48,10 +49,13 @@ class _JoinPageState extends ConsumerState<JoinPage> {
       return;
     }
 
+    // A key already set here stays: this device's backups open with it.
     final String? recoveryKey = joined.recoveryKey;
-    if (recoveryKey != null) {
+    if (recoveryKey != null && !ref.read(recoveryKeySetProvider)) {
       await ref.read(recoveryKeySetProvider.notifier).set(recoveryKey);
     }
+    if (!mounted) return;
+    final bool keyMissing = !ref.read(recoveryKeySetProvider);
     await ref.read(syncProvider.notifier).syncNow();
     if (!mounted) return;
     // The main screens are already underneath once a Space has arrived.
@@ -62,7 +66,7 @@ class _JoinPageState extends ConsumerState<JoinPage> {
     if (hasSpaces) {
       final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      if (recoveryKey == null) {
+      if (keyMissing) {
         messenger.say(tr('devices.keyLater'));
       }
       return;
@@ -71,7 +75,7 @@ class _JoinPageState extends ConsumerState<JoinPage> {
       _busy = false;
       _done = <String>[
         tr('devices.noSpaces'),
-        if (recoveryKey == null) tr('devices.keyLater'),
+        if (keyMissing) tr('devices.keyLater'),
       ];
     });
   }

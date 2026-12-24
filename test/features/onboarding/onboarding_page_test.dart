@@ -180,12 +180,12 @@ void main() {
     await openFirstStep(tester);
     await tapText(tester, 'Next');
     await tapText(tester, 'Skip');
-    await tapText(tester, 'Skip (set up later)');
+    await tapText(tester, 'Skip for now');
     await tester.enterText(find.byType(TextField), 'Household');
     await tapText(tester, 'Regular income');
     await goBack(tester);
     expect(find.text('Household'), findsNothing);
-    await tapText(tester, 'Skip (set up later)');
+    await tapText(tester, 'Skip for now');
 
     expect(find.text('Household'), findsOneWidget);
     final SageCard mode = tester.widget(

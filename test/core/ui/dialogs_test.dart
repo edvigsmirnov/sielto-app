@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
+import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 
@@ -33,6 +34,76 @@ void main() {
       ),
     );
   }
+
+  for (final (MandatoryChange change, String label)
+      in <(MandatoryChange, String)>[
+        (MandatoryChange.move, 'common.move'),
+        (MandatoryChange.unpay, 'feed.bulk.unmark.paid'),
+        (MandatoryChange.delete, 'common.delete'),
+      ]) {
+    testWidgets('a mandatory payment is confirmed with $label', (
+      WidgetTester tester,
+    ) async {
+      await pumpHost(tester);
+      bool? confirmed;
+      confirmMandatory(
+        context,
+        change,
+      ).then((bool answer) => confirmed = answer).ignore();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+
+      expect(confirmed, isTrue);
+    });
+  }
+
+  for (final (MandatoryChange change, String label, Color color)
+      in <(MandatoryChange, String, Color)>[
+        (MandatoryChange.move, 'common.move', SageColors.light.accentOn),
+        (
+          MandatoryChange.unpay,
+          'feed.bulk.unmark.paid',
+          SageColors.light.accentOn,
+        ),
+        (MandatoryChange.delete, 'common.delete', SageColors.light.danger),
+      ]) {
+    testWidgets('$label has its colour in the mandatory question', (
+      WidgetTester tester,
+    ) async {
+      await pumpHost(tester);
+
+      confirmMandatory(context, change).ignore();
+      await tester.pumpAndSettle();
+
+      expect(
+        DefaultTextStyle.of(tester.element(find.text(label))).style.color,
+        color,
+      );
+    });
+  }
+
+  testWidgets('a long title wraps instead of widening the question', (
+    WidgetTester tester,
+  ) async {
+    await pumpHost(tester, size: const Size(1600, 1000));
+
+    confirmDialog(
+      context,
+      title: List<String>.filled(12, 'title').join(' '),
+      body: 'Body',
+      confirmLabel: 'Confirm',
+    ).ignore();
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(find.byType(ChoiceGrid)).width, 400);
+    expect(
+      tester.getCenter(find.byType(ChoiceGrid)).dx,
+      tester.getCenter(find.text('Body')).dx,
+    );
+    expect(tester.getCenter(find.byType(ChoiceGrid)).dx, 800);
+  });
 
   final String longBody = List<String>.filled(
     40,

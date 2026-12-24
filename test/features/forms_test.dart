@@ -150,7 +150,7 @@ void main() {
               openPaymentForm(context, date: CalendarDate(2026, 10, 20)),
         );
 
-        await tester.enterText(textField('Title'), 'Rent');
+        await tester.enterText(textField('Name'), 'Rent');
         await tester.enterText(textField('Amount'), '1234.50');
         await tapAndRest(tester, find.text('No category'));
         await tapAndRest(tester, find.text('Bills'));
@@ -202,7 +202,7 @@ void main() {
           (BuildContext context) =>
               openPaymentForm(context, paymentId: before.id),
         );
-        expect(inField('Title', find.text('Groceries')), findsOneWidget);
+        expect(inField('Name', find.text('Groceries')), findsOneWidget);
         expect(inField('Amount', find.text('22.50')), findsOneWidget);
         expect(inField('Date', find.text('October 15')), findsOneWidget);
         expect(inField('Category', find.text('Food')), findsOneWidget);
@@ -268,7 +268,7 @@ void main() {
               openIncomeForm(context, date: CalendarDate(2026, 10, 13)),
         );
 
-        await tester.enterText(textField('Title'), 'Freelance');
+        await tester.enterText(textField('Name'), 'Freelance');
         await tester.enterText(textField('Amount'), '800');
         await tester.enterText(textField('Note'), 'Logo');
         await tapAndRest(tester, find.text('Already received'));
@@ -294,7 +294,7 @@ void main() {
         await createSpace();
         await openForm(tester, openIncomeForm);
 
-        await tester.enterText(textField('Title'), 'Salary');
+        await tester.enterText(textField('Name'), 'Salary');
         await tester.enterText(textField('Amount'), '2000');
         await tapAndRest(tester, find.text('Make it regular'));
         await tapAndRest(
@@ -335,7 +335,7 @@ void main() {
           (BuildContext context) =>
               openIncomeForm(context, incomeId: before.id),
         );
-        expect(inField('Title', find.text('Freelance')), findsOneWidget);
+        expect(inField('Name', find.text('Freelance')), findsOneWidget);
         expect(inField('Expected on', find.text('October 20')), findsOneWidget);
         expect(inField('Note', find.text('Logo')), findsOneWidget);
 

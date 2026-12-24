@@ -123,8 +123,8 @@ void main() {
         ),
       );
 
-      expect(find.text('Restore from backup'), shown);
-      expect(find.text('Enter Recovery Key'), findsOneWidget);
+      expect(find.text('Restore from a backup'), shown);
+      expect(find.text('Enter recovery key'), findsOneWidget);
 
       await unmount(tester);
     });

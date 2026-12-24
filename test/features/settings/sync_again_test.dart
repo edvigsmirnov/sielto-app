@@ -146,7 +146,7 @@ void main() {
 
   for (final (CloudResult result, String message) in <(CloudResult, String)>[
     (CloudResult.done, 'Sent. Open Sielto on the other device today'),
-    (CloudResult.noNetwork, "Can't reach the cloud"),
+    (CloudResult.noNetwork, 'Can’t reach the cloud'),
   ]) {
     testWidgets('waits for the cloud, then tells about ${result.name}', (
       WidgetTester tester,

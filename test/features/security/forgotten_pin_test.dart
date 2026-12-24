@@ -142,7 +142,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await pumpUntilIdle(tester);
 
-      expect(find.text('Enter Recovery Key'), findsOneWidget);
+      expect(find.text('Enter recovery key'), findsOneWidget);
     });
 
     await unmount(tester);
@@ -208,7 +208,7 @@ void main() {
       await enterRecoveryKey(
         tester,
         'wrong horse',
-        awaited: 'This is not the Recovery Key',
+        awaited: 'Wrong recovery key',
       );
 
       expect(find.text('Choose a PIN, 4 to 6 digits'), findsNothing);
@@ -228,12 +228,12 @@ void main() {
       await enterRecoveryKey(
         tester,
         'wrong horse',
-        awaited: 'This is not the Recovery Key',
+        awaited: 'Wrong recovery key',
       );
 
       await tapText(tester, 'Cancel');
 
-      expect(find.text('Enter Recovery Key'), findsNothing);
+      expect(find.text('Enter recovery key'), findsNothing);
       expect(find.text('Choose a PIN, 4 to 6 digits'), findsNothing);
       expect(find.text('Enter your PIN'), findsOneWidget);
     });
@@ -333,7 +333,7 @@ void main() {
       await pumpUntilIdle(tester);
     });
 
-    expect(find.text('Enter Recovery Key'), findsOneWidget);
+    expect(find.text('Enter recovery key'), findsOneWidget);
     await unmount(tester);
   });
 
@@ -399,7 +399,7 @@ void main() {
       await chooseNewPin(tester);
       await pumpUntil(
         tester,
-        () => find.textContaining('Not saved.').evaluate().isNotEmpty,
+        () => find.textContaining('Couldn’t save.').evaluate().isNotEmpty,
         awaited: 'the message',
       );
 
