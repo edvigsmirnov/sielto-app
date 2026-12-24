@@ -159,6 +159,8 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
               ),
             Flexible(
               child: ListView.separated(
+                // Leaves a drag to the page where all its rows fit.
+                primary: false,
                 shrinkWrap: true,
                 itemCount: shown.length,
                 separatorBuilder: (BuildContext _, int _) => const Hairline(),

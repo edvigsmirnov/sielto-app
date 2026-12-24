@@ -396,6 +396,8 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     final Widget selector = PeriodSelector(
       onJump: (BudgetPeriod p) => _scrollToPeriod(p),
     );
+    // The bar has to know the notice's height before it is laid out.
+    final int overdueLines = textGrowth(context) > 1 ? 2 : 1;
     final _FeedTotals? totals = table
         ? null
         : _FeedTotals(
@@ -406,7 +408,16 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 ? () =>
                       showBalanceSheet(context, ref, space: space, money: money)
                 : null,
-            hasOverdue: !ref.watch(overduePaymentsProvider).isEmpty,
+            overdueLines: overdueLines,
+            overdueHeight: ref.watch(overduePaymentsProvider).isEmpty
+                ? 0
+                : SageSpace.sm +
+                      OverdueChip.heightFor(
+                        context,
+                        MediaQuery.textScalerOf(context)
+                            .clamp(maxScaleFactor: _FeedTotals.maxTextScale),
+                        nameLines: overdueLines,
+                      ),
             selector: source.byPeriod && !atBottom ? selector : null,
           );
     // Fixed bars would leave a low screen no room for entries.
@@ -559,6 +570,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 child: _tableCard(
                   table: table,
                   header: items.isNotEmpty,
+                  selecting: selection.isActive,
                   fitWidth: (FeedColumn c) => _fitWidth(
                     c,
                     categories: categories.value ?? const <String, Category>{},
@@ -746,6 +758,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   Widget _tableCard({
     required bool table,
     required bool header,
+    required bool selecting,
     required double Function(FeedColumn c) fitWidth,
     required Widget child,
   }) {
@@ -770,9 +783,11 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           children: <Widget>[
             if (header) FeedTableHeader(fitWidth: fitWidth),
             Expanded(child: child),
+            // Its keys do nothing while entries are selected.
             if (desktopInput &&
                 header &&
-                box.maxHeight > MediaQuery.textScalerOf(context).scale(200))
+                !selecting &&
+                box.maxHeight > 200 * textGrowth(context))
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -1043,7 +1058,8 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
     required this.source,
     required this.money,
     required this.selector,
-    required this.hasOverdue,
+    required this.overdueLines,
+    required this.overdueHeight,
     required this.oneRow,
     this.onBalanceTap,
   });
@@ -1056,27 +1072,32 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
 
   final Widget? selector;
 
-  /// The bar declares its height before the chip builds.
-  final bool hasOverdue;
+  /// The most lines of the overdue notice's name.
+  final int overdueLines;
+
+  /// What the overdue notice takes with its margin, 0 without one: the bar
+  /// declares its height before the notice builds.
+  final double overdueHeight;
+
+  /// The bar declares its height up front, so its text grows only so far.
+  static const double maxTextScale = 1.3;
 
   final bool oneRow;
 
   static const double _tileHeight = 58;
-  static const double _chipHeight = 56;
 
   @override
   Size get preferredSize => Size.fromHeight(
     (selector == null ? 8 : 48 + SageSpace.sm) +
         (oneRow ? _tileHeight : _tileHeight * 2 + SageSpace.sm) +
         SageSpace.md +
-        (hasOverdue ? _chipHeight : 0),
+        overdueHeight,
   );
 
   @override
   Widget build(BuildContext context) {
-    // The bar declares its height up front, so its text grows only so far.
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
+      maxScaleFactor: maxTextScale,
       child: Readable(
         maxWidth: ShellLayout.of(context) == ShellMode.phone
             ? Readable.feed
@@ -1128,6 +1149,7 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
               OverdueChip(
                 money: money,
                 margin: const EdgeInsets.only(top: SageSpace.sm),
+                nameLines: overdueLines,
               ),
             ],
           ),
@@ -1300,7 +1322,7 @@ class _DayHeader extends StatelessWidget {
           isToday
               ? tr('feed.today')
               : dates.dayMonth(header.date, reference: today) + note,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: text.labelMedium?.copyWith(
             color: isToday ? sage.accentStrong : sage.inkLabel,
@@ -1366,7 +1388,11 @@ class _SelectionBar extends StatelessWidget {
         Expanded(
           child: Text(
             count == 0
-                ? tr('feed.bulk.selectHint')
+                ? tr(
+                    desktopInput
+                        ? 'feed.bulk.selectHintDesktop'
+                        : 'feed.bulk.selectHint',
+                  )
                 : tr(
                     'feed.bulk.selected',
                     namedArgs: <String, String>{'count': '$count'},
@@ -1575,16 +1601,16 @@ class _TableToolbar extends StatelessWidget {
       ],
     );
 
-    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double growth = textGrowth(context);
     return Padding(
       padding: const EdgeInsets.all(SageSpace.md),
       child: LayoutBuilder(
         builder: (BuildContext _, BoxConstraints box) {
-          if (figures && box.maxWidth >= scaler.scale(_oneRowWidth)) {
+          if (figures && box.maxWidth >= _oneRowWidth * growth) {
             return figuresBetweenButtons;
           }
           final Widget row = buttons(
-            labelled: box.maxWidth >= scaler.scale(_labelledWidth),
+            labelled: box.maxWidth >= _labelledWidth * growth,
           );
           if (!figures) return row;
           return Column(

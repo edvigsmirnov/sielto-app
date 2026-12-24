@@ -98,8 +98,9 @@ class MonthView extends StatelessWidget {
   /// size.
   static double minHeight(BuildContext context) {
     final TextStyle? names = Theme.of(context).textTheme.labelSmall;
-    final double line = MediaQuery.textScalerOf(context)
-        .scale((names?.fontSize ?? 11) * (names?.height ?? 1.5));
+    final double line =
+        MediaQuery.textScalerOf(context).scale(names?.fontSize ?? 11) *
+        (names?.height ?? 1.5);
     return line +
         SageSpace.xs +
         monthGridDays ~/

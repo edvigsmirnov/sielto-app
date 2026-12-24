@@ -158,7 +158,7 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
       isDirty: () => _hasEdits,
       child: Scaffold(
         backgroundColor: context.sage.surface,
-        appBar: sageAppBar(context, title: Text(tr('income.editRule'))),
+        appBar: sageAppBar(context, title: Text(tr('income.ruleTitle'))),
         bottomNavigationBar: FormActionBar(
           child: FilledButton(
             onPressed: _isValid ? _save : null,

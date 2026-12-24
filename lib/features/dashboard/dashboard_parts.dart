@@ -503,7 +503,9 @@ class AnalyticsLink extends StatelessWidget {
     child: TextButton(
       onPressed: () => AnalyticsPage.open(context),
       child: Text(
-        '${tr('analytics.open')} \u2192',
+        // A no-break space keeps the arrow with the last word.
+        '${tr('analytics.open')}\u00a0\u2192',
+        textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodyLarge
             ?.copyWith(color: context.sage.accentStrong),
       ),

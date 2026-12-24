@@ -20,8 +20,7 @@ import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/sync/refused_mark.dart';
 
 /// How much the Feed's fixed extents grow with the reader's text size.
-double feedGrowth(BuildContext context) =>
-    math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
+double feedGrowth(BuildContext context) => math.max(1, textGrowth(context));
 
 /// Row height per density. A row's content always fits it: the Feed finds a
 /// day by adding these up.

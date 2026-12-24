@@ -237,6 +237,10 @@ class ColumnRoutes extends NavigatorObserver with ChangeNotifier {
   /// Whether a page is open over the column's own screen.
   final ValueNotifier<bool> hasPages = ValueNotifier<bool>(false);
 
+  /// Called after the frame in which a page opened over the column's own
+  /// screen.
+  VoidCallback? onOpened;
+
   // After the frame: the navigator reports while it builds.
   void _count() => WidgetsBinding.instance.addPostFrameCallback(
     (_) => hasPages.value =
@@ -253,9 +257,10 @@ class ColumnRoutes extends NavigatorObserver with ChangeNotifier {
     if (previousRoute != null && !previousRoute.isFirst) {
       _remember(previousRoute);
     }
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _other?._close(_titleOf(route)),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _other?._close(_titleOf(route));
+      if (previousRoute != null) onOpened?.call();
+    });
   }
 
   ColumnRoutes? _other;

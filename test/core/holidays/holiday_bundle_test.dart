@@ -59,6 +59,24 @@ void main() {
     }
   });
 
+  for (final (String country, String language, List<String> newYear)
+      in <(String, String, List<String>)>[
+        ('DE', 'en', <String>["New Year's Day", 'Neujahr']),
+        ('DE', 'ru', <String>["New Year's Day", 'Neujahr']),
+        ('DE', 'de', <String>['Neujahr']),
+        ('CH', 'de', <String>['Neujahr']),
+        ('RU', 'ru', <String>['Новый год']),
+        ('RU', 'de', <String>["New Year's Day", 'Новый год']),
+      ]) {
+    test('holidays of $country for a reader of "$language"', () async {
+      final Map<CalendarDate, List<String>> names = await bundle.namesFor(
+        country,
+        language: language,
+      );
+      expect(names[const CalendarDate(2026, 1, 1)], newYear);
+    });
+  }
+
   test('the days are those of the year asked for', () async {
     final List<CalendarDate> germany = (await bundle.datesFor('DE', 2026))!;
     expect(germany.map((CalendarDate d) => d.year).toSet(), <int>{2026});

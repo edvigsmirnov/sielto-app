@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:decimal/decimal.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -63,12 +65,36 @@ final Provider<OverdueSummary> overduePaymentsProvider =
 
 /// Total owed late, opening [OverduePage]. Draws nothing when empty.
 class OverdueChip extends ConsumerWidget {
-  const OverdueChip({required this.money, this.margin, super.key});
+  const OverdueChip({
+    required this.money,
+    this.margin,
+    this.nameLines = 2,
+    super.key,
+  });
 
   final MoneyFormat money;
 
   /// Applied only when the chip shows.
   final EdgeInsets? margin;
+
+  /// The most lines its name takes.
+  final int nameLines;
+
+  /// Its height without [margin] when the name takes [nameLines] lines.
+  static double heightFor(
+    BuildContext context,
+    TextScaler scaler, {
+    required int nameLines,
+  }) {
+    final TextStyle? name = Theme.of(context).textTheme.bodyMedium;
+    final double line =
+        scaler.scale(name?.fontSize ?? 14) * (name?.height ?? 1.5);
+    const double borders = 2;
+    return math.max(
+      kMinInteractiveDimension,
+      nameLines * line + 2 * SageSpace.sm + borders,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,7 +127,7 @@ class OverdueChip extends ConsumerWidget {
               Expanded(
                 child: Text(
                   tr('overdue.title'),
-                  maxLines: 1,
+                  maxLines: nameLines,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: sage.danger),

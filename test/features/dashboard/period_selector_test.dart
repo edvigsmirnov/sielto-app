@@ -88,6 +88,19 @@ void main() {
     });
   }
 
+  testWidgets('the label shows the first and the last day of the period', (
+    WidgetTester tester,
+  ) async {
+    final BudgetPeriod period = periodOf('p1', const CalendarDate(2026, 9, 5));
+    await pumpSelector(
+      tester,
+      periods: <BudgetPeriod>[period],
+      selected: period,
+    );
+
+    expect(find.text('September 5 – October 4'), findsOneWidget);
+  });
+
   testWidgets('as a bottom bar it stays short and leaves the body its room', (
     WidgetTester tester,
   ) async {

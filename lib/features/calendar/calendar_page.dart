@@ -645,7 +645,7 @@ class _DayPane extends ConsumerWidget {
                 ),
               ),
               // With large text a labelled button leaves the date no width.
-              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(300))
+              if (box.maxWidth < 300 * textGrowth(context))
                 IconButton(
                   onPressed: add,
                   icon: const Icon(Icons.add, size: 18),
@@ -886,7 +886,9 @@ class _DayBody extends ConsumerWidget {
       density: ref.watch(feedDensityProvider),
       money: money,
       isFrozen: ref.watch(freezeLookupProvider).isFrozen,
-      dayOff: ref.watch(dayOffNamesProvider(day)),
+      dayOff: ref.watch(
+        dayOffNamesProvider((day: day, language: context.locale.languageCode)),
+      ),
       deadline: ref.watch(dayDeadlineProvider(day)),
       onEdit: (FeedRecord r) => editRecord(context, r),
       onTogglePaid: (FeedRecord r) => togglePaid(context, ref, r),

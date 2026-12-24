@@ -12,6 +12,7 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/category_colors.dart';
 import 'package:sielto/features/categories/category_title.dart';
 import 'package:sielto/features/feed/feed_model.dart';
+import 'package:sielto/features/feed/feed_row.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
 enum FeedKind { all, mandatory, variable, income }
@@ -440,7 +441,13 @@ class _FilterSheet extends ConsumerWidget {
                 const SizedBox(height: SageSpace.sm),
                 LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints box) {
-                    final int perRow = box.maxWidth >= 640 ? 4 : 2;
+                    final int perRow = switch (box.maxWidth) {
+                      >= 640 => 4,
+                      final double width
+                          when width >= 300 * feedGrowth(context) =>
+                        2,
+                      _ => 1,
+                    };
                     return Wrap(
                       spacing: SageSpace.sm,
                       runSpacing: SageSpace.sm,

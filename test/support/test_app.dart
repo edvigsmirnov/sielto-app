@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -166,6 +166,12 @@ String? holdHintOf(WidgetTester tester, Finder target) {
       .map((CustomSemanticsAction a) => a.hint)
       .firstOrNull;
 }
+
+/// The drawn paragraph of the one text at [text].
+RenderParagraph paragraphOf(WidgetTester tester, Finder text) =>
+    tester.renderObject<RenderParagraph>(
+      find.descendant(of: text, matching: find.byType(RichText)),
+    );
 
 /// Ends a test that shows database streams. Disposing the scope posts drift's
 /// cancellation timers; the last pump lets them fire before the timer check.

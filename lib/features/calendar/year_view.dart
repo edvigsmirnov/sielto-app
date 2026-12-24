@@ -121,13 +121,14 @@ class _MonthCard extends StatelessWidget {
     // The figures take the line height of the body text around them.
     final double figureLine = text.bodyMedium?.height ?? 1.5;
     final double name =
-        (text.labelLarge?.fontSize ?? 14) * (text.labelLarge?.height ?? 1.5);
+        scaler.scale(text.labelLarge?.fontSize ?? 14) *
+        (text.labelLarge?.height ?? 1.5);
     return 2 * (SageSpace.sm + 1.5) +
-        scaler.scale(name) +
+        name +
         SageSpace.xs +
-        2 * scaler.scale(_Line.plainSize * figureLine) +
+        2 * scaler.scale(_Line.plainSize) * figureLine +
         2 +
-        scaler.scale(_Line.emphasisedSize * figureLine);
+        scaler.scale(_Line.emphasisedSize) * figureLine;
   }
 
   @override

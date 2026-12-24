@@ -117,9 +117,9 @@ class PeriodSelector extends ConsumerWidget {
   }
 
   String _label(BudgetPeriod period, DateLabels dates, CalendarDate today) {
-    final String start = dates.dayMonth(period.startDate, reference: today);
     final CalendarDate? end = period.endDate;
-    if (end == null) return start;
-    return '$start — ${dates.dayMonth(end, reference: today)}';
+    return end == null
+        ? dates.dayMonth(period.startDate, reference: today)
+        : dates.range(period.startDate, end, reference: today);
   }
 }

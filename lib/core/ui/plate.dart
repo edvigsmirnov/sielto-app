@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/layout.dart';
 
 /// A closable note at the top of the Dashboard. With [onTap] it opens
 /// something; [action] is a button beside the close one, or under the text
@@ -67,8 +68,7 @@ class Plate extends StatelessWidget {
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) {
             // With large text the button leaves the note no width beside it.
-            final bool actionBelow =
-                box.maxWidth < MediaQuery.textScalerOf(context).scale(280);
+            final bool actionBelow = box.maxWidth < 280 * textGrowth(context);
             return Row(
               children: <Widget>[
                 Expanded(

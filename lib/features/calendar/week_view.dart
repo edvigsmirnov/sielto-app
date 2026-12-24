@@ -50,7 +50,7 @@ class WeekView extends StatelessWidget {
     final TextTheme text = Theme.of(context).textTheme;
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     double line(TextStyle? style) =>
-        scaler.scale((style?.fontSize ?? 14) * (style?.height ?? 1.5));
+        scaler.scale(style?.fontSize ?? 14) * (style?.height ?? 1.5);
     final double row =
         2 * SageSpace.md + line(text.bodyLarge) + 2 + line(text.bodySmall);
     return 7 * row + 6 * SageSpace.sm + SageSpace.lg;

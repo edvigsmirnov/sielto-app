@@ -124,9 +124,7 @@ class _GrainPickerState extends State<_GrainPicker> {
                 children: <Widget>[
                   for (final CalendarDate monday in _weeksOf(_page))
                     _Choice(
-                      label:
-                          '${dates.dayMonth(monday)} – '
-                          '${dates.dayMonth(monday.addDays(6))}',
+                      label: dates.range(monday, monday.addDays(6)),
                       isSelected: widget.selected.startOfWeek == monday,
                       onTap: () => Navigator.of(context).pop(monday),
                     ),
@@ -210,6 +208,7 @@ class _Choice extends StatelessWidget {
               child: Center(
                 child: Text(
                   label,
+                  textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: isSelected ? sage.accentOn : sage.ink),
                 ),

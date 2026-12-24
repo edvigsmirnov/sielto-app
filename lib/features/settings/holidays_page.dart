@@ -183,9 +183,9 @@ typedef _YearHolidays = ({
 
 /// Names are bundled; fetched years have none. Reruns after a fetch.
 final _yearHolidaysProvider = FutureProvider.autoDispose
-    .family<_YearHolidays, ({String country, int year})>((
+    .family<_YearHolidays, ({String country, String language, int year})>((
       Ref ref,
-      ({String country, int year}) key,
+      ({String country, String language, int year}) key,
     ) async {
       ref.watch(resolvedCalendarProvider);
       return (
@@ -196,7 +196,10 @@ final _yearHolidaysProvider = FutureProvider.autoDispose
               cacheKey(key.country, ref.watch(holidayRegionProvider)),
               key.year,
             ),
-        names: await const HolidayBundle().namesFor(key.country),
+        names: await const HolidayBundle().namesFor(
+          key.country,
+          language: key.language,
+        ),
       );
     });
 
@@ -264,7 +267,11 @@ class _PublicHolidays extends ConsumerWidget {
     );
 
     final AsyncValue<_YearHolidays> loaded = ref.watch(
-      _yearHolidaysProvider((country: country!, year: year)),
+      _yearHolidaysProvider((
+        country: country!,
+        language: context.locale.languageCode,
+        year: year,
+      )),
     );
     if (refresh.isLoading || !loaded.hasValue) {
       return const Padding(
@@ -296,7 +303,6 @@ class _PublicHolidays extends ConsumerWidget {
               size: 20,
               color: context.sage.inkLabel,
             ),
-            // English name, then the local one where different.
             title: Text(names[day]?.firstOrNull ?? tr('calendar.holiday')),
             subtitle: Text(
               <String>[

@@ -18,6 +18,7 @@ import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/calendar/calendar_cell.dart';
@@ -25,6 +26,7 @@ import 'package:sielto/features/calendar/calendar_page.dart';
 import 'package:sielto/features/calendar/calendar_scope.dart';
 import 'package:sielto/features/calendar/day_view.dart';
 import 'package:sielto/features/calendar/month_view.dart';
+import 'package:sielto/features/calendar/week_view.dart';
 import 'package:sielto/features/calendar/year_view.dart';
 import 'package:sielto/features/shell/shell_tab.dart';
 
@@ -79,7 +81,7 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness({double textScale = 1}) => EasyLocalization(
+  Widget harness({double textScale = 1, ShellMode? mode}) => EasyLocalization(
     supportedLocales: AppLocales.supported,
     path: AppLocales.path,
     fallbackLocale: AppLocales.fallback,
@@ -108,7 +110,10 @@ void main() {
             builder: (BuildContext context, WidgetRef ref, Widget? _) =>
                 ref.watch(currentSpaceProvider) == null
                 ? const SizedBox.shrink()
-                : const CalendarPage(),
+                : ShellLayout(
+                    mode: mode ?? ShellLayout.of(context),
+                    child: const CalendarPage(),
+                  ),
           ),
         ),
       ),
@@ -134,6 +139,7 @@ void main() {
     Size size,
     CalendarView view, {
     double textScale = 1,
+    ShellMode? mode,
   }) async {
     tester.view
       ..physicalSize = size
@@ -142,7 +148,7 @@ void main() {
     // After a failed expectation too, else closing the database hangs.
     addTearDown(() => unmount(tester));
     await tester.runAsync(
-      () => tester.pumpWidget(harness(textScale: textScale)),
+      () => tester.pumpWidget(harness(textScale: textScale, mode: mode)),
     );
     await settle(tester);
     final ProviderContainer container = ProviderScope.containerOf(
@@ -485,6 +491,89 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(AlertDialog), findsNothing);
+      await unmount(tester);
+    });
+  }
+
+  testWidgets('the week list names a week as the title does', (
+    WidgetTester tester,
+  ) async {
+    await openCalendar(tester, phone, CalendarView.week);
+    await tester.tap(find.text('August 10 – 16'));
+    await settle(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('August 10 – 16'),
+      ),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('a week on two lines of the week list is centred', (
+    WidgetTester tester,
+  ) async {
+    await openCalendar(tester, phone, CalendarView.week, textScale: 2);
+    await tester.tap(find.text('August 10 – 16'));
+    await settle(tester);
+
+    final RenderParagraph week = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('August 10 – 16', findRichText: true),
+      ),
+    );
+    final List<TextBox> lines = week.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 14),
+    );
+    expect(lines.length, greaterThan(1), reason: 'the text wraps');
+    expect(
+      lines.last.toRect().center.dx,
+      moreOrLessEquals(week.size.width / 2, epsilon: 1),
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('the week above its day pane shows all seven days', (
+    WidgetTester tester,
+  ) async {
+    await openCalendar(
+      tester,
+      const Size(700, 1600),
+      CalendarView.week,
+      mode: ShellMode.columns,
+    );
+
+    final ScrollableState week = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(WeekView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(week.position.maxScrollExtent, 0);
+    await unmount(tester);
+  });
+
+  for (final (double textScale, bool hasWords) in <(double, bool)>[
+    (1, true),
+    (2, false),
+  ]) {
+    testWidgets('the add button beside the date of the day pane '
+        '${hasWords ? 'has its word' : 'is an icon'} at text scale '
+        '$textScale', (WidgetTester tester) async {
+      await openCalendar(
+        tester,
+        desktop,
+        CalendarView.month,
+        textScale: textScale,
+      );
+
+      expect(find.byIcon(Icons.add), findsOneWidget);
+      expect(find.text('Add'), hasWords ? findsOneWidget : findsNothing);
       await unmount(tester);
     });
   }

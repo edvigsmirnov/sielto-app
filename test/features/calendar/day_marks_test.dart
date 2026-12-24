@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/schedule/working_days.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
@@ -68,4 +69,38 @@ void main() {
       expect(marks[newYear].isHoliday, isTrue);
     },
   );
+
+  for (final (String language, List<String> names) in <(String, List<String>)>[
+    ('en', <String>["New Year's Day", 'Neujahr']),
+    ('de', <String>['Neujahr']),
+  ]) {
+    test('a German holiday is named for a reader of "$language"', () async {
+      const CalendarDate newYear = CalendarDate(2026, 1, 1);
+      final ProviderContainer container = ProviderContainer(
+        overrides: <Override>[
+          currentSpaceProvider.overrideWithValue(null),
+          defaultCountryProvider.overrideWithBuild((_, _) => 'DE'),
+          customNonWorkingDaysProvider.overrideWithValue(
+            const AsyncData<List<CustomNonWorkingDay>>(<CustomNonWorkingDay>[]),
+          ),
+          calendarForYearProvider.overrideWith(
+            (Ref ref, int year) async => ResolvedCalendar(
+              calendar: WorkingDayCalendar(holidays: <CalendarDate>{newYear}),
+              missingYears: const <int>{},
+              countryCode: 'DE',
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final ProviderSubscription<List<String>?> shown = container.listen(
+        dayOffNamesProvider((day: newYear, language: language)),
+        (_, _) {},
+      );
+      await container.read(calendarForYearProvider(2026).future);
+      await container.read(holidayNamesProvider(language).future);
+
+      expect(shown.read(), names);
+    });
+  }
 }

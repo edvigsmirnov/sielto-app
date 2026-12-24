@@ -12,6 +12,7 @@ import 'package:sielto/core/crypto/envelope.dart';
 import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
+import 'package:sielto/core/l10n/locale_rebuilder.dart';
 import 'package:sielto/core/l10n/pseudo_asset_loader.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
@@ -314,11 +315,13 @@ class BudgetApp extends ConsumerWidget {
                     : Brightness.dark,
                 systemNavigationBarContrastEnforced: false,
               ),
-          child: FocusRing(
-            child: LaunchCurtain(
-              child: lockable
-                  ? AppLockGate(child: child ?? const SizedBox.shrink())
-                  : child ?? const SizedBox.shrink(),
+          child: LocaleRebuilder(
+            child: FocusRing(
+              child: LaunchCurtain(
+                child: lockable
+                    ? AppLockGate(child: child ?? const SizedBox.shrink())
+                    : child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

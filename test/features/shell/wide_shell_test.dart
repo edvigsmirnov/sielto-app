@@ -34,6 +34,7 @@ import 'package:sielto/features/shell/columns_bar.dart';
 import 'package:sielto/features/shell/main_shell.dart';
 import 'package:sielto/features/shell/shell_tab.dart';
 import 'package:sielto/features/space/period_ledger.dart';
+import 'package:sielto/features/spaces/space_switcher_sheet.dart';
 import 'package:sielto/features/sync/activity.dart';
 
 class _FileAssetLoader extends AssetLoader {
@@ -304,6 +305,27 @@ void main() {
     await unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+  testWidgets('selecting in the Feed table hides its keys and says "click"', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openShell(tester, oneColumn);
+    container.read(shellTabProvider.notifier).show(ShellTabController.feed);
+    await settle(tester);
+    final Finder keys = find.textContaining('Space marks paid');
+    expect(keys, findsOneWidget);
+
+    await tester.tap(
+      find
+          .descendant(of: find.byType(FeedPage), matching: find.text('Select'))
+          .hitTestable(),
+    );
+    await settle(tester);
+
+    expect(find.text('Click entries to select them'), findsOneWidget);
+    expect(keys, findsNothing);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('Fit to contents in the columns menu sets and keeps the widths', (
     WidgetTester tester,
   ) async {
@@ -337,6 +359,62 @@ void main() {
     expect(handled, isTrue);
     expect(find.byType(SettingsPage), findsNothing);
     expect(await tester.binding.handlePopRoute(), isFalse);
+    await unmount(tester);
+  });
+
+  /// The width of the side panel that holds [page]: 0 when closed or covered.
+  double panelWidth(WidgetTester tester, Type page) => tester
+      .getSize(
+        find
+            .ancestor(
+              of: find.byType(page, skipOffstage: false),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      )
+      .width;
+  final Finder spacesButton = find.descendant(
+    of: find.byType(ColumnsBar),
+    matching: find.byIcon(Icons.unfold_more),
+  );
+
+  testWidgets('Spaces opened after Settings cover them where both do not fit', (
+    WidgetTester tester,
+  ) async {
+    await openShell(tester, oneColumn);
+    await tester.tap(find.byType(SettingsButton).first);
+    await settle(tester);
+    await tester.tap(spacesButton);
+    await settle(tester);
+
+    expect(panelWidth(tester, SpacesPage), 441);
+    expect(panelWidth(tester, SettingsPage), 0);
+    await unmount(tester);
+  });
+
+  testWidgets('side panels that do not both fit show the latest one', (
+    WidgetTester tester,
+  ) async {
+    await openShell(tester, oneColumn);
+    await tester.tap(spacesButton);
+    await settle(tester);
+    await tester.tap(find.byType(SettingsButton).first);
+    await settle(tester);
+
+    expect(panelWidth(tester, SettingsPage), 441);
+    expect(panelWidth(tester, SpacesPage), 0);
+
+    await tester.tap(spacesButton);
+    await settle(tester);
+
+    expect(panelWidth(tester, SpacesPage), 441);
+    expect(panelWidth(tester, SettingsPage), 0);
+
+    await tester.tap(spacesButton);
+    await settle(tester);
+
+    expect(find.byType(SpacesPage), findsNothing);
+    expect(panelWidth(tester, SettingsPage), 441);
     await unmount(tester);
   });
 

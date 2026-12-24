@@ -93,17 +93,27 @@ class HolidayBundle {
     };
   }
 
-  /// Names per date: English, then local where different. Empty when none are
+  /// Countries by the app language their local holiday names are written in.
+  static const Map<String, Set<String>> _localNamesIn = <String, Set<String>>{
+    'de': <String>{'AT', 'CH', 'DE', 'LI'},
+    'ru': <String>{'RU'},
+  };
+
+  /// Names per date: English, then local where different. A reader of the
+  /// country's own [language] gets the local name alone. Empty when none are
   /// bundled.
-  Future<Map<CalendarDate, List<String>>> namesFor(String countryCode) async {
+  Future<Map<CalendarDate, List<String>>> namesFor(
+    String countryCode, {
+    String language = 'en',
+  }) async {
+    final String code = countryCode.toUpperCase();
     final String raw;
     try {
-      raw = await rootBundle.loadString(
-        '$_dir/names/${countryCode.toUpperCase()}.json',
-      );
+      raw = await rootBundle.loadString('$_dir/names/$code.json');
     } on Object {
       return const <CalendarDate, List<String>>{};
     }
+    final bool localOnly = _localNamesIn[language]?.contains(code) ?? false;
     final Object? parsed = jsonDecode(raw);
     if (parsed is! Map<String, dynamic>) {
       return const <CalendarDate, List<String>>{};
@@ -111,12 +121,17 @@ class HolidayBundle {
     return <CalendarDate, List<String>>{
       for (final MapEntry<String, dynamic> e in parsed.entries)
         if (e.value is List<dynamic>)
-          CalendarDate.parse(e.key): <String>[
-            for (final Object? n in e.value as List<dynamic>)
-              if (n is String) n,
-          ],
+          CalendarDate.parse(e.key): _shownNames(
+            (e.value as List<dynamic>).whereType<String>().toList(),
+            localOnly: localOnly,
+          ),
     };
   }
+
+  static List<String> _shownNames(
+    List<String> names, {
+    required bool localOnly,
+  }) => localOnly && names.isNotEmpty ? <String>[names.last] : names;
 }
 
 /// Public holidays from date.nager.at. Callers check consent and offline mode.

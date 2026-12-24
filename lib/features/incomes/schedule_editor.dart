@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/choice_field.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/enums.dart';
@@ -105,23 +108,23 @@ class ScheduleEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Two chips in a row, or one where large text needs the width.
+    final int perRow = textGrowth(context) > 1.4 ? 1 : 2;
+    const List<ScheduleType> types = ScheduleType.values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         FieldLabel(tr('schedule.type')),
-        // Four chips in a 2x2 grid.
-        for (int row = 0; row < 2; row++) ...<Widget>[
+        for (int first = 0; first < types.length; first += perRow) ...<Widget>[
           Row(
             children: <Widget>[
-              for (int col = 0; col < 2; col++) ...<Widget>[
-                if (col == 1) const SizedBox(width: SageSpace.sm),
+              for (int i = first; i < first + perRow; i++) ...<Widget>[
+                if (i > first) const SizedBox(width: SageSpace.sm),
                 Expanded(
                   child: _TypeChip(
-                    type: ScheduleType.values[row * 2 + col],
-                    selected: draft.type == ScheduleType.values[row * 2 + col],
-                    onTap: () => onChanged(
-                      draft.copyWith(type: ScheduleType.values[row * 2 + col]),
-                    ),
+                    type: types[i],
+                    selected: draft.type == types[i],
+                    onTap: () => onChanged(draft.copyWith(type: types[i])),
                   ),
                 ),
               ],
@@ -171,8 +174,10 @@ class _TypeChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// Fixed height, so all chips match. Longer labels ellipsise.
-  static const double _height = 58;
+  static const double _minHeight = 58;
+
+  /// Two lines of the label with the border.
+  static const double _twoLines = 44;
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +190,8 @@ class _TypeChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(SageRadius.button),
         child: Container(
-          height: _height,
+          // The same for all chips.
+          height: math.max(_minHeight, _twoLines * textGrowth(context)),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           alignment: Alignment.center,
           decoration: BoxDecoration(

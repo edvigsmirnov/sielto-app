@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -155,6 +156,34 @@ void main() {
       await waitFor(tester, find.text('Insurance'));
 
       expect(find.text('Insurance'), findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
+  for (final (double textScale, int rows) in <(double, int)>[(1, 1), (2, 2)]) {
+    testWidgets('two categories take $rows rows of the search at text scale '
+        '$textScale', (WidgetTester tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final Repositories repos = await open(tester, <String, CalendarDate>{
+        'Food': today,
+      });
+      await tester.runAsync(() async {
+        final Space space = await db.select(db.spaces).getSingle();
+        for (final String title in <String>['Garden', 'Music']) {
+          await repos.categories.create(spaceId: space.id, title: title);
+        }
+      });
+      await waitFor(tester, find.text('Food'));
+      unawaited(showFeedFilter(tester.element(find.byType(FeedPage))));
+      await waitFor(tester, find.text('Music'));
+      await tester.pump(const Duration(seconds: 1));
+
+      final Set<double> tops = <double>{
+        for (final String title in <String>['Garden', 'Music'])
+          tester.getTopLeft(find.widgetWithText(FilterChip, title)).dy,
+      };
+      expect(tops, hasLength(rows));
       await unmount(tester);
     });
   }

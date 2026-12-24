@@ -18,7 +18,7 @@ Ein Bereich, für den Sie „Cloud“ wählen, wird über Supabase synchronisier
 
 - die zufällige Nutzer-ID und eine Anmeldung für jedes gekoppelte Gerät
 - den Namen jedes Geräts (das Telefonmodell oder den Namen des Computers) und den Zeitpunkt seiner letzten Synchronisierung
-- den Namen, den Sie für die Personen gewählt haben, mit denen Sie einen Bereich teilen
+- den Namen, den Sie den Personen zeigen, mit denen Sie einen Bereich teilen
 - den Namen des Bereichs, seine Einstellungen, Kategorien, Zeitpläne, Einträge und Notizen
 - die Namen und Rollen, die Sie anderen Mitgliedern geben und die nur Sie sehen
 - Ihre IP-Adresse, die Supabase für kurze Zeit in eigenen Dienstprotokollen speichert und die die App nach einem falschen Geräte- oder Einladungscode bis zu zwei Tage lang aufbewahrt, um das Erraten von Codes zu verlangsamen

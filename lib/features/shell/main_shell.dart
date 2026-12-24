@@ -68,7 +68,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     builder: (BuildContext _) => page,
   );
 
-  /// A second click on the button that opened a page closes it.
+  /// A second click on the button that opened a page closes it, or brings it
+  /// back from under the other panel.
   bool _closed(ColumnRoutes routes, Widget page) {
     final List<Route<dynamic>> open = routes.stack
         .where((Route<dynamic> r) => r.isActive)
@@ -76,7 +77,11 @@ class _MainShellState extends ConsumerState<MainShell> {
     if (open.length < 2 || open[1].settings.name != '${page.runtimeType}') {
       return false;
     }
-    DetailHost.close(routes.navigator!);
+    if (_isCovered(routes)) {
+      _latestPanel.value = routes;
+    } else {
+      DetailHost.close(routes.navigator!);
+    }
     return true;
   }
 
@@ -94,7 +99,29 @@ class _MainShellState extends ConsumerState<MainShell> {
     _calendarRoutes.hasPages,
     _spacesRoutes.hasPages,
     _dashboardRoutes.hasPages,
+    _latestPanel,
   ]);
+
+  /// One column: the side panel a page opened in last.
+  late final ValueNotifier<ColumnRoutes> _latestPanel =
+      ValueNotifier<ColumnRoutes>(_calendarRoutes);
+
+  static const double _panelWidth = 440;
+
+  /// What two open panels leave to the screen between them at least.
+  static const double _minPageWidth = 260;
+
+  /// One column: whether both side panels fit beside the screen.
+  bool _fitsBothPanels = true;
+
+  /// Whether [routes] makes room for the other panel, opened later. Its pages
+  /// stay as they are.
+  bool _isCovered(ColumnRoutes routes) =>
+      _mode == ShellMode.sidebar &&
+      !_fitsBothPanels &&
+      _calendarRoutes.hasPages.value &&
+      _spacesRoutes.hasPages.value &&
+      _latestPanel.value != routes;
 
   ShellMode _mode = ShellMode.phone;
 
@@ -102,7 +129,11 @@ class _MainShellState extends ConsumerState<MainShell> {
   NavigatorState? get _openPanel {
     final List<ColumnRoutes> panels = switch (_mode) {
       ShellMode.phone => const <ColumnRoutes>[],
-      ShellMode.sidebar => <ColumnRoutes>[_calendarRoutes, _spacesRoutes],
+      ShellMode.sidebar => <ColumnRoutes>[
+        _latestPanel.value,
+        _calendarRoutes,
+        _spacesRoutes,
+      ],
       ShellMode.columns => <ColumnRoutes>[_calendarRoutes, _dashboardRoutes],
     };
     return panels
@@ -288,6 +319,12 @@ class _MainShellState extends ConsumerState<MainShell> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_strayKey);
+    for (final ColumnRoutes routes in <ColumnRoutes>[
+      _calendarRoutes,
+      _spacesRoutes,
+    ]) {
+      routes.onOpened = () => _latestPanel.value = routes;
+    }
   }
 
   @override
@@ -448,6 +485,12 @@ class _MainShellState extends ConsumerState<MainShell> {
         ? ShellMode.columns
         : ShellMode.sidebar;
     _mode = mode;
+    final double sidebarWidth = ref.watch(compactSidebarProvider)
+        ? Sidebar.compactWidth
+        : Sidebar.width;
+    _fitsBothPanels =
+        MediaQuery.sizeOf(context).width - sidebarWidth >=
+        2 * _panelWidth + _minPageWidth;
     _keepPage(index);
     _calendarRoutes.other = mode == ShellMode.columns
         ? _dashboardRoutes
@@ -481,13 +524,16 @@ class _MainShellState extends ConsumerState<MainShell> {
       root: root,
       observers: <NavigatorObserver>[routes],
       builder: (BuildContext _, Widget navigator, {required bool open}) =>
-          SidePanel(
-            key: inside,
-            start: start,
-            panel: ColumnHome(label: here, routes: routes, child: navigator),
-            open: open,
-            width: 440,
-            child: child,
+          ListenableBuilder(
+            listenable: _openPages,
+            builder: (BuildContext _, Widget? _) => SidePanel(
+              key: inside,
+              start: start,
+              panel: ColumnHome(label: here, routes: routes, child: navigator),
+              open: open && !_isCovered(routes),
+              width: _panelWidth,
+              child: child,
+            ),
           ),
     );
     _keys = <ShortcutActivator, VoidCallback>{

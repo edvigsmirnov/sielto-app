@@ -31,13 +31,19 @@ const double readableWidth = 720;
 EdgeInsets scrollPadding(BuildContext context, EdgeInsets padding) =>
     padding + MediaQuery.paddingOf(context).copyWith(top: 0);
 
+/// How much larger than designed body text is. Widths and heights that must
+/// hold text grow by it: `TextScaler.scale` takes font sizes only, and Android
+/// hardly enlarges a large one.
+double textGrowth(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) / 14;
+
 /// Whether a dialog or sheet has the height to keep its buttons in view while
 /// the text above them scrolls. Otherwise the buttons scroll along.
 bool canPinActions(BuildContext context) {
   final double height =
       MediaQuery.sizeOf(context).height -
       MediaQuery.viewInsetsOf(context).bottom;
-  return height >= MediaQuery.textScalerOf(context).scale(420);
+  return height >= 420 * textGrowth(context);
 }
 
 /// One line of [value] laid out in [style], at the reader's text size.

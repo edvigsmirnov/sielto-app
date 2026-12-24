@@ -66,11 +66,11 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness(SpaceClock clock) => EasyLocalization(
+  Widget harness(SpaceClock clock, Locale locale) => EasyLocalization(
     supportedLocales: AppLocales.supported,
     path: AppLocales.path,
     fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
+    startLocale: locale,
     saveLocale: false,
     ignorePluralRules: false,
     assetLoader: const _FileAssetLoader(),
@@ -107,7 +107,11 @@ void main() {
   }
 
   /// The page in its first frames, before anything has loaded.
-  Future<void> start(WidgetTester tester, {int year = 2026}) async {
+  Future<void> start(
+    WidgetTester tester, {
+    int year = 2026,
+    Locale locale = AppLocales.en,
+  }) async {
     tester.view
       ..physicalSize = const Size(420, 2600)
       ..devicePixelRatio = 1;
@@ -116,7 +120,7 @@ void main() {
     addTearDown(() => unmount(tester));
     // The page starts loading in real time too, else its lists never arrive.
     await tester.runAsync(() async {
-      await tester.pumpWidget(harness(clockIn(year)));
+      await tester.pumpWidget(harness(clockIn(year), locale));
       await tester.pump();
     });
   }
@@ -196,6 +200,17 @@ void main() {
     await settle(tester);
     expect(find.byType(LeafLoader), findsNothing);
     expect(find.text('Christmas Day'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a German reader sees only the German names of the holidays', (
+    WidgetTester tester,
+  ) async {
+    await start(tester, locale: AppLocales.de);
+    await settle(tester);
+
+    expect(find.text('Neujahr'), findsOneWidget);
+    expect(find.text("New Year's Day"), findsNothing);
     await unmount(tester);
   });
 

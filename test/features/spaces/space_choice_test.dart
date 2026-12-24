@@ -118,9 +118,13 @@ void main() {
     await tester.pump(Duration.zero);
   }
 
-  Future<void> open(WidgetTester tester, Widget page) async {
+  Future<void> open(
+    WidgetTester tester,
+    Widget page, {
+    double height = 1800,
+  }) async {
     tester.view
-      ..physicalSize = const Size(412, 1800)
+      ..physicalSize = Size(412, height)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     // After a failed expectation too, else closing the database hangs.
@@ -186,6 +190,37 @@ void main() {
       await unmount(tester);
     });
   }
+
+  testWidgets('a drag on a Space scrolls the page of a newer Space', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      for (int i = 1; i <= 15; i++) {
+        await repos.spaces.create(
+          title: 'Space $i',
+          spaceType: SpaceType.family,
+          budgetMode: BudgetMode.flow,
+          ownerId: 'user-1',
+          timezone: 'UTC',
+          currencyCode: 'EUR',
+        );
+      }
+    });
+    await open(tester, const NewerSpacePage(), height: 800);
+    final Finder create = find.text('+ New Space');
+    final double top = tester.getTopLeft(create).dy;
+    expect(top, greaterThan(800), reason: 'below the window');
+
+    await tester.drag(find.text('Space 1'), const Offset(0, -300));
+    await settle(tester);
+
+    // A drag starts to scroll after a few pixels.
+    expect(
+      tester.getTopLeft(create).dy,
+      moreOrLessEquals(top - 300, epsilon: kDragSlopDefault),
+    );
+    await unmount(tester);
+  });
 
   testWidgets('a search without a match says so instead of an empty list', (
     WidgetTester tester,

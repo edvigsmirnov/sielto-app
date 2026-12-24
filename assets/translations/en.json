@@ -244,6 +244,7 @@
       "title": "Actions",
       "selected": "Selected: {count}",
       "selectHint": "Tap entries to select them",
+      "selectHintDesktop": "Click entries to select them",
       "category": "Change category",
       "deleted": "Deleted: {count}",
       "skipped": "Unchanged, because their period is closed: {count}"
@@ -412,6 +413,7 @@
     "deleteRuleTitle": "Delete this regular income?",
     "deleteRuleBody": "Upcoming dates of “{title}” will be deleted. Money you’ve already received stays.",
     "editRule": "Edit regular income",
+    "ruleTitle": "Edit regular income",
     "ruleAmountHint": "Changes all upcoming dates. Dates marked as received keep their amount.",
     "ruleScheduleHint": "A new schedule moves all upcoming dates. Dates marked as received stay where they are.",
     "landsIn": "Counts in the period {period}",
