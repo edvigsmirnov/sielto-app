@@ -62,38 +62,35 @@
   "onboarding": {
     "fieldName": "Name",
     "nameHint": "What’s your name? (optional)",
-    "currencyWhy": "Taken from your device settings. Each Space can use its own, and you can change it later in the Space’s settings.",
+    "currencyWhy": "Each Space can have its own.",
     "profileTitle": "A little about you",
     "profileWhy": "You can change this later in Settings."
   },
   "mode": {
     "incomeDriven": {
       "name": "Regular income",
-      "body": "For a household or personal budget with regular income. Each period runs from one payday to the next, and one-off income adds to it.",
-      "examples": "Family budget, salary, stipend."
+      "body": "For a salary or other regular income. Plans from one payday to the next."
     },
     "budget": {
       "name": "Budget",
-      "body": "For a goal or an event with a limit on money, a date, or both. Set the budget, record what you spend, and see if you stay within it.",
-      "examples": "A trip, a renovation, an office purchase."
+      "body": "For a trip, a renovation or another goal with a limit or a date."
     },
     "flow": {
       "name": "Flow",
-      "body": "For irregular income, or when you simply want to see spending ahead. Starts from the money you have now and shows how far it goes.",
-      "examples": "Freelance, living on savings, open-ended planning."
+      "body": "For irregular income or savings. Shows how far your money goes."
     }
   },
   "storage": {
     "local": {
       "name": "Local",
-      "body": "Stored on this device only. Fully private and works without a network, but it can’t be shared or reach your other devices."
+      "body": "Only on this device. Can’t be shared or opened on your other devices."
     },
     "cloud": {
       "name": "Cloud",
-      "body": "Synced across all your devices. A copy is kept in the cloud."
+      "body": "On all your devices, and can be shared. A copy is kept in the cloud."
     },
     "syncAgain": "Sync again",
-    "syncAgainHint": "Sends entries older than 30 days to the cloud again, for a member or a device that missed them.",
+    "syncAgainHint": "For a member or device that missed entries older than 30 days",
     "syncAgainDone": "Sent. Open Sielto on the other device today: older entries leave the cloud every night.",
     "toCloudTitle": "Move to the cloud?",
     "toCloudBody": "The Space “{title}” will sync across your devices. This device keeps its copy.",
@@ -107,14 +104,15 @@
   },
   "space": {
     "choose": "Choose a Space",
-    "needsNewerApp": "This Space was updated in a newer version of the app. Update the app to keep working with it, or open another Space.",
+    "needsNewerApp": "Update the app to open this Space: it was changed in a newer version.",
     "createTitle": "New Space",
     "firstTitle": "Create your first Space",
-    "firstBody": "A Space is one budget. Use a separate one for home, a trip or freelance work.",
+    "firstBody": "A Space is one budget, such as home, a trip or freelance work.",
     "fieldTitle": "Name",
     "titleHint": "Family, Trip, Freelance…",
     "fieldMode": "Type",
-    "modeIsPermanent": "You choose this once: each type works out money its own way, so it can’t be changed later.",
+    "modeIsPermanent": "This can’t be changed later.",
+    "modeWhy": "Each type works out money its own way.",
     "fieldCurrency": "Currency",
     "currencySearch": "Search by code or symbol",
     "currencyNoneFound": "No currency with that code or symbol.",
@@ -131,8 +129,7 @@
     "deleteConfirm": "This erases everything in the Space “{title}” from this device, for good. Type its name to confirm.",
     "archive": "Archive Space",
     "archiveTitle": "Archive this Space?",
-    "archiveConfirm": "The Space “{title}” will be hidden from the list. Nothing is deleted, and you can bring it back any time.",
-    "archiveBody": "This hides the Space without deleting anything. You can bring it back from the Space list, under Archived.",
+    "archiveConfirm": "The Space “{title}” will be hidden from the list. Nothing is deleted, and you can bring it back from the Space list, under Archived.",
     "search": "Search Spaces",
     "noneFound": "No Space by that name.",
     "archived": "Archived ({})",
@@ -148,8 +145,8 @@
   "feedOrder": {
     "grouped": "By type",
     "free": "By hand",
-    "groupedHint": "Within a day: incomes first, then mandatory payments, then everything else. Drag to change the order within a group.",
-    "freeHint": "Drag payments and incomes into any order within a day.",
+    "groupedHint": "Incomes first, then mandatory payments, then the rest.",
+    "freeHint": "Drag entries into any order within a day.",
     "priorityHint": "When money runs short, the payments higher up in a day are covered first."
   },
   "settings": {
@@ -169,7 +166,7 @@
     "threeColumns": "Three columns",
     "threeColumnsBody": "Dashboard, Feed and Calendar side by side when the window is wide enough",
     "resetLayout": "Reset layout",
-    "resetLayoutBody": "Column widths, collapsed columns and the Feed table go back to how they started.",
+    "resetLayoutBody": "Column widths, collapsed columns and the Feed table",
     "layoutReset": "Layout reset",
     "controlsAtBottom": "Period controls at the bottom",
     "controlsScreen": {
@@ -216,10 +213,9 @@
     }
   },
   "feed": {
-    "empty": "Nothing here yet. Tap + to add an expense or an income.",
-    "emptyDesktop": "Nothing here yet. Click + to add an expense or an income. Ctrl+N opens a new expense.",
-    "emptyBudget": "Nothing here yet. Tap + to add an expense or a top-up.",
-    "emptyDesktopBudget": "Nothing here yet. Click + to add an expense or a top-up. Ctrl+N opens a new expense.",
+    "empty": "Your expenses and incomes show up here.",
+    "emptyBudget": "Your expenses and top-ups show up here.",
+    "addEntry": "Add an entry",
     "today": "Today",
     "periodEmpty": "period starts, nothing planned yet",
     "currentMoney": "Balance",
@@ -253,7 +249,7 @@
       "title": "Search and filter",
       "search": "Name or note",
       "clear": "Clear filters",
-      "nothing": "Nothing matches. Try a different word or clear the filters.",
+      "nothing": "Nothing matches.",
       "kind": {
         "all": "All",
         "mandatory": "Mandatory",
@@ -275,8 +271,7 @@
           "pending": "Expected"
         }
       },
-      "statusLabel": "Status",
-      "keys": "Esc closes · Ctrl+F opens"
+      "statusLabel": "Status"
     },
     "income": "Income",
     "a11y": {
@@ -288,7 +283,6 @@
       "category": "Category",
       "note": "Note",
       "amount": "Amount",
-      "hint": "Space marks paid · Delete removes · Right-click for more · Ctrl-click selects · drag a row to change its order within a day",
       "kind": "Type",
       "left": "Left after",
       "fit": "Fit to contents",
@@ -317,7 +311,7 @@
     "oneOff": "One-off",
     "recurring": "Repeating",
     "recurringPreview": "{count} payments, {now} each. Total: {total}",
-    "dateOutOfRange": "This date is a long way off. Check it, or save it as it is.",
+    "dateOutOfRange": "This date is a long way off.",
     "mandatoryConfirmTitle": "This is a mandatory payment",
     "mandatoryConfirm": {
       "move": "Move it anyway?",
@@ -328,10 +322,8 @@
     "periodAuto": "By date",
     "periodCurrent": "Current period",
     "periodNext": "Next period",
-    "periodHint": "“By date” follows the due date. A period you choose stays, even if the salary moves.",
-    "notesHint": "Anything worth remembering later",
+    "periodHint": "A period you choose stays, even if payday moves.",
     "seriesPosition": "Repeating payment: {position} of {count}",
-    "seriesHint": "When you save, you choose which payments to change.",
     "deleteSeries": "Delete the repeating payment"
   },
   "expenseType": {
@@ -394,18 +386,16 @@
     "received": "Received",
     "expected": "Expected",
     "makeRegular": "Make it regular",
-    "makeRegularHint": "Repeats on a schedule instead of happening once.",
     "partOfSeries": "One date of a regular income.",
     "fieldActualDate": "Received on",
-    "actualDateNote": "For your reference only. It doesn’t change the numbers.",
+    "actualDateNote": "This date doesn’t change the numbers.",
     "role": "Role",
     "roleAnchor": "Anchor",
     "roleAdditional": "Additional",
     "roleAnchorHint": "Periods run from one anchor income to the next.",
     "roleAdditionalHint": "Adds to the money of its period without starting a new one.",
     "regularTitle": "Regular incomes",
-    "noRegular": "No regular income yet. Add your salary to start planning periods.",
-    "noRegularDated": "No regular income yet. Add one and its dates show up in the Feed.",
+    "noRegular": "Your salary and other regular incomes show up here.",
     "anchorBadge": "Anchor",
     "makeAnchor": "Make it an anchor",
     "makeAdditional": "Make it additional",
@@ -415,7 +405,7 @@
     "editRule": "Edit regular income",
     "ruleTitle": "Edit regular income",
     "ruleAmountHint": "Changes all upcoming dates. Dates marked as received keep their amount.",
-    "ruleScheduleHint": "A new schedule moves all upcoming dates. Dates marked as received stay where they are.",
+    "ruleScheduleHint": "Upcoming dates move to the new schedule. Received ones stay.",
     "landsIn": "Counts in the period {period}",
     "regenerate": "Reset to schedule",
     "regenerateTitle": "Reset “{title}” to its schedule?",
@@ -426,17 +416,17 @@
     },
     "regenerateNothing": "Everything already matches the schedule.",
     "anchorHelpTitle": "What is an anchor income?",
-    "anchorHelpBody": "Your money is planned in periods, usually from one payday to the next. The income that starts a period is the anchor, most often your salary.\n\nA period starts with the anchor’s amount. Everything due before the next anchor comes out of it, and the Dashboard shows what’s left.\n\nOther regular incomes are additional: they add to the period they land in, but don’t start a new one.\n\nTo change which income is the anchor, use the pin on the Regular incomes screen. At least one regular income always stays the anchor."
+    "anchorHelpBody": "Your money is planned in periods, usually from one payday to the next. The income that starts a period is the anchor, most often your salary.\n\nOther regular incomes are additional: they add to the period they land in, but don’t start a new one."
   },
   "category": {
     "title": "Categories",
     "add": "New category",
-    "empty": "No categories yet. Add one to group your expenses.",
+    "empty": "No categories yet.",
     "none": "No category",
     "fieldTitle": "Name",
     "fieldColor": "Colour",
     "fieldDefaultType": "Default type",
-    "titleFrozen": "This name can’t be changed, because expenses already use it. You can still change the colour and type.",
+    "titleFrozen": "Expenses already use this name, so it can’t be changed.",
     "deleteTitle": "Delete this category?",
     "deleteBody": "Expenses in “{title}” keep its name, but you can’t choose it for new ones.",
     "deleted": "Deleted “{title}”",
@@ -533,17 +523,15 @@
     "boundaryEnd": "Counting from",
     "boundaryCount": "Number of days",
     "shortMonthHint": "In short months, the last day of the month.",
-    "latestDayRule": "Plans use the latest possible day, so you never count on money that hasn’t arrived.",
+    "latestDayRule": "Plans count on the latest of these days.",
     "rangeInverted": "The last day can’t come before the first.",
     "incomplete": "Schedule incomplete",
     "fixedDate": {
       "name": "A fixed date",
-      "hint": "The same day every month.",
       "summary": "Day {day} of each month"
     },
     "weekdayRule": {
       "name": "A weekday",
-      "hint": "The first Monday, the last Friday.",
       "summary": {
         "first": {
           "monday": "First Monday",
@@ -594,12 +582,10 @@
     },
     "dateRange": {
       "name": "A range of dates",
-      "hint": "Somewhere between two days of the month.",
       "summary": "Between day {start} and day {end}"
     },
     "boundaryDays": {
       "name": "Start or end of the month",
-      "hint": "The first or last few days of the month.",
       "fromStart": {
         "one": "First {} day of the month",
         "other": "First {} days of the month"
@@ -609,8 +595,10 @@
         "other": "Last {} days of the month"
       }
     },
-    "uncertaintyNote": "If the date falls on a weekend or holiday, the income moves to the next working day, or to the one before if the next is in another month.",
-    "weekdayNote": "If it’s a public holiday or your own day off, the income moves to the next working day, or to the one before if the next is in another month."
+    "uncertaintyNote": "A weekend or holiday moves the income to a working day in the same month.",
+    "uncertaintyInfo": "If the date falls on a weekend or holiday, the income moves to the next working day, or to the one before if the next is in another month.",
+    "weekdayNote": "A holiday or day off moves the income to a working day in the same month.",
+    "weekdayInfo": "If it’s a public holiday or your own day off, the income moves to the next working day, or to the one before if the next is in another month."
   },
   "ordinal": {
     "first": "First",
@@ -655,9 +643,9 @@
       "other": "The period chosen for {} expenses is gone. They now count in the periods of their dates."
     },
     "noAnchorTitle": "Add an anchor income to start planning periods",
-    "noAnchorBody": "Without a regular income, Flow or Budget may suit you better. You can also carry on here.",
+    "noAnchorBody": "No regular income? A Flow or Budget Space may suit you better.",
     "amountUnknownTitle": "Income expected, no amount yet",
-    "amountUnknownBody": "All your spending is counted. Add the amount to see what’s left.",
+    "amountUnknownBody": "Add the amount to see what’s left.",
     "setAmount": "Set the amount"
   },
   "holidays": {
@@ -668,7 +656,7 @@
     "consentBody": "The list comes from the open service date.nager.at. Without it, the app uses its built-in holidays, weekends and your own non-working days.",
     "consentTitle": "Download public holidays?",
     "country": "Country",
-    "countryHint": "Decides which public holidays apply in Spaces that have no country of their own.",
+    "countryHint": "For Spaces without a country of their own",
     "customTitle": "Your non-working days",
     "customWarning": "A non-working day only affects when income is expected.",
     "dayTitle": "Name this day",
@@ -680,7 +668,7 @@
     "noCountryBody": "Only weekends and your own non-working days count.",
     "noCustomDays": "You haven’t added any non-working days yet.",
     "notLoaded": "Not loaded for this year yet.",
-    "needsDownload": "The built-in list ends before this year. Turn on the download above to get this year’s holidays.",
+    "needsDownload": "Turn on the download above to get this year’s holidays.",
     "noCountryFound": "No country by that name.",
     "dayDeleted": "Deleted “{title}”",
     "publicTitle": "Public holidays",
@@ -691,15 +679,15 @@
   "freeze": {
     "addNote": "Add a note",
     "addNoteHint": "Added with today’s date. What’s already written stays.",
-    "formNotice": "This period is closed, so its numbers stay as they are. You can still add a note.",
-    "frozenBody": "The numbers here are final. You can still change categories and add notes.",
+    "formNotice": "This period is closed, so its numbers stay as they are.",
+    "frozenBody": "You can still change names, categories and notes.",
     "frozenTitle": "Period closed",
     "reasonHint": "Reason",
     "refused": "This period is closed, so this can’t be changed.",
     "soonBody": {
-      "zero": "It closes today. Check the numbers while you can still change them.",
-      "one": "It closes in {} day. Check the numbers while you can still change them.",
-      "other": "It closes in {} days. Check the numbers while you can still change them."
+      "zero": "Closes today. Check the numbers while you can.",
+      "one": "Closes in {} day. Check the numbers before then.",
+      "other": "Closes in {} days. Check the numbers before then."
     },
     "soonTitle": "This period closes soon",
     "unfreeze": "Reopen",
@@ -732,10 +720,10 @@
     "noTarget": "Not set",
     "contributions": "Top-ups",
     "fundSheetTitle": "Set a budget",
-    "fundSheetBody": "How much you plan to spend. Top-ups in the Feed add to it.",
+    "fundSheetBody": "Top-ups in the Feed add to it.",
     "noDeadline": "No date",
     "deadlineSheetTitle": "Set a date",
-    "deadlineSheetBody": "For example, the day of a trip or an event. You can move it at any time.",
+    "deadlineSheetBody": "The day of a trip or an event, for example.",
     "deadlineToday": "Today",
     "daysLeft": {
       "one": "{} day left",
@@ -747,7 +735,7 @@
     },
     "hard": "Fixed",
     "hardDeadline": "Fixed date",
-    "hardDeadlineHint": "Nothing can be added after it. When it’s off, the date is only a guide.",
+    "hardDeadlineHint": "Nothing can be added after it.",
     "refusedBeyondDeadline": "The date is fixed at {date}. Nothing can be added after it.",
     "topUp": "Top up the budget"
   },
@@ -778,8 +766,7 @@
       "category": "By category",
       "name": "By name"
     },
-    "averageTicket": "Average payment in the range",
-    "swipeBack": "Swipe right to go back"
+    "averageTicket": "Average payment in the range"
   },
   "backup": {
     "title": "Backup",
@@ -825,7 +812,7 @@
   "recovery": {
     "title": "Recovery key",
     "changeTitle": "Change recovery key",
-    "why": "A password only you know. It protects your backups and gets you back in if this device loses its encryption key. Keep it in a password manager or on paper: without it, nobody can recover your data.",
+    "why": "This password opens your backups, and your data if this device loses its encryption key. Nobody can recover it for you, so keep it somewhere safe.",
     "fieldKey": "Password",
     "fieldRepeat": "Repeat",
     "fieldCurrent": "Current recovery key",
@@ -842,12 +829,12 @@
     "saveFailed": "Couldn’t save the recovery key. Try again.",
     "saveAndContinue": "Save and continue",
     "later": "Skip for now",
-    "plate": "Your data isn’t backed up yet. Setting it up takes a minute.",
+    "plate": "Your data isn’t backed up yet.",
     "isSet": "Set",
     "notSet": "Not set",
     "notSetWarning": "Without a recovery key there are no backups, and a lost key on this device means lost data.",
     "plateExisting": "Enter your recovery key to turn on backups here.",
-    "existingWhy": "Use the recovery key from your other device, so that one key opens all your backups."
+    "existingWhy": "Enter the key from your other device, so one key opens all your backups."
   },
   "lock": {
     "enterPin": "Enter your PIN",
@@ -888,7 +875,7 @@
     "blockScreenshotsHint": "Also hides the app in the recent apps list",
     "noScreenshotBlockOnDesktop": "Not available: Windows and Linux don’t let an app block screenshots.",
     "protectTitle": "Protect the app?",
-    "protectWhy": "Optional. A PIN keeps others out of the app, and your data is encrypted either way. If your device reads fingerprints, that works too.",
+    "protectWhy": "A PIN keeps others out of the app. Your data is encrypted either way.",
     "setPin": "Set a PIN",
     "passwordAtStart": "Protected by the password asked at every start",
     "deleteCloud": "Delete everything from the cloud",
@@ -912,11 +899,11 @@
   "drive": {
     "section": "Automatic backup",
     "connect": "Back up to Google Drive",
-    "connectHint": "Once a day, an encrypted copy goes to a private folder in your Google Drive. The last 7 copies from each device are kept.",
+    "connectHint": "Once a day, an encrypted copy goes to a private folder there.",
     "disconnect": "Turn off",
     "lastBackup": "Last backup",
     "never": "Not yet",
-    "lastTryFailed": "The latest backup didn’t reach Google Drive. Choose “Back up now” to try again.",
+    "lastTryFailed": "The latest backup didn’t reach Google Drive.",
     "now": "Back up now",
     "done": "Backed up to Google Drive.",
     "failed": "Couldn’t reach Google Drive. Check your connection and try again.",
@@ -987,7 +974,7 @@
     "copied": "Copied",
     "share": "Share",
     "joinTitle": "Link this device",
-    "joinBody": "On a device that already uses Sielto, open Settings › Your devices › Add a device and enter the code it shows.",
+    "joinBody": "On your other device, open Settings › Your devices › Add a device. Enter the code it shows.",
     "codeField": "Code",
     "join": "Link",
     "joining": "Linking…",
@@ -1029,7 +1016,7 @@
     "title": "Members",
     "limit": "Member limit",
     "noLimit": "No limit",
-    "limitHint": "How many people can be in this Space, you included.",
+    "limitHint": "Including you",
     "belowMembers": "More people are already in this Space. Remove someone first.",
     "count": {
       "one": "{} person",
@@ -1047,9 +1034,9 @@
     "removeBody": "They lose access at once and will be asked whether to keep a copy.",
     "invite": "Invite someone",
     "inviteTitle": "Invite",
-    "inviteBody": "Send this code to the person you’re inviting. In Sielto, they choose “Join with a code” and enter it.",
+    "inviteBody": "Send this code. It’s entered in Sielto under “Join with a code”.",
     "revoke": "Cancel this invite",
-    "full": "No places left. To invite more people, raise the member limit in the Space settings.",
+    "full": "No places left. Raise the member limit in the Space settings.",
     "joinWithCode": "Join with a code",
     "joinTitle": "Join a Space",
     "joinBody": "Enter the code from the Space’s creator.",
@@ -1171,7 +1158,7 @@
     },
     "feed": {
       "title": "The Feed",
-      "body": "The Feed lists your expenses and incomes by date, both paid and still to come. When you pay an expense or get an income, mark it with the circle on its left.\n\nAn amount in red is an expense the money doesn’t cover yet, or one past its date and still unpaid. Unpaid ones from past days also gather on the Dashboard under “Missed payments”.\n\nWhen planned spending outgrows your money, a red line says “Money runs out here”. Expenses below it aren’t covered. Move a payment to a later day, lower an amount or add the income you’re expecting, and the line moves down or goes away."
+      "body": "The Feed lists your expenses and incomes by date, both paid and still to come. When you pay an expense or get an income, mark it with the circle on its left.\n\nAn amount in red is an expense the money doesn’t cover yet, or one past its date and still unpaid. Unpaid ones from past days also gather on the Dashboard under “Missed payments”.\n\nWhen planned spending outgrows your money, a red line says “Money runs out here”. Expenses below it aren’t covered. Within a day, the payments higher up are covered first. Move a payment to a later day, lower an amount or add the income you’re expecting, and the line moves down or goes away."
     },
     "calendar": {
       "title": "Calendar, weekends and holidays",
@@ -1183,11 +1170,11 @@
     },
     "gestures": {
       "title": "Gestures",
-      "body": "Each gesture is a quicker way to something that also has a button.\n\n### Expenses and incomes\n\n- Swipe right: delete.\n- Swipe left: mark as paid or received.\n- Hold in the Feed: select it, then tap others to add them.\n- Hold in the Calendar or in Missed payments: open its menu.\n- Drag the dots on the right: change the order within a day, or drop it on another day.\n\n### Calendar\n\n- Hold a day in the Week or Month view: add something on that day.\n- Swipe sideways: go to the previous or next week, month or year.\n\n### Categories\n\n- Swipe left: delete.\n- Hold: select.\n- Drag the dots on the left: change the order.\n\n### Everywhere\n\n- Swipe up on the bottom bar: switch Spaces.\n- Swipe sideways on the period’s dates: go to the previous or next period."
+      "body": "Each gesture is a quicker way to something that also has a button.\n\n### Expenses and incomes\n\n- Swipe right: delete.\n- Swipe left: mark as paid or received.\n- Hold in the Feed: select it, then tap others to add them.\n- Hold in the Calendar or in Missed payments: open its menu.\n- Drag the dots on the right: change the order within a day, or drop it on another day.\n\n### Calendar\n\n- Hold a day in the Week or Month view: add something on that day.\n- Swipe sideways: go to the previous or next week, month or year.\n\n### Analytics\n\n- Swipe right: go back.\n\n### Categories\n\n- Swipe left: delete.\n- Hold: select.\n- Drag the dots on the left: change the order.\n\n### Everywhere\n\n- Swipe up on the bottom bar: switch Spaces.\n- Swipe sideways on the period’s dates: go to the previous or next period."
     },
     "gesturesDesktop": {
       "title": "Keyboard and mouse",
-      "body": "### Everywhere\n\n- Ctrl+N: new expense.\n- Ctrl+F: search the Feed.\n- Tab and Enter: move between controls and open one.\n- Menu key or Shift+F10: the menu a right-click opens.\n- Backspace: go back.\n- Esc: close the side panel.\n\n### Expenses and incomes\n\n- Space: mark as paid or received.\n- Delete: delete.\n- Right-click: open the menu.\n- Ctrl-click: select.\n- Drag the dots on the right: change the order within a day, or drop it on another day.\n\n### Feed table\n\n- Drag a heading’s edge: change the column’s width. Double-click it: fit the contents.\n- Right-click the headings: show or hide columns.\n\n### Calendar\n\n- Arrow keys: move the selected day.\n- Page Up, Page Down or the mouse wheel: go to the previous or next week, month or year.\n- T: today.\n- W, M, Y: the Week, Month and Year views.\n- Right-click a day: add something on that day.\n\n### Categories\n\n- Delete: delete.\n- Right-click: open the menu.\n- Ctrl-click: select.\n\n### Three columns\n\n- Drag the line between two columns: change their widths. Double-click it: put them back."
+      "body": "### Everywhere\n\n- Ctrl+N: new expense.\n- Ctrl+F: search the Feed.\n- Tab and Enter: move between controls and open one.\n- Menu key or Shift+F10: the menu a right-click opens.\n- Backspace: go back.\n- Esc: close the side panel or the search.\n\n### Expenses and incomes\n\n- Space: mark as paid or received.\n- Delete: delete.\n- Right-click: open the menu.\n- Ctrl-click: select.\n- Drag the dots on the right: change the order within a day, or drop it on another day.\n\n### Feed table\n\n- Drag a heading’s edge: change the column’s width. Double-click it: fit the contents.\n- Right-click the headings: show or hide columns.\n\n### Calendar\n\n- Arrow keys: move the selected day.\n- Page Up, Page Down or the mouse wheel: go to the previous or next week, month or year.\n- T: today.\n- W, M, Y: the Week, Month and Year views.\n- Right-click a day: add something on that day.\n\n### Categories\n\n- Delete: delete.\n- Right-click: open the menu.\n- Ctrl-click: select.\n\n### Three columns\n\n- Drag the line between two columns: change their widths. Double-click it: put them back."
     },
     "sharing": {
       "title": "Sharing and devices",

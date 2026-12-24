@@ -214,14 +214,14 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('a year after the built-in list is explained by its end', (
+  testWidgets('a year after the built-in list asks for the download', (
     WidgetTester tester,
   ) async {
     await start(tester, year: 2040);
     await settle(tester);
 
     expect(
-      find.textContaining('The built-in list ends before this year.'),
+      find.text('Turn on the download above to get this year’s holidays.'),
       findsOneWidget,
     );
     await unmount(tester);

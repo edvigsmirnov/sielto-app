@@ -988,11 +988,6 @@ class _SeriesNotice extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: SageSpace.xs),
-          Text(
-            tr('payment.seriesHint'),
-            style: text.bodySmall?.copyWith(color: sage.inkSecondary),
-          ),
           if (onDeleteSeries != null) ...<Widget>[
             const SizedBox(height: SageSpace.xs),
             Align(

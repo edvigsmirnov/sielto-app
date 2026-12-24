@@ -286,6 +286,7 @@ void main() {
 
     expect(find.byType(FeedFilterPanel), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
+    expect(find.textContaining('1 entry'), findsOneWidget);
     await unmount(tester);
   });
 }

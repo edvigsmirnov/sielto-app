@@ -124,17 +124,12 @@ void main() {
   });
 
   test('every text is used in lib', () {
-    // The Feed joins these two from separate strings.
-    const Set<String> joinedKeys = <String>{
-      'feed.emptyBudget',
-      'feed.emptyDesktopBudget',
-    };
     // `$x` or `${...}`, with at most one pair of braces inside.
     const String part = r'\$\w+|\$\{(?:[^{}]|\{[^{}]*\})*\}';
     final RegExp interpolation = RegExp(part);
     final RegExp literal = RegExp("'([a-zA-Z](?:[\\w.]|$part)*)'");
 
-    final Set<String> exact = <String>{...joinedKeys};
+    final Set<String> exact = <String>{};
     final Set<String> patterns = <String>{};
     for (final File file in Directory(
       'lib',

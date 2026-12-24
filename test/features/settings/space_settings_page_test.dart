@@ -75,7 +75,7 @@ void main() {
     members: <Member>[],
     labels: <String, MemberLabel>{},
   );
-  const String limitHint = 'How many people';
+  const String limitHint = 'Including you';
   const String noNetwork = 'Can’t reach the cloud';
 
   setUpAll(() async {
@@ -214,6 +214,23 @@ void main() {
     await settle(tester);
 
     expect((await stored(tester)).title, 'Home');
+    await unmount(tester);
+  });
+
+  testWidgets('the (i) of the Feed order says which payments come first', (
+    WidgetTester tester,
+  ) async {
+    await open(tester, SpaceSettingsPage(space: space));
+    await tester.tap(find.byTooltip('Order in the Feed'));
+    await settle(tester);
+
+    expect(
+      find.text(
+        'When money runs short, the payments higher up in a day are covered '
+        'first.',
+      ),
+      findsOneWidget,
+    );
     await unmount(tester);
   });
 

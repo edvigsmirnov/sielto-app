@@ -10,6 +10,7 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
+import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/dashboard/period_selector.dart';
@@ -18,6 +19,7 @@ import 'package:sielto/features/incomes/anchor_help.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/incomes/income_rules_page.dart';
 import 'package:sielto/features/overdue/overdue.dart';
+import 'package:sielto/features/periods/freeze_providers.dart';
 import 'package:sielto/features/periods/freeze_ui.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 import 'package:sielto/features/space/space_ledger.dart';
@@ -84,7 +86,7 @@ class _NoAnchorState extends StatelessWidget {
             ),
             Builder(
               builder: (BuildContext button) => TextButton(
-                onPressed: () => showAnchorHelp(button),
+                onPressed: () => showInfo(button, anchorInfo()),
                 child: Text(tr('income.anchorHelpTitle')),
               ),
             ),
@@ -210,15 +212,19 @@ class _PeriodBody extends ConsumerWidget {
 }
 
 /// Anchor income without an amount: expenses shown, remainder not computed.
-class _FloatingAnchorCard extends StatelessWidget {
+class _FloatingAnchorCard extends ConsumerWidget {
   const _FloatingAnchorCard({required this.ledger, required this.money});
 
   final PeriodLedger ledger;
   final MoneyFormat money;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final TextTheme text = Theme.of(context).textTheme;
+    // The amount of a closed period can't be set any more.
+    final bool frozen =
+        ref.watch(freezeLookupProvider).stateOf(ledger.period) ==
+        FreezeState.frozen;
 
     return SageCard(
       padding: const EdgeInsets.all(SageSpace.lg),
@@ -226,8 +232,10 @@ class _FloatingAnchorCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(tr('period.amountUnknownTitle'), style: text.titleSmall),
-          const SizedBox(height: SageSpace.sm),
-          Text(tr('period.amountUnknownBody'), style: text.bodySmall),
+          if (!frozen) ...<Widget>[
+            const SizedBox(height: SageSpace.sm),
+            Text(tr('period.amountUnknownBody'), style: text.bodySmall),
+          ],
           const SizedBox(height: SageSpace.md),
           const Hairline(),
           const SizedBox(height: SageSpace.md),
@@ -239,14 +247,15 @@ class _FloatingAnchorCard extends StatelessWidget {
                   value: money.format(ledger.totalPlanned),
                 ),
               ),
-              TextButton(
-                onPressed: () => openIncomeForm(
-                  context,
-                  incomeId: ledger.anchorWithoutAmount?.id,
-                  here: true,
+              if (!frozen)
+                TextButton(
+                  onPressed: () => openIncomeForm(
+                    context,
+                    incomeId: ledger.anchorWithoutAmount?.id,
+                    here: true,
+                  ),
+                  child: Text(tr('period.setAmount')),
                 ),
-                child: Text(tr('period.setAmount')),
-              ),
             ],
           ),
         ],

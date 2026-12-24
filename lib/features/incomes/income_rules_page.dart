@@ -12,6 +12,7 @@ import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/incomes/anchor_help.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/incomes/income_rule_form_page.dart';
@@ -46,10 +47,10 @@ class IncomeRulesPage extends ConsumerWidget {
         rules,
         builder: (List<IncomeRecurrenceRule> rows) => rows.isEmpty
             ? EmptyState(
-                message: tr(
-                  space.budgetMode == BudgetMode.incomeDriven
-                      ? 'income.noRegular'
-                      : 'income.noRegularDated',
+                message: tr('income.noRegular'),
+                action: FilledButton(
+                  onPressed: () => openIncomeForm(context, regular: true),
+                  child: Text(tr('income.add')),
                 ),
               )
             : ListView.separated(
@@ -182,7 +183,7 @@ class _RuleTile extends StatelessWidget {
                         ink: sage.accentStrong,
                         fill: sage.accentTint,
                       ),
-                      const AnchorHelpButton(),
+                      TitledInfoButton(anchorInfo()),
                     ],
                   ],
                 ),

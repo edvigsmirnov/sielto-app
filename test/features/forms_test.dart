@@ -82,6 +82,8 @@ void main() {
     tester.view.physicalSize = const Size(600, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // After a failed expectation too, else closing the database hangs.
+    addTearDown(() => unmount(tester));
     await tester.pumpWidget(
       testApp(
         overrides: [
@@ -252,6 +254,39 @@ void main() {
 
       expect(after?.notes, 'Market\n---\n[added 2026-10-14]: Receipt found');
       expect(after?.amount, Decimal.parse('22.50'));
+
+      await unmount(tester);
+    });
+
+    testWidgets('deletes every date of a repeating payment', (
+      WidgetTester tester,
+    ) async {
+      late List<Payment> left;
+      await tester.runAsync(() async {
+        await createSpace();
+        final String series = await repos.payments.createSeries(
+          spaceId: space.id,
+          title: 'Pool',
+          amount: Decimal.ten,
+          dates: <CalendarDate>[
+            CalendarDate(2026, 10, 20),
+            CalendarDate(2026, 11, 20),
+          ],
+          expenseType: ExpenseType.variable,
+        );
+        final Payment first = (await repos.payments.seriesOf(series)).first;
+        await openForm(
+          tester,
+          (BuildContext context) =>
+              openPaymentForm(context, paymentId: first.id),
+        );
+
+        await tapAndRest(tester, find.text('Delete the repeating payment'));
+        await tapAndRest(tester, find.text('All of them'));
+        left = await repos.payments.seriesOf(series);
+      });
+
+      expect(left, isEmpty);
 
       await unmount(tester);
     });

@@ -18,7 +18,8 @@ class SumLine {
   final String label;
 }
 
-/// What a Dashboard figure means, worked out in the reader's own numbers.
+/// The explanation behind an (i). For a Dashboard figure it can hold the sum
+/// in the reader's own numbers.
 class FigureInfo {
   const FigureInfo({
     required this.title,
@@ -79,29 +80,7 @@ class InfoButton extends StatelessWidget {
     button: true,
     label: tr('info.explain'),
     child: InkWell(
-      onTap: () => isWide(context)
-          ? showPopover<void>(
-              context,
-              builder: (BuildContext _) => _InfoBody(info, origin: context),
-            )
-          : showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              useSafeArea: true,
-              showDragHandle: true,
-              backgroundColor: context.sage.card,
-              builder: (BuildContext context) => SafeArea(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    SageSpace.gutter,
-                    0,
-                    SageSpace.gutter,
-                    SageSpace.lg,
-                  ),
-                  child: _InfoBody(info, origin: context),
-                ),
-              ),
-            ),
+      onTap: () => showInfo(context, info),
       customBorder: const CircleBorder(),
       child: Padding(
         padding: dense
@@ -112,6 +91,61 @@ class InfoButton extends StatelessWidget {
     ),
   );
 }
+
+/// Small text with an (i) after it that opens [info].
+class NoteWithInfo extends StatelessWidget {
+  const NoteWithInfo(this.text, {required this.info, super.key});
+
+  final String text;
+  final FigureInfo info;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: <Widget>[
+      Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
+      TitledInfoButton(info),
+    ],
+  );
+}
+
+/// An (i) of full touch size that opens [info] and is named by its title.
+class TitledInfoButton extends StatelessWidget {
+  const TitledInfoButton(this.info, {super.key});
+
+  final FigureInfo info;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    icon: Icon(Icons.info_outline, size: 18, color: context.sage.inkLabel),
+    tooltip: info.title,
+    onPressed: () => showInfo(context, info),
+  );
+}
+
+/// Opens at [origin] in a wide window, from the bottom on a phone.
+Future<void> showInfo(BuildContext origin, FigureInfo info) => isWide(origin)
+    ? showPopover<void>(
+        origin,
+        builder: (BuildContext _) => _InfoBody(info, origin: origin),
+      )
+    : showModalBottomSheet<void>(
+        context: origin,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        backgroundColor: origin.sage.card,
+        builder: (BuildContext _) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              SageSpace.gutter,
+              0,
+              SageSpace.gutter,
+              SageSpace.lg,
+            ),
+            child: _InfoBody(info, origin: origin),
+          ),
+        ),
+      );
 
 class _InfoBody extends StatelessWidget {
   const _InfoBody(this.info, {required this.origin});

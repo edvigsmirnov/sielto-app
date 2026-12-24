@@ -21,6 +21,7 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/feed/feed_menu.dart';
 import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/feed/record_writes.dart';
@@ -591,7 +592,6 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
                   value: _isRegular,
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('income.makeRegular')),
-                  subtitle: Text(tr('income.makeRegularHint')),
                   onChanged: (bool value) => setState(() => _isRegular = value),
                 ),
                 if (_isRegular) ...<Widget>[
@@ -618,18 +618,11 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
                       ),
                     ),
                     const SizedBox(height: SageSpace.xs),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            _isAnchor
-                                ? tr('income.roleAnchorHint')
-                                : tr('income.roleAdditionalHint'),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ),
-                        const AnchorHelpButton(),
-                      ],
+                    NoteWithInfo(
+                      _isAnchor
+                          ? tr('income.roleAnchorHint')
+                          : tr('income.roleAdditionalHint'),
+                      info: anchorInfo(),
                     ),
                   ],
                 ],

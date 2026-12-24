@@ -19,6 +19,8 @@ import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/categories_page.dart';
+import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/incomes/income_rules_page.dart';
 import 'package:sielto/features/members/members_data.dart';
 import 'package:sielto/features/members/members_page.dart';
@@ -159,7 +161,6 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
             label: tr('space.fieldMode'),
             value: _LockedPill(text: tr('mode.${space.budgetMode.name}.name')),
           ),
-          _Hint(tr('space.modeIsPermanent')),
           const SizedBox(height: SageSpace.lg),
 
           LabelledField(
@@ -172,12 +173,15 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
                   repo.setFeedOrderMode(space.id, mode),
             ),
           ),
-          const SizedBox(height: SageSpace.xs),
-          _Hint(
-            '${tr('feedOrder.${space.feedOrderMode.name}Hint')} '
-            '${tr('feedOrder.priorityHint')}',
+          NoteWithInfo(
+            tr('feedOrder.${space.feedOrderMode.name}Hint'),
+            info: FigureInfo(
+              title: tr('space.fieldFeedOrder'),
+              what: tr('feedOrder.priorityHint'),
+              topic: HelpTopic.feed,
+            ),
           ),
-          const SizedBox(height: SageSpace.lg),
+          const SizedBox(height: SageSpace.md),
 
           LabelledField(
             label: tr('space.fieldCurrency'),
@@ -295,8 +299,6 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
             onPressed: _running == null ? () => _archive(space) : null,
             child: Text(tr('space.archive')),
           ),
-          const SizedBox(height: SageSpace.sm),
-          _Hint(tr('space.archiveBody')),
           if (shared) ...<Widget>[
             const SizedBox(height: SageSpace.lg),
             DangerButton(

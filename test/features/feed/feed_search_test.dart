@@ -160,6 +160,38 @@ void main() {
     });
   }
 
+  testWidgets('clearing the filters after no match shows the entries again', (
+    WidgetTester tester,
+  ) async {
+    await open(tester, <String, CalendarDate>{'Food': today});
+    await waitFor(tester, find.text('Food'));
+    containerOf(tester)
+        .read(feedFilterProvider.notifier)
+        .set(const FeedFilter(query: 'insur'));
+    await waitFor(tester, find.text('Nothing matches.'));
+
+    await tester.tap(find.text('Clear filters'));
+    await waitFor(tester, find.text('Food'));
+
+    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('Nothing matches.'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('the button of an empty Feed opens the add menu', (
+    WidgetTester tester,
+  ) async {
+    await open(tester, <String, CalendarDate>{});
+    await waitFor(tester, find.text('Add an entry'));
+
+    await tester.tap(find.text('Add an entry'));
+    await waitFor(tester, find.text('Add expense'));
+
+    expect(find.text('Add expense'), findsOneWidget);
+    expect(find.text('Add income'), findsOneWidget);
+    await unmount(tester);
+  });
+
   for (final (double textScale, int rows) in <(double, int)>[(1, 1), (2, 2)]) {
     testWidgets('two categories take $rows rows of the search at text scale '
         '$textScale', (WidgetTester tester) async {

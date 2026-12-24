@@ -104,6 +104,13 @@ class _PassphrasePageState extends State<PassphrasePage> {
     final TextTheme text = Theme.of(context).textTheme;
     final bool keyring = widget.onRetryKeyring != null;
     final bool newPassword = widget.firstRun || _forgot;
+    final String? explanation = switch ((_forgot, keyring)) {
+      (true, _) when widget.canRecover => null,
+      (true, true) => 'decryption.noRecoveryKey',
+      (true, false) => 'passphrase.noRecovery',
+      (false, true) => 'passphrase.keyringBody',
+      (false, false) => widget.firstRun ? 'passphrase.why' : null,
+    };
     return Scaffold(
       backgroundColor: context.sage.surface,
       body: SafeArea(
@@ -133,20 +140,14 @@ class _PassphrasePageState extends State<PassphrasePage> {
                   style: text.titleLarge,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: SageSpace.sm),
-                Text(
-                  tr(
-                    _forgot && !widget.canRecover
-                        ? keyring
-                              ? 'decryption.noRecoveryKey'
-                              : 'passphrase.noRecovery'
-                        : keyring && !_forgot
-                        ? 'passphrase.keyringBody'
-                        : 'passphrase.why',
+                if (explanation != null) ...<Widget>[
+                  const SizedBox(height: SageSpace.sm),
+                  Text(
+                    tr(explanation),
+                    style: text.bodySmall,
+                    textAlign: TextAlign.center,
                   ),
-                  style: text.bodySmall,
-                  textAlign: TextAlign.center,
-                ),
+                ],
                 const SizedBox(height: SageSpace.lg),
                 if (_forgot && widget.canRecover) ...<Widget>[
                   LabelledField(

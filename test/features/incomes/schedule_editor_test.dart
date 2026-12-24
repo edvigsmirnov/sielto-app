@@ -1,8 +1,8 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/incomes/schedule_editor.dart';
 
@@ -16,8 +16,7 @@ void main() {
   ) async {
     final SemanticsHandle handle = tester.ensureSemantics();
     await tester.pumpWidget(
-      MaterialApp(
-        theme: SageTheme.light,
+      testApp(
         home: Scaffold(
           body: SingleChildScrollView(
             child: ScheduleEditor(
@@ -28,11 +27,12 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     for (final ScheduleType type in ScheduleType.values) {
       expect(
         tester.getSemantics(
-          find.bySemanticsLabel('schedule.${type.name}.name'),
+          find.bySemanticsLabel(tr('schedule.${type.name}.name')),
         ),
         isSemantics(
           isButton: true,
@@ -44,6 +44,35 @@ void main() {
       );
     }
     handle.dispose();
+  });
+
+  testWidgets('the (i) says where an income goes from the end of a month', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      testApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ScheduleEditor(
+              draft: const ScheduleDraft(),
+              onChanged: (ScheduleDraft _) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Weekends and holidays'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'If the date falls on a weekend or holiday, the income moves to the '
+        'next working day, or to the one before if the next is in another '
+        'month.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a schedule type has room for all its lines at 200 % text size', (

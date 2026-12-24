@@ -10,6 +10,7 @@ import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
+import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/dashboard_page.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
@@ -194,6 +195,59 @@ void main() {
         schedule: FixedDateSchedule(20),
       ),
     );
+  });
+
+  testWidgets('a closed period without an income amount does not ask for it', (
+    WidgetTester tester,
+  ) async {
+    addTearDown(() => unmount(tester));
+    late ProviderContainer container;
+    await tester.runAsync(() async {
+      final Repositories repos = Repositories(
+        db: db,
+        clock: SpaceClock(timezone: 'UTC'),
+        userId: 'user-1',
+      );
+      final IncomeRecurrenceRule salary = await repos.incomeRules
+          .createFirstAsAnchor(
+            spaceId: space.id,
+            mode: BudgetMode.incomeDriven,
+            title: 'Salary',
+            schedule: FixedDateSchedule(5),
+          );
+      await tester.pumpWidget(harness());
+      await pumpUntil(
+        tester,
+        () => find.byType(DashboardPage).evaluate().isNotEmpty,
+        awaited: 'the Dashboard',
+      );
+      await pumpUntilIdle(tester);
+      container = ProviderScope.containerOf(
+        tester.element(find.byType(DashboardPage)),
+      );
+      final CalendarDate today = SpaceClock(timezone: 'Europe/Berlin').today();
+      await (await container.read(periodServiceProvider.future)).backfill(
+        space,
+        salary,
+        from: today.addMonths(-4),
+        today: today,
+        currentReceived: false,
+      );
+      await pumpUntilIdle(tester);
+      container
+          .read(selectedPeriodIdProvider.notifier)
+          .select(container.read(incomePeriodsProvider).first.id);
+      await pumpUntil(
+        tester,
+        () => find.text('Period closed').evaluate().isNotEmpty,
+        awaited: 'the closed period',
+      );
+    });
+
+    expect(find.text('Income expected, no amount yet'), findsOneWidget);
+    expect(find.text('Add the amount to see what’s left.'), findsNothing);
+    expect(find.text('Set the amount'), findsNothing);
+    await unmount(tester);
   });
 
   testWidgets('a swipe on the dates at the bottom goes to the next period', (

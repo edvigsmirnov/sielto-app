@@ -62,38 +62,35 @@
   "onboarding": {
     "fieldName": "Name",
     "nameHint": "Wie heißen Sie? (freiwillig)",
-    "currencyWhy": "Aus den Einstellungen des Geräts übernommen. Jeder Bereich kann eine eigene Währung haben, und Sie können sie später in den Einstellungen des Bereichs ändern.",
+    "currencyWhy": "Jeder Bereich kann eine eigene haben.",
     "profileTitle": "Ein wenig über Sie",
     "profileWhy": "Sie können das später in den Einstellungen ändern."
   },
   "mode": {
     "incomeDriven": {
       "name": "Regelmäßiges Einkommen",
-      "body": "Für ein Haushaltsbudget oder das eigene Budget mit regelmäßigem Einkommen. Ein Zeitraum reicht von einem Zahltag bis zum nächsten, einmalige Einnahmen kommen dazu.",
-      "examples": "Familienbudget, Gehalt, Stipendium."
+      "body": "Für ein Gehalt oder andere regelmäßige Einnahmen. Geplant wird von einem Zahltag bis zum nächsten."
     },
     "budget": {
       "name": "Budget",
-      "body": "Für ein Ziel oder ein Ereignis mit einer Grenze: einem Betrag, einem Datum oder beidem. Sie legen das Budget fest, tragen Ausgaben ein und sehen, ob es reicht.",
-      "examples": "Eine Reise, eine Renovierung, eine Anschaffung fürs Büro."
+      "body": "Für eine Reise, eine Renovierung oder ein anderes Ziel mit einer Grenze oder einem Datum."
     },
     "flow": {
       "name": "Geldfluss",
-      "body": "Für unregelmäßige Einnahmen oder wenn Sie kommende Ausgaben im Blick behalten möchten. Ausgangspunkt ist das Geld, das jetzt da ist. Sie sehen, wie weit es reicht.",
-      "examples": "Freiberufliche Arbeit, Leben vom Ersparten, Planung ohne Enddatum."
+      "body": "Für unregelmäßige Einnahmen oder Erspartes. Zeigt, wie weit Ihr Geld reicht."
     }
   },
   "storage": {
     "local": {
       "name": "Lokal",
-      "body": "Nur auf diesem Gerät gespeichert. Völlig privat und ohne Netz nutzbar, lässt sich aber weder teilen noch auf Ihren anderen Geräten öffnen."
+      "body": "Nur auf diesem Gerät. Lässt sich nicht teilen und nicht auf Ihren anderen Geräten öffnen."
     },
     "cloud": {
       "name": "Cloud",
-      "body": "Wird auf allen Ihren Geräten synchronisiert. Eine Kopie liegt in der Cloud."
+      "body": "Auf allen Ihren Geräten, und Sie können ihn teilen. Eine Kopie liegt in der Cloud."
     },
     "syncAgain": "Noch einmal synchronisieren",
-    "syncAgainHint": "Sendet Einträge, die älter als 30 Tage sind, noch einmal in die Cloud, falls sie einem Mitglied oder einem Gerät fehlen.",
+    "syncAgainHint": "Für ein Mitglied oder Gerät, dem Einträge fehlen, die älter als 30 Tage sind",
     "syncAgainDone": "Gesendet. Öffnen Sie Sielto noch heute auf dem anderen Gerät: Ältere Einträge werden jede Nacht aus der Cloud gelöscht.",
     "toCloudTitle": "In die Cloud verschieben?",
     "toCloudBody": "Der Bereich „{title}“ wird auf Ihren Geräten synchronisiert. Auf diesem Gerät bleibt eine Kopie.",
@@ -107,14 +104,15 @@
   },
   "space": {
     "choose": "Bereich auswählen",
-    "needsNewerApp": "Dieser Bereich wurde mit einer neueren Version der App geändert. Aktualisieren Sie die App, um ihn weiter zu verwenden, oder öffnen Sie einen anderen Bereich.",
+    "needsNewerApp": "Aktualisieren Sie die App, um diesen Bereich zu öffnen: Er wurde in einer neueren Version geändert.",
     "createTitle": "Neuer Bereich",
     "firstTitle": "Erstellen Sie Ihren ersten Bereich",
-    "firstBody": "Ein Bereich ist ein Budget. Legen Sie für den Haushalt, eine Reise oder freiberufliche Arbeit jeweils einen eigenen an.",
+    "firstBody": "Ein Bereich ist ein Budget, zum Beispiel für den Haushalt, eine Reise oder freiberufliche Arbeit.",
     "fieldTitle": "Name",
     "titleHint": "Familie, Reise, Aufträge …",
     "fieldMode": "Art",
-    "modeIsPermanent": "Diese Wahl gilt dauerhaft: Jede Art rechnet auf ihre eigene Weise und lässt sich deshalb später nicht ändern.",
+    "modeIsPermanent": "Die Art lässt sich später nicht ändern.",
+    "modeWhy": "Jede Art rechnet auf ihre eigene Weise.",
     "fieldCurrency": "Währung",
     "currencySearch": "Nach Code oder Zeichen suchen",
     "currencyNoneFound": "Keine Währung mit diesem Code oder Zeichen.",
@@ -131,8 +129,7 @@
     "deleteConfirm": "Alles im Bereich „{title}“ wird endgültig von diesem Gerät gelöscht. Geben Sie zur Bestätigung seinen Namen ein.",
     "archive": "Bereich archivieren",
     "archiveTitle": "Diesen Bereich archivieren?",
-    "archiveConfirm": "Der Bereich „{title}“ wird in der Liste ausgeblendet. Nichts wird gelöscht, und Sie können ihn jederzeit zurückholen.",
-    "archiveBody": "Der Bereich wird ausgeblendet, ohne dass etwas gelöscht wird. Sie können ihn in der Liste der Bereiche unter „Archiviert“ zurückholen.",
+    "archiveConfirm": "Der Bereich „{title}“ wird in der Liste ausgeblendet. Nichts wird gelöscht, und Sie können ihn in der Liste der Bereiche unter „Archiviert“ zurückholen.",
     "search": "Bereiche suchen",
     "noneFound": "Kein Bereich mit diesem Namen.",
     "archived": "Archiviert ({})",
@@ -148,8 +145,8 @@
   "feedOrder": {
     "grouped": "Nach Art",
     "free": "Von Hand",
-    "groupedHint": "Innerhalb eines Tages stehen zuerst die Einnahmen, dann die Fixkosten, dann alles andere. Durch Ziehen ändern Sie die Reihenfolge in einer Gruppe.",
-    "freeHint": "Innerhalb eines Tages lassen sich Zahlungen und Einnahmen in jede Reihenfolge ziehen.",
+    "groupedHint": "Zuerst Einnahmen, dann Fixkosten, dann alles andere.",
+    "freeHint": "Ziehen Sie Einträge innerhalb eines Tages in jede Reihenfolge.",
     "priorityHint": "Wenn das Geld nicht reicht, werden die Zahlungen zuerst gedeckt, die an einem Tag weiter oben stehen."
   },
   "settings": {
@@ -169,7 +166,7 @@
     "threeColumns": "Drei Spalten",
     "threeColumnsBody": "Übersicht, Feed und Kalender nebeneinander, wenn das Fenster breit genug ist",
     "resetLayout": "Layout zurücksetzen",
-    "resetLayoutBody": "Spaltenbreiten, eingeklappte Spalten und die Tabelle im Feed sind danach wieder wie am Anfang.",
+    "resetLayoutBody": "Spaltenbreiten, eingeklappte Spalten und die Tabelle im Feed",
     "layoutReset": "Layout zurückgesetzt",
     "controlsAtBottom": "Zeitraumauswahl unten",
     "controlsScreen": {
@@ -216,10 +213,9 @@
     }
   },
   "feed": {
-    "empty": "Hier ist noch nichts. Tippen Sie auf +, um eine Ausgabe oder Einnahme hinzuzufügen.",
-    "emptyDesktop": "Hier ist noch nichts. Klicken Sie auf +, um eine Ausgabe oder Einnahme hinzuzufügen. Strg+N öffnet eine neue Ausgabe.",
-    "emptyBudget": "Hier ist noch nichts. Tippen Sie auf +, um eine Ausgabe oder Aufstockung hinzuzufügen.",
-    "emptyDesktopBudget": "Hier ist noch nichts. Klicken Sie auf +, um eine Ausgabe oder Aufstockung hinzuzufügen. Strg+N öffnet eine neue Ausgabe.",
+    "empty": "Hier erscheinen Ihre Ausgaben und Einnahmen.",
+    "emptyBudget": "Hier erscheinen Ihre Ausgaben und Aufstockungen.",
+    "addEntry": "Eintrag hinzufügen",
     "today": "Heute",
     "periodEmpty": "Zeitraum beginnt, noch nichts geplant",
     "currentMoney": "Guthaben",
@@ -253,7 +249,7 @@
       "title": "Suchen und filtern",
       "search": "Name oder Notiz",
       "clear": "Filter zurücksetzen",
-      "nothing": "Nichts gefunden. Versuchen Sie ein anderes Wort oder setzen Sie die Filter zurück.",
+      "nothing": "Nichts gefunden.",
       "kind": {
         "all": "Alle",
         "mandatory": "Fixkosten",
@@ -275,8 +271,7 @@
           "pending": "Erwartet"
         }
       },
-      "statusLabel": "Status",
-      "keys": "Esc schließt · Strg+F öffnet"
+      "statusLabel": "Status"
     },
     "income": "Einnahme",
     "a11y": {
@@ -288,7 +283,6 @@
       "category": "Kategorie",
       "note": "Notiz",
       "amount": "Betrag",
-      "hint": "Leertaste markiert als bezahlt · Entf löscht · Rechtsklick zeigt mehr · Strg-Klick wählt aus · Ziehen ändert die Reihenfolge innerhalb eines Tages",
       "kind": "Art",
       "left": "Rest danach",
       "fit": "An Inhalt anpassen",
@@ -317,7 +311,7 @@
     "oneOff": "Einmalig",
     "recurring": "Wiederkehrend",
     "recurringPreview": "{count} Zahlungen, je {now}. Gesamt: {total}",
-    "dateOutOfRange": "Dieses Datum liegt weit entfernt. Prüfen Sie es oder speichern Sie es so.",
+    "dateOutOfRange": "Dieses Datum liegt weit entfernt.",
     "mandatoryConfirmTitle": "Diese Ausgabe gehört zu den Fixkosten",
     "mandatoryConfirm": {
       "move": "Trotzdem verschieben?",
@@ -328,10 +322,8 @@
     "periodAuto": "Nach Datum",
     "periodCurrent": "Aktueller Zeitraum",
     "periodNext": "Nächster Zeitraum",
-    "periodHint": "„Nach Datum“ richtet sich nach der Fälligkeit. Ein gewählter Zeitraum bleibt, auch wenn sich das Gehalt verschiebt.",
-    "notesHint": "Was später noch wichtig sein könnte",
+    "periodHint": "Ein gewählter Zeitraum bleibt, auch wenn sich der Zahltag verschiebt.",
     "seriesPosition": "Wiederkehrende Zahlung: {position} von {count}",
-    "seriesHint": "Beim Speichern wählen Sie, welche Zahlungen geändert werden.",
     "deleteSeries": "Wiederkehrende Zahlung löschen"
   },
   "expenseType": {
@@ -394,18 +386,16 @@
     "received": "Erhalten",
     "expected": "Erwartet",
     "makeRegular": "Regelmäßig wiederholen",
-    "makeRegularHint": "Kommt nach einem Zeitplan wieder statt nur einmal.",
     "partOfSeries": "Ein Termin einer regelmäßigen Einnahme.",
     "fieldActualDate": "Erhalten am",
-    "actualDateNote": "Nur zur Erinnerung. Die Zahlen ändern sich dadurch nicht.",
+    "actualDateNote": "Dieses Datum ändert die Zahlen nicht.",
     "role": "Rolle",
     "roleAnchor": "Anker",
     "roleAdditional": "Zusätzlich",
     "roleAnchorHint": "Ein Zeitraum reicht von einer Ankereinnahme bis zur nächsten.",
     "roleAdditionalHint": "Erhöht das Geld des Zeitraums, in den sie fällt, ohne einen neuen zu beginnen.",
     "regularTitle": "Regelmäßige Einnahmen",
-    "noRegular": "Noch keine regelmäßige Einnahme. Fügen Sie Ihr Gehalt hinzu, um in Zeiträumen zu planen.",
-    "noRegularDated": "Noch keine regelmäßige Einnahme. Fügen Sie eine hinzu, und ihre Termine erscheinen im Feed.",
+    "noRegular": "Hier erscheinen Ihr Gehalt und andere regelmäßige Einnahmen.",
     "anchorBadge": "Anker",
     "makeAnchor": "Zum Anker machen",
     "makeAdditional": "Als zusätzlich führen",
@@ -415,7 +405,7 @@
     "editRule": "Regelmäßige Einnahme bearbeiten",
     "ruleTitle": "Regelmäßige Einnahme",
     "ruleAmountHint": "Gilt für alle kommenden Termine. Als erhalten markierte behalten ihren Betrag.",
-    "ruleScheduleHint": "Ein neuer Zeitplan verschiebt alle kommenden Termine. Als erhalten markierte bleiben, wo sie sind.",
+    "ruleScheduleHint": "Kommende Termine folgen dem neuen Zeitplan. Erhaltene bleiben, wo sie sind.",
     "landsIn": "Zählt zum Zeitraum {period}",
     "regenerate": "Auf Zeitplan zurücksetzen",
     "regenerateTitle": "„{title}“ auf den Zeitplan zurücksetzen?",
@@ -426,17 +416,17 @@
     },
     "regenerateNothing": "Alles entspricht schon dem Zeitplan.",
     "anchorHelpTitle": "Was ist eine Ankereinnahme?",
-    "anchorHelpBody": "Ihr Geld wird in Zeiträumen geplant, meist von einem Zahltag bis zum nächsten. Die Einnahme, mit der ein Zeitraum beginnt, ist die Ankereinnahme, meistens das Gehalt.\n\nEin Zeitraum beginnt mit dem Betrag der Ankereinnahme. Alles, was vor der nächsten fällig ist, geht davon ab, und die Übersicht zeigt, was übrig bleibt.\n\nAndere regelmäßige Einnahmen sind zusätzlich: Sie erhöhen das Geld des Zeitraums, in den sie fallen, beginnen aber keinen neuen.\n\nMit der Stecknadel unter „Regelmäßige Einnahmen“ ändern Sie, welche Einnahme der Anker ist. Mindestens eine regelmäßige Einnahme bleibt immer der Anker."
+    "anchorHelpBody": "Ihr Geld wird in Zeiträumen geplant, meist von einem Zahltag bis zum nächsten. Die Einnahme, mit der ein Zeitraum beginnt, ist die Ankereinnahme, meistens das Gehalt.\n\nAndere regelmäßige Einnahmen sind zusätzlich: Sie erhöhen das Geld des Zeitraums, in den sie fallen, beginnen aber keinen neuen."
   },
   "category": {
     "title": "Kategorien",
     "add": "Neue Kategorie",
-    "empty": "Noch keine Kategorien. Fügen Sie eine hinzu, um Ausgaben zu ordnen.",
+    "empty": "Noch keine Kategorien.",
     "none": "Ohne Kategorie",
     "fieldTitle": "Name",
     "fieldColor": "Farbe",
     "fieldDefaultType": "Art neuer Ausgaben",
-    "titleFrozen": "Der Name lässt sich nicht ändern, weil es schon Ausgaben mit ihm gibt. Farbe und Art können Sie weiterhin ändern.",
+    "titleFrozen": "Der Name lässt sich nicht ändern, weil es schon Ausgaben mit ihm gibt.",
     "deleteTitle": "Diese Kategorie löschen?",
     "deleteBody": "Ausgaben in „{title}“ behalten den Namen, für neue steht die Kategorie nicht mehr zur Wahl.",
     "deleted": "„{title}“ gelöscht",
@@ -533,17 +523,15 @@
     "boundaryEnd": "Gezählt ab",
     "boundaryCount": "Anzahl der Tage",
     "shortMonthHint": "In kurzen Monaten gilt der letzte Tag des Monats.",
-    "latestDayRule": "Geplant wird mit dem spätesten möglichen Tag. So rechnen Sie nie mit Geld, das noch nicht da ist.",
+    "latestDayRule": "Geplant wird mit dem spätesten dieser Tage.",
     "rangeInverted": "Der letzte Tag kann nicht vor dem ersten liegen.",
     "incomplete": "Zeitplan unvollständig",
     "fixedDate": {
       "name": "Ein festes Datum",
-      "hint": "Jeden Monat am selben Tag.",
       "summary": "Am {day}. jedes Monats"
     },
     "weekdayRule": {
       "name": "Ein Wochentag",
-      "hint": "Der erste Montag, der letzte Freitag.",
       "summary": {
         "first": {
           "monday": "Erster Montag",
@@ -594,12 +582,10 @@
     },
     "dateRange": {
       "name": "Mehrere mögliche Tage",
-      "hint": "Irgendwann zwischen zwei Tagen im Monat.",
       "summary": "Zwischen dem {start}. und dem {end}."
     },
     "boundaryDays": {
       "name": "Anfang oder Ende des Monats",
-      "hint": "Die ersten oder letzten Tage des Monats.",
       "fromStart": {
         "one": "Erster Tag des Monats",
         "other": "Erste {} Tage des Monats"
@@ -609,8 +595,10 @@
         "other": "Letzte {} Tage des Monats"
       }
     },
-    "uncertaintyNote": "Fällt das Datum auf ein Wochenende oder einen Feiertag, verschiebt sich die Einnahme auf den nächsten Arbeitstag. Liegt der in einem anderen Monat, gilt der Arbeitstag davor.",
-    "weekdayNote": "Ist das ein Feiertag oder ein eigener freier Tag, verschiebt sich die Einnahme auf den nächsten Arbeitstag. Liegt der in einem anderen Monat, gilt der Arbeitstag davor."
+    "uncertaintyNote": "An einem Wochenende oder Feiertag verschiebt sich die Einnahme auf einen Arbeitstag im selben Monat.",
+    "uncertaintyInfo": "Fällt das Datum auf ein Wochenende oder einen Feiertag, verschiebt sich die Einnahme auf den nächsten Arbeitstag. Liegt der in einem anderen Monat, gilt der Arbeitstag davor.",
+    "weekdayNote": "An einem Feiertag oder freien Tag verschiebt sich die Einnahme auf einen Arbeitstag im selben Monat.",
+    "weekdayInfo": "Ist das ein Feiertag oder ein eigener freier Tag, verschiebt sich die Einnahme auf den nächsten Arbeitstag. Liegt der in einem anderen Monat, gilt der Arbeitstag davor."
   },
   "ordinal": {
     "first": "Erster",
@@ -655,9 +643,9 @@
       "other": "Den für {} Ausgaben gewählten Zeitraum gibt es nicht mehr. Sie zählen jetzt zum Zeitraum ihres jeweiligen Datums."
     },
     "noAnchorTitle": "Fügen Sie eine Ankereinnahme hinzu, um in Zeiträumen zu planen",
-    "noAnchorBody": "Ohne regelmäßige Einnahme passt „Geldfluss“ oder „Budget“ vielleicht besser. Sie können aber auch hier weitermachen.",
+    "noAnchorBody": "Keine regelmäßige Einnahme? „Geldfluss“ oder „Budget“ passt vielleicht besser.",
     "amountUnknownTitle": "Einnahme erwartet, noch ohne Betrag",
-    "amountUnknownBody": "Alle Ausgaben sind eingerechnet. Tragen Sie den Betrag ein, um zu sehen, was übrig bleibt.",
+    "amountUnknownBody": "Tragen Sie den Betrag ein, um zu sehen, was übrig bleibt.",
     "setAmount": "Betrag eintragen"
   },
   "holidays": {
@@ -668,7 +656,7 @@
     "consentBody": "Die Liste kommt vom offenen Dienst date.nager.at. Ohne sie gelten die mitgelieferten Feiertage, die Wochenenden und Ihre eigenen freien Tage.",
     "consentTitle": "Feiertage herunterladen?",
     "country": "Land",
-    "countryHint": "Bestimmt die Feiertage in Bereichen, für die kein eigenes Land gewählt ist.",
+    "countryHint": "Für Bereiche ohne eigenes Land",
     "customTitle": "Eigene freie Tage",
     "customWarning": "Ein freier Tag beeinflusst nur, wann Einnahmen erwartet werden.",
     "dayTitle": "Name des Tages",
@@ -680,7 +668,7 @@
     "noCountryBody": "Nur Wochenenden und eigene freie Tage zählen.",
     "noCustomDays": "Noch keine eigenen freien Tage eingetragen.",
     "notLoaded": "Für dieses Jahr noch nicht geladen.",
-    "needsDownload": "Die mitgelieferte Liste endet vor diesem Jahr. Schalten Sie oben das Herunterladen ein, um die Feiertage dieses Jahres zu erhalten.",
+    "needsDownload": "Schalten Sie oben das Herunterladen ein, um die Feiertage dieses Jahres zu erhalten.",
     "noCountryFound": "Kein Land mit diesem Namen.",
     "dayDeleted": "„{title}“ gelöscht",
     "publicTitle": "Feiertage",
@@ -691,15 +679,15 @@
   "freeze": {
     "addNote": "Notiz hinzufügen",
     "addNoteHint": "Wird mit dem heutigen Datum ergänzt. Vorhandener Text bleibt.",
-    "formNotice": "Dieser Zeitraum ist abgeschlossen, seine Zahlen bleiben, wie sie sind. Eine Notiz können Sie weiterhin ergänzen.",
-    "frozenBody": "Die Zahlen hier sind endgültig. Kategorien können Sie weiterhin ändern und Notizen ergänzen.",
+    "formNotice": "Dieser Zeitraum ist abgeschlossen, seine Zahlen bleiben, wie sie sind.",
+    "frozenBody": "Namen, Kategorien und Notizen lassen sich noch ändern.",
     "frozenTitle": "Zeitraum abgeschlossen",
     "reasonHint": "Grund",
     "refused": "Der Zeitraum ist abgeschlossen. Daran lässt sich nichts mehr ändern.",
     "soonBody": {
-      "zero": "Er wird heute abgeschlossen. Prüfen Sie die Zahlen, solange sie sich noch ändern lassen.",
-      "one": "Er wird in {} Tag abgeschlossen. Prüfen Sie die Zahlen, solange sie sich noch ändern lassen.",
-      "other": "Er wird in {} Tagen abgeschlossen. Prüfen Sie die Zahlen, solange sie sich noch ändern lassen."
+      "zero": "Wird heute abgeschlossen. Prüfen Sie vorher die Zahlen.",
+      "one": "Wird in {} Tag abgeschlossen. Prüfen Sie vorher die Zahlen.",
+      "other": "Wird in {} Tagen abgeschlossen. Prüfen Sie vorher die Zahlen."
     },
     "soonTitle": "Dieser Zeitraum wird bald abgeschlossen",
     "unfreeze": "Wieder öffnen",
@@ -732,10 +720,10 @@
     "noTarget": "Nicht festgelegt",
     "contributions": "Aufstockungen",
     "fundSheetTitle": "Budget festlegen",
-    "fundSheetBody": "So viel möchten Sie ausgeben. Aufstockungen im Feed kommen dazu.",
+    "fundSheetBody": "Aufstockungen im Feed kommen dazu.",
     "noDeadline": "Kein Datum",
     "deadlineSheetTitle": "Datum festlegen",
-    "deadlineSheetBody": "Zum Beispiel der Tag einer Reise oder einer Feier. Sie können es jederzeit verschieben.",
+    "deadlineSheetBody": "Zum Beispiel der Tag einer Reise oder einer Feier.",
     "deadlineToday": "Heute",
     "daysLeft": {
       "one": "Noch {} Tag",
@@ -747,7 +735,7 @@
     },
     "hard": "Fest",
     "hardDeadline": "Festes Datum",
-    "hardDeadlineHint": "Danach lässt sich nichts hinzufügen. Ausgeschaltet dient das Datum nur zur Orientierung.",
+    "hardDeadlineHint": "Danach lässt sich nichts hinzufügen.",
     "refusedBeyondDeadline": "Das Datum ist auf den {date} festgelegt. Danach lässt sich nichts hinzufügen.",
     "topUp": "Budget aufstocken"
   },
@@ -778,8 +766,7 @@
       "category": "Nach Kategorie",
       "name": "Nach Name"
     },
-    "averageTicket": "Durchschnittliche Zahlung in dieser Zeit",
-    "swipeBack": "Nach rechts wischen, um zurückzugehen"
+    "averageTicket": "Durchschnittliche Zahlung in dieser Zeit"
   },
   "backup": {
     "title": "Backup",
@@ -825,7 +812,7 @@
   "recovery": {
     "title": "Notfallschlüssel",
     "changeTitle": "Notfallschlüssel ändern",
-    "why": "Ein Passwort, das nur Sie kennen. Es schützt Ihre Backups und öffnet Ihre Daten wieder, wenn dieses Gerät seinen Schlüssel verliert. Bewahren Sie es in einem Passwortmanager oder auf Papier auf: Ohne dieses Passwort kann niemand Ihre Daten wiederherstellen.",
+    "why": "Dieses Passwort öffnet Ihre Backups und auch Ihre Daten, falls dieses Gerät seinen Schlüssel verliert. Niemand kann es für Sie wiederherstellen. Bewahren Sie es deshalb sicher auf.",
     "fieldKey": "Passwort",
     "fieldRepeat": "Wiederholen",
     "fieldCurrent": "Aktueller Notfallschlüssel",
@@ -842,12 +829,12 @@
     "saveFailed": "Der Notfallschlüssel konnte nicht gespeichert werden. Versuchen Sie es noch einmal.",
     "saveAndContinue": "Speichern und weiter",
     "later": "Später einrichten",
-    "plate": "Für Ihre Daten gibt es noch kein Backup. Das Einrichten dauert eine Minute.",
+    "plate": "Für Ihre Daten gibt es noch kein Backup.",
     "isSet": "Festgelegt",
     "notSet": "Nicht festgelegt",
     "notSetWarning": "Ohne Notfallschlüssel gibt es keine Backups. Verliert dieses Gerät seinen Schlüssel, sind die Daten verloren.",
     "plateExisting": "Geben Sie Ihren Notfallschlüssel ein, um Backups hier einzuschalten.",
-    "existingWhy": "Verwenden Sie den Notfallschlüssel Ihres anderen Geräts, damit ein Schlüssel alle Ihre Backups öffnet."
+    "existingWhy": "Geben Sie den Schlüssel Ihres anderen Geräts ein, damit ein Schlüssel alle Ihre Backups öffnet."
   },
   "lock": {
     "enterPin": "PIN eingeben",
@@ -888,7 +875,7 @@
     "blockScreenshotsHint": "Verbirgt die App auch in der Liste der zuletzt verwendeten Apps",
     "noScreenshotBlockOnDesktop": "Nicht verfügbar: Unter Windows und Linux kann eine App Screenshots nicht sperren.",
     "protectTitle": "App schützen?",
-    "protectWhy": "Freiwillig. Eine PIN hält andere von der App fern, verschlüsselt sind Ihre Daten in jedem Fall. Wenn Ihr Gerät Fingerabdrücke liest, geht auch das.",
+    "protectWhy": "Eine PIN hält andere von der App fern. Verschlüsselt sind Ihre Daten in jedem Fall.",
     "setPin": "PIN festlegen",
     "passwordAtStart": "Geschützt durch das Passwort, nach dem die App bei jedem Start fragt",
     "deleteCloud": "Alles aus der Cloud löschen",
@@ -912,11 +899,11 @@
   "drive": {
     "section": "Automatisches Backup",
     "connect": "Backup in Google Drive",
-    "connectHint": "Einmal am Tag wird eine verschlüsselte Kopie in einem privaten Ordner in Ihrem Google Drive gespeichert. Von jedem Gerät bleiben die letzten 7 Kopien erhalten.",
+    "connectHint": "Einmal am Tag wird dort eine verschlüsselte Kopie in einem privaten Ordner gespeichert.",
     "disconnect": "Ausschalten",
     "lastBackup": "Letztes Backup",
     "never": "Noch keins",
-    "lastTryFailed": "Das letzte Backup konnte nicht in Google Drive gespeichert werden. Wählen Sie „Jetzt Backup erstellen“, um es noch einmal zu versuchen.",
+    "lastTryFailed": "Das letzte Backup ist nicht in Google Drive angekommen.",
     "now": "Jetzt Backup erstellen",
     "done": "Backup in Google Drive gespeichert.",
     "failed": "Google Drive ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.",
@@ -987,7 +974,7 @@
     "copied": "Kopiert",
     "share": "Teilen",
     "joinTitle": "Dieses Gerät koppeln",
-    "joinBody": "Öffnen Sie auf einem Gerät, das Sielto schon verwendet, Einstellungen › Ihre Geräte › Gerät hinzufügen und geben Sie hier den Code ein, der dort steht.",
+    "joinBody": "Öffnen Sie auf Ihrem anderen Gerät Einstellungen › Ihre Geräte › Gerät hinzufügen. Geben Sie den Code ein, den es zeigt.",
     "codeField": "Code",
     "join": "Koppeln",
     "joining": "Wird gekoppelt …",
@@ -1029,7 +1016,7 @@
     "title": "Mitglieder",
     "limit": "Höchstzahl der Mitglieder",
     "noLimit": "Unbegrenzt",
-    "limitHint": "So viele Personen können in diesem Bereich sein, Sie eingeschlossen.",
+    "limitHint": "Sie eingeschlossen",
     "belowMembers": "In diesem Bereich sind schon mehr Personen. Entfernen Sie zuerst jemanden.",
     "count": {
       "one": "{} Person",
@@ -1047,9 +1034,9 @@
     "removeBody": "Der Zugriff endet sofort. Die App fragt die Person, ob sie eine Kopie behalten möchte.",
     "invite": "Jemanden einladen",
     "inviteTitle": "Einladung",
-    "inviteBody": "Senden Sie diesen Code der Person, die Sie einladen. Sie wählt in Sielto „Mit Code beitreten“ und gibt ihn ein.",
+    "inviteBody": "Senden Sie diesen Code. In Sielto wird er unter „Mit Code beitreten“ eingegeben.",
     "revoke": "Einladung zurückziehen",
-    "full": "Keine Plätze mehr frei. Um weitere Personen einzuladen, erhöhen Sie die Höchstzahl in den Einstellungen des Bereichs.",
+    "full": "Keine Plätze mehr frei. Erhöhen Sie die Höchstzahl in den Einstellungen des Bereichs.",
     "joinWithCode": "Mit Code beitreten",
     "joinTitle": "Einem Bereich beitreten",
     "joinBody": "Geben Sie den Code ein. Sie erhalten ihn von der Person, die den Bereich verwaltet.",
@@ -1171,7 +1158,7 @@
     },
     "feed": {
       "title": "Der Feed",
-      "body": "Der Feed zeigt Ihre Ausgaben und Einnahmen nach Datum, bezahlte und kommende. Wenn Sie eine Ausgabe bezahlen oder eine Einnahme erhalten, markieren Sie sie mit dem Kreis links daneben.\n\nEin Betrag in Rot ist eine Ausgabe, für die das Geld noch nicht reicht, oder eine, deren Datum vorbei ist und die noch nicht bezahlt ist. Unbezahlte Ausgaben vergangener Tage stehen auch in der Übersicht unter „Überfällige Zahlungen“.\n\nSind die geplanten Ausgaben höher als Ihr Geld, steht an einer roten Linie „Hier geht das Geld aus“. Ausgaben darunter sind nicht gedeckt. Verschieben Sie eine Zahlung auf einen späteren Tag, senken Sie einen Betrag oder tragen Sie eine erwartete Einnahme ein. Dann rückt die Linie nach unten oder verschwindet."
+      "body": "Der Feed zeigt Ihre Ausgaben und Einnahmen nach Datum, bezahlte und kommende. Wenn Sie eine Ausgabe bezahlen oder eine Einnahme erhalten, markieren Sie sie mit dem Kreis links daneben.\n\nEin Betrag in Rot ist eine Ausgabe, für die das Geld noch nicht reicht, oder eine, deren Datum vorbei ist und die noch nicht bezahlt ist. Unbezahlte Ausgaben vergangener Tage stehen auch in der Übersicht unter „Überfällige Zahlungen“.\n\nSind die geplanten Ausgaben höher als Ihr Geld, steht an einer roten Linie „Hier geht das Geld aus“. Ausgaben darunter sind nicht gedeckt. Innerhalb eines Tages werden die Zahlungen weiter oben zuerst gedeckt. Verschieben Sie eine Zahlung auf einen späteren Tag, senken Sie einen Betrag oder tragen Sie eine erwartete Einnahme ein. Dann rückt die Linie nach unten oder verschwindet."
     },
     "calendar": {
       "title": "Kalender, Wochenenden und Feiertage",
@@ -1183,11 +1170,11 @@
     },
     "gestures": {
       "title": "Gesten",
-      "body": "Jede Geste ist ein schnellerer Weg zu etwas, für das es auch eine Schaltfläche gibt.\n\n### Ausgaben und Einnahmen\n\n- Nach rechts wischen: löschen.\n- Nach links wischen: als bezahlt oder erhalten markieren.\n- Im Feed gedrückt halten: auswählen. Tippen Sie dann auf weitere Einträge, um sie dazuzunehmen.\n- Im Kalender oder unter „Überfällige Zahlungen“ gedrückt halten: Menü öffnen.\n- An den Punkten rechts ziehen: die Reihenfolge innerhalb eines Tages ändern oder den Eintrag auf einen anderen Tag legen.\n\n### Kalender\n\n- Einen Tag in der Wochen- oder Monatsansicht gedrückt halten: an diesem Tag etwas hinzufügen.\n- Zur Seite wischen: eine Woche, einen Monat oder ein Jahr zurück oder weiter.\n\n### Kategorien\n\n- Nach links wischen: löschen.\n- Gedrückt halten: auswählen.\n- An den Punkten links ziehen: die Reihenfolge ändern.\n\n### Überall\n\n- Auf der unteren Leiste nach oben wischen: den Bereich wechseln.\n- Auf den Tagen des Zeitraums zur Seite wischen: zum vorigen oder nächsten Zeitraum."
+      "body": "Jede Geste ist ein schnellerer Weg zu etwas, für das es auch eine Schaltfläche gibt.\n\n### Ausgaben und Einnahmen\n\n- Nach rechts wischen: löschen.\n- Nach links wischen: als bezahlt oder erhalten markieren.\n- Im Feed gedrückt halten: auswählen. Tippen Sie dann auf weitere Einträge, um sie dazuzunehmen.\n- Im Kalender oder unter „Überfällige Zahlungen“ gedrückt halten: Menü öffnen.\n- An den Punkten rechts ziehen: die Reihenfolge innerhalb eines Tages ändern oder den Eintrag auf einen anderen Tag legen.\n\n### Kalender\n\n- Einen Tag in der Wochen- oder Monatsansicht gedrückt halten: an diesem Tag etwas hinzufügen.\n- Zur Seite wischen: eine Woche, einen Monat oder ein Jahr zurück oder weiter.\n\n### Auswertung\n\n- Nach rechts wischen: zurück.\n\n### Kategorien\n\n- Nach links wischen: löschen.\n- Gedrückt halten: auswählen.\n- An den Punkten links ziehen: die Reihenfolge ändern.\n\n### Überall\n\n- Auf der unteren Leiste nach oben wischen: den Bereich wechseln.\n- Auf den Tagen des Zeitraums zur Seite wischen: zum vorigen oder nächsten Zeitraum."
     },
     "gesturesDesktop": {
       "title": "Tastatur und Maus",
-      "body": "### Überall\n\n- Strg+N: neue Ausgabe.\n- Strg+F: im Feed suchen.\n- Tab und Eingabetaste: zwischen Bedienelementen wechseln und eines öffnen.\n- Menütaste oder Umschalt+F10: das Menü, das auch ein Rechtsklick öffnet.\n- Rücktaste: zurück.\n- Esc: die Ansicht an der Seite schließen.\n\n### Ausgaben und Einnahmen\n\n- Leertaste: als bezahlt oder erhalten markieren.\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n- An den Punkten rechts ziehen: die Reihenfolge innerhalb eines Tages ändern oder den Eintrag auf einen anderen Tag legen.\n\n### Tabelle im Feed\n\n- Am Rand einer Überschrift ziehen: die Breite der Spalte ändern. Doppelklick darauf: an den Inhalt anpassen.\n- Rechtsklick auf die Überschriften: Spalten ein- oder ausblenden.\n\n### Kalender\n\n- Pfeiltasten: den ausgewählten Tag wechseln.\n- Bild auf, Bild ab oder Mausrad: eine Woche, einen Monat oder ein Jahr zurück oder weiter.\n- T: heute.\n- W, M, Y: Wochen-, Monats- und Jahresansicht.\n- Rechtsklick auf einen Tag: an diesem Tag etwas hinzufügen.\n\n### Kategorien\n\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n\n### Drei Spalten\n\n- An der Linie zwischen zwei Spalten ziehen: ihre Breite ändern. Doppelklick darauf: Breite zurücksetzen."
+      "body": "### Überall\n\n- Strg+N: neue Ausgabe.\n- Strg+F: im Feed suchen.\n- Tab und Eingabetaste: zwischen Bedienelementen wechseln und eines öffnen.\n- Menütaste oder Umschalt+F10: das Menü, das auch ein Rechtsklick öffnet.\n- Rücktaste: zurück.\n- Esc: die Ansicht an der Seite oder die Suche schließen.\n\n### Ausgaben und Einnahmen\n\n- Leertaste: als bezahlt oder erhalten markieren.\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n- An den Punkten rechts ziehen: die Reihenfolge innerhalb eines Tages ändern oder den Eintrag auf einen anderen Tag legen.\n\n### Tabelle im Feed\n\n- Am Rand einer Überschrift ziehen: die Breite der Spalte ändern. Doppelklick darauf: an den Inhalt anpassen.\n- Rechtsklick auf die Überschriften: Spalten ein- oder ausblenden.\n\n### Kalender\n\n- Pfeiltasten: den ausgewählten Tag wechseln.\n- Bild auf, Bild ab oder Mausrad: eine Woche, einen Monat oder ein Jahr zurück oder weiter.\n- T: heute.\n- W, M, Y: Wochen-, Monats- und Jahresansicht.\n- Rechtsklick auf einen Tag: an diesem Tag etwas hinzufügen.\n\n### Kategorien\n\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n\n### Drei Spalten\n\n- An der Linie zwischen zwei Spalten ziehen: ihre Breite ändern. Doppelklick darauf: Breite zurücksetzen."
     },
     "sharing": {
       "title": "Teilen und Geräte",

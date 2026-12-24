@@ -368,7 +368,7 @@ class NotesField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String? note = existing?.trim().isEmpty ?? true ? null : existing;
-    Widget field(TextEditingController controller, String hint) => TextField(
+    Widget field(TextEditingController controller, {String? hint}) => TextField(
       controller: controller,
       maxLines: 3,
       maxLength: TextLimits.note,
@@ -380,10 +380,7 @@ class NotesField extends StatelessWidget {
       decoration: InputDecoration(hintText: hint),
     );
     if (!frozen) {
-      return LabelledField(
-        label: label,
-        child: field(controller, tr('payment.notesHint')),
-      );
+      return LabelledField(label: label, child: field(controller));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -402,7 +399,7 @@ class NotesField extends StatelessWidget {
         ],
         LabelledField(
           label: tr('freeze.addNote'),
-          child: field(added, tr('freeze.addNoteHint')),
+          child: field(added, hint: tr('freeze.addNoteHint')),
         ),
       ],
     );

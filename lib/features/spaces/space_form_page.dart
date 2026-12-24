@@ -10,6 +10,8 @@ import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/members/join_space_page.dart';
 import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
 import 'package:sielto/features/spaces/starter_categories.dart';
@@ -155,72 +157,75 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
   }
 
   /// Form body, shared by the onboarding frame and the standalone screen.
-  List<Widget> _fields(String currency, {required bool showCurrency}) =>
-      <Widget>[
-        LabelledField(
-          label: tr('space.fieldTitle'),
-          child: TextField(
-            controller: _draft.title,
-            inputFormatters: titleLimit,
-            textInputAction: TextInputAction.next,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(hintText: tr('space.titleHint')),
-          ),
+  List<Widget> _fields(
+    String currency, {
+    required bool showCurrency,
+  }) => <Widget>[
+    LabelledField(
+      label: tr('space.fieldTitle'),
+      child: TextField(
+        controller: _draft.title,
+        inputFormatters: titleLimit,
+        textInputAction: TextInputAction.next,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(hintText: tr('space.titleHint')),
+      ),
+    ),
+    const SizedBox(height: SageSpace.lg),
+    FieldLabel(tr('space.fieldMode')),
+    for (final BudgetMode mode in offeredBudgetModes) ...<Widget>[
+      _RadioCard(
+        title: tr('mode.${mode.name}.name'),
+        body: tr('mode.${mode.name}.body'),
+        selected: _draft.mode == mode,
+        onTap: () => setState(() => _draft.mode = mode),
+      ),
+      if (mode != offeredBudgetModes.last) const SizedBox(height: SageSpace.sm),
+    ],
+    NoteWithInfo(
+      tr('space.modeIsPermanent'),
+      info: FigureInfo(
+        title: tr('help.spaceTypes.title'),
+        what: tr('space.modeWhy'),
+        topic: HelpTopic.spaceTypes,
+      ),
+    ),
+    if (showCurrency) ...<Widget>[
+      const SizedBox(height: SageSpace.sm),
+      LabelledField(
+        label: tr('space.fieldCurrency'),
+        child: CurrencyField(
+          value: currency,
+          onChanged: (String code) => setState(() => _currency = code),
         ),
-        const SizedBox(height: SageSpace.lg),
-        FieldLabel(tr('space.fieldMode')),
-        for (final BudgetMode mode in offeredBudgetModes) ...<Widget>[
-          _RadioCard(
-            title: tr('mode.${mode.name}.name'),
-            body: tr('mode.${mode.name}.body'),
-            note: tr('mode.${mode.name}.examples'),
-            selected: _draft.mode == mode,
-            onTap: () => setState(() => _draft.mode = mode),
-          ),
-          const SizedBox(height: SageSpace.sm),
-        ],
-        Text(
-          tr('space.modeIsPermanent'),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        if (showCurrency) ...<Widget>[
-          const SizedBox(height: SageSpace.lg),
-          LabelledField(
-            label: tr('space.fieldCurrency'),
-            child: CurrencyField(
-              value: currency,
-              onChanged: (String code) => setState(() => _currency = code),
-            ),
-          ),
-        ],
-        const SizedBox(height: SageSpace.lg),
-        FieldLabel(tr('space.fieldStorage')),
-        for (final StorageMode mode in StorageMode.values) ...<Widget>[
-          if (mode != StorageMode.values.first)
-            const SizedBox(height: SageSpace.sm),
-          _RadioCard(
-            title: tr('storage.${mode.name}.name'),
-            body: tr('storage.${mode.name}.body'),
-            selected: _draft.storage == mode,
-            onTap: () => setState(() => _draft.storage = mode),
-          ),
-        ],
-      ];
+      ),
+    ],
+    const SizedBox(height: SageSpace.lg),
+    FieldLabel(tr('space.fieldStorage')),
+    for (final StorageMode mode in StorageMode.values) ...<Widget>[
+      if (mode != StorageMode.values.first)
+        const SizedBox(height: SageSpace.sm),
+      _RadioCard(
+        title: tr('storage.${mode.name}.name'),
+        body: tr('storage.${mode.name}.body'),
+        selected: _draft.storage == mode,
+        onTap: () => setState(() => _draft.storage = mode),
+      ),
+    ],
+  ];
 }
 
-/// One choice of several, with its description and an optional note.
+/// One choice of several, with its description.
 class _RadioCard extends StatelessWidget {
   const _RadioCard({
     required this.title,
     required this.body,
     required this.selected,
     required this.onTap,
-    this.note,
   });
 
   final String title;
   final String body;
-  final String? note;
   final bool selected;
   final VoidCallback onTap;
 
@@ -246,10 +251,6 @@ class _RadioCard extends StatelessWidget {
                 Text(title, style: text.titleSmall),
                 const SizedBox(height: SageSpace.xs),
                 Text(body, style: text.bodyMedium),
-                if (note != null) ...<Widget>[
-                  const SizedBox(height: SageSpace.xs),
-                  Text(note!, style: text.bodySmall),
-                ],
               ],
             ),
           ),

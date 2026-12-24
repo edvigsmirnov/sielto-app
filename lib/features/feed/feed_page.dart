@@ -423,6 +423,13 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     // Fixed bars would leave a low screen no room for entries.
     final bool floats = totals != null && isLow(context);
     _floatingHeight = floats ? totals.preferredSize.height : 0;
+    void addEntry() => showQuickAddMenu(
+      context,
+      ref,
+      date: source.today,
+      title: tr('feed.today'),
+      showShortcut: true,
+    );
 
     final Widget page = Scaffold(
       backgroundColor: context.sage.surface,
@@ -476,13 +483,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
               backgroundColor: context.sage.accent,
               foregroundColor: context.sage.accentOn,
               shape: const CircleBorder(),
-              onPressed: () => showQuickAddMenu(
-                context,
-                ref,
-                date: source.today,
-                title: tr('feed.today'),
-                showShortcut: true,
-              ),
+              onPressed: addEntry,
               child: const Icon(Icons.add),
             ),
       body: FocusTraversalGroup(
@@ -514,13 +515,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                   onSearch: () => ref
                       .read(feedFilterOpenProvider.notifier)
                       .set(open: !ref.read(feedFilterOpenProvider)),
-                  onAdd: () => showQuickAddMenu(
-                    context,
-                    ref,
-                    date: source.today,
-                    title: tr('feed.today'),
-                    showShortcut: true,
-                  ),
+                  onAdd: addEntry,
                 ),
               if (selection.isActive)
                 Semantics(
@@ -570,7 +565,6 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                 child: _tableCard(
                   table: table,
                   header: items.isNotEmpty,
-                  selecting: selection.isActive,
                   fitWidth: (FeedColumn c) => _fitWidth(
                     c,
                     categories: categories.value ?? const <String, Category>{},
@@ -584,14 +578,36 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                             if (floats)
                               SizedBox(height: _floatingHeight, child: totals),
                             Expanded(
-                              child: EmptyState(
-                                message: tr(
-                                  filter.isActive
-                                      ? 'feed.filter.nothing'
-                                      : '${desktopInput ? 'feed.emptyDesktop' : 'feed.empty'}'
-                                            '${space.budgetMode == BudgetMode.budget ? 'Budget' : ''}',
-                                ),
-                              ),
+                              child: filter.isActive
+                                  ? EmptyState(
+                                      message: tr('feed.filter.nothing'),
+                                      // The open panel has a clear button.
+                                      action:
+                                          table &&
+                                              ref.watch(feedFilterOpenProvider)
+                                          ? null
+                                          : FilledButton(
+                                              onPressed: ref
+                                                  .read(
+                                                    feedFilterProvider.notifier,
+                                                  )
+                                                  .clear,
+                                              child: Text(
+                                                tr('feed.filter.clear'),
+                                              ),
+                                            ),
+                                    )
+                                  : EmptyState(
+                                      message: tr(
+                                        space.budgetMode == BudgetMode.budget
+                                            ? 'feed.emptyBudget'
+                                            : 'feed.empty',
+                                      ),
+                                      action: FilledButton(
+                                        onPressed: addEntry,
+                                        child: Text(tr('feed.addEntry')),
+                                      ),
+                                    ),
                             ),
                           ],
                         )
@@ -754,11 +770,10 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     return widest + 24 + 1;
   }
 
-  /// The table sits on a card with its headings and a hint line.
+  /// The table sits on a card with its headings.
   Widget _tableCard({
     required bool table,
     required bool header,
-    required bool selecting,
     required double Function(FeedColumn c) fitWidth,
     required Widget child,
   }) {
@@ -777,35 +792,11 @@ class _FeedPageState extends ConsumerState<FeedPage> {
         borderRadius: BorderRadius.circular(SageRadius.card),
         border: Border.all(color: sage.border),
       ),
-      // A card too short for rows drops the hint line.
-      child: LayoutBuilder(
-        builder: (BuildContext _, BoxConstraints box) => Column(
-          children: <Widget>[
-            if (header) FeedTableHeader(fitWidth: fitWidth),
-            Expanded(child: child),
-            // Its keys do nothing while entries are selected.
-            if (desktopInput &&
-                header &&
-                !selecting &&
-                box.maxHeight > 200 * textGrowth(context))
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SageSpace.md,
-                  vertical: SageSpace.sm,
-                ),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: sage.hairline)),
-                ),
-                child: Text(
-                  tr('feed.table.hint'),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: sage.inkLabel),
-                ),
-              ),
-          ],
-        ),
+      child: Column(
+        children: <Widget>[
+          if (header) FeedTableHeader(fitWidth: fitWidth),
+          Expanded(child: child),
+        ],
       ),
     );
   }

@@ -8,6 +8,8 @@ import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/help_page.dart';
 
 /// Schedule fields as the form holds them. Keeps every type's fields, so
 /// switching type back and forth keeps the answers.
@@ -132,13 +134,7 @@ class ScheduleEditor extends StatelessWidget {
           ),
           const SizedBox(height: SageSpace.sm),
         ],
-        const SizedBox(height: SageSpace.xs),
-        // Explains the chosen type.
-        Text(
-          tr('schedule.${draft.type.name}.hint'),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: SageSpace.md),
+        const SizedBox(height: SageSpace.sm),
         _fieldsFor(context),
         const SizedBox(height: SageSpace.md),
         UncertaintyNote(weekday: draft.type == ScheduleType.weekdayRule),
@@ -222,10 +218,13 @@ class UncertaintyNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TintBox(
-    child: Text(
+    child: NoteWithInfo(
       tr(weekday ? 'schedule.weekdayNote' : 'schedule.uncertaintyNote'),
-      style: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(color: context.sage.inkSecondary),
+      info: FigureInfo(
+        title: tr('holidays.title'),
+        what: tr(weekday ? 'schedule.weekdayInfo' : 'schedule.uncertaintyInfo'),
+        topic: HelpTopic.periods,
+      ),
     ),
   );
 }

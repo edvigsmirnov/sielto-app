@@ -252,22 +252,9 @@ class FeedFilterPanel extends ConsumerWidget {
             const Hairline(),
             Padding(
               padding: const EdgeInsets.only(top: SageSpace.sm),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      _found(shown, money),
-                      style: text.bodySmall?.copyWith(color: sage.ink),
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      tr('feed.filter.keys'),
-                      textAlign: TextAlign.end,
-                      style: text.bodySmall?.copyWith(color: sage.inkLabel),
-                    ),
-                  ),
-                ],
+              child: Text(
+                _found(shown, money),
+                style: text.bodySmall?.copyWith(color: sage.ink),
               ),
             ),
           ],

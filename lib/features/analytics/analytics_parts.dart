@@ -247,7 +247,7 @@ class SliceRow extends StatelessWidget {
   }
 }
 
-/// Right swipe pops the level; a hint at the foot says so.
+/// Right swipe on a touch screen pops the level.
 class SwipeBack extends StatelessWidget {
   const SwipeBack({required this.child, super.key});
 
@@ -258,7 +258,6 @@ class SwipeBack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (desktopInput) return child;
-    final SageColors sage = context.sage;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragEnd: (DragEndDetails details) {
@@ -268,39 +267,7 @@ class SwipeBack extends StatelessWidget {
           Navigator.of(context).maybePop();
         }
       },
-      child: Column(
-        children: <Widget>[
-          Expanded(child: child),
-          SafeArea(
-            top: false,
-            // Screen readers have their own back gesture.
-            child: ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: SageSpace.sm),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Icon(
-                      Icons.swipe_right_outlined,
-                      size: 16,
-                      color: sage.inkLabel,
-                    ),
-                    const SizedBox(width: SageSpace.xs),
-                    Flexible(
-                      child: Text(
-                        tr('analytics.swipeBack'),
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: sage.inkLabel),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: child,
     );
   }
 }

@@ -305,14 +305,12 @@ void main() {
     await unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
-  testWidgets('selecting in the Feed table hides its keys and says "click"', (
+  testWidgets('selecting in the Feed table says "click"', (
     WidgetTester tester,
   ) async {
     final ProviderContainer container = await openShell(tester, oneColumn);
     container.read(shellTabProvider.notifier).show(ShellTabController.feed);
     await settle(tester);
-    final Finder keys = find.textContaining('Space marks paid');
-    expect(keys, findsOneWidget);
 
     await tester.tap(
       find
@@ -322,7 +320,6 @@ void main() {
     await settle(tester);
 
     expect(find.text('Click entries to select them'), findsOneWidget);
-    expect(keys, findsNothing);
     await unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 

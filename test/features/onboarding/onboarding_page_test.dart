@@ -14,6 +14,7 @@ import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/onboarding/onboarding_page.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 
@@ -195,6 +196,28 @@ void main() {
       ),
     );
     expect(mode.selected, isTrue);
+  });
+
+  testWidgets('Help opened from the first Space leads back to its form', (
+    WidgetTester tester,
+  ) async {
+    await openFirstStep(tester);
+    await tapText(tester, 'Next');
+    await tapText(tester, 'Skip');
+    await tapText(tester, 'Skip for now');
+    await tester.enterText(find.byType(TextField), 'Household');
+    final Finder info = find.byTooltip('Space types');
+    await tester.ensureVisible(info);
+    await tester.tap(info);
+    await settle(tester);
+    expect(find.text('Each type works out money its own way.'), findsOneWidget);
+    await tapText(tester, 'More in Help');
+    expect(find.byType(HelpPage), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+
+    expect(find.byType(HelpPage), findsNothing);
+    expect(find.text('Household'), findsOneWidget);
   });
 
   for (final (Size, double) window in <(Size, double)>[
