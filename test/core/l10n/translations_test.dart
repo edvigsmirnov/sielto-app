@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// en and ru dictionaries have the same keys.
+/// Every dictionary has the keys, plural forms and marks its language needs.
 void main() {
   const Set<String> pluralCategories = <String>{
     'zero',
@@ -62,36 +62,50 @@ void main() {
     }
   }
 
-  test('en and ru cover the same keys', () {
-    final Set<String> en = keysOf('en');
-    final Set<String> ru = keysOf('ru');
-    expect(ru.difference(en), isEmpty, reason: 'in ru but not en');
-    expect(en.difference(ru), isEmpty, reason: 'in en but not ru');
-  });
-
-  test('ru plurals carry every category Russian needs', () {
-    final Map<String, dynamic> ru = read('ru');
-    final List<Map<String, dynamic>> blocks = <Map<String, dynamic>>[];
-    void walk(Map<String, dynamic> node) {
-      if (isPluralNode(node)) {
-        blocks.add(node);
-        return;
-      }
-      for (final Object? value in node.values) {
-        if (value is Map<String, dynamic>) walk(value);
-      }
-    }
-
-    walk(ru);
-    expect(blocks, isNotEmpty, reason: 'no plural block to check');
-    for (final Map<String, dynamic> block in blocks) {
+  for (final String locale in <String>['ru', 'de']) {
+    test('en and $locale cover the same keys', () {
+      final Set<String> en = keysOf('en');
+      final Set<String> translated = keysOf(locale);
       expect(
-        block.keys,
-        containsAll(<String>['one', 'few', 'many', 'other']),
-        reason: 'Russian resolves one/few/many; other is the fallback',
+        translated.difference(en),
+        isEmpty,
+        reason: 'in $locale but not en',
       );
-    }
-  });
+      expect(
+        en.difference(translated),
+        isEmpty,
+        reason: 'in en but not $locale',
+      );
+    });
+  }
+
+  const Map<String, List<String>> neededPlurals = <String, List<String>>{
+    'ru': <String>['one', 'few', 'many', 'other'],
+    'de': <String>['one', 'other'],
+  };
+  for (final MapEntry<String, List<String>> needed in neededPlurals.entries) {
+    test('${needed.key} plurals carry every category the language needs', () {
+      final Map<String, Map<String, dynamic>> blocks =
+          <String, Map<String, dynamic>>{};
+      void walk(Map<String, dynamic> node, String path) {
+        if (isPluralNode(node)) {
+          blocks[path] = node;
+          return;
+        }
+        for (final MapEntry<String, dynamic> entry in node.entries) {
+          final Object? value = entry.value;
+          if (value is Map<String, dynamic>) walk(value, '$path.${entry.key}');
+        }
+      }
+
+      walk(read(needed.key), needed.key);
+      expect(blocks, isNotEmpty, reason: 'no plural block to check');
+      for (final MapEntry<String, Map<String, dynamic>> block
+          in blocks.entries) {
+        expect(block.value.keys, containsAll(needed.value), reason: block.key);
+      }
+    });
+  }
 
   test('pubspec declares the dictionaries as assets', () {
     // Asset paths the app loads exist.
@@ -102,7 +116,7 @@ void main() {
   });
 
   test('no empty strings', () {
-    for (final String locale in <String>['en', 'ru']) {
+    for (final String locale in <String>['en', 'ru', 'de']) {
       forEachString(read(locale), '', (String path, String value) {
         expect(value.trim(), isNotEmpty, reason: '$locale:$path is empty');
       });
@@ -155,6 +169,7 @@ void main() {
     final Map<String, RegExp> foreignMarks = <String, RegExp>{
       'en': RegExp('["\'‘«»]'),
       'ru': RegExp('[“”‘’"]'),
+      'de': RegExp('["\'«»”‘’]'),
     };
     final List<String> found = <String>[];
     for (final MapEntry<String, RegExp> marks in foreignMarks.entries) {

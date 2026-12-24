@@ -27,10 +27,44 @@
     "moveUp": "Nach oben",
     "moveDown": "Nach unten"
   },
+  "shortcut": {
+    "search": "Strg+F",
+    "addExpense": "Strg+N",
+    "today": "T",
+    "week": "W",
+    "month": "M",
+    "year": "Y",
+    "previous": "Bild auf",
+    "next": "Bild ab"
+  },
+  "a11y": {
+    "hold": {
+      "select": "auswählen",
+      "openMenu": "Menü öffnen",
+      "addToDay": "an diesem Tag hinzufügen"
+    }
+  },
+  "theme": {
+    "system": "System",
+    "light": "Hell",
+    "dark": "Dunkel"
+  },
+  "density": {
+    "compact": "Kompakt",
+    "standard": "Standard",
+    "spacious": "Großzügig"
+  },
   "nav": {
     "dashboard": "Übersicht",
     "feed": "Feed",
     "calendar": "Kalender"
+  },
+  "onboarding": {
+    "fieldName": "Name",
+    "nameHint": "Wie heißen Sie? (freiwillig)",
+    "currencyWhy": "Aus den Einstellungen des Geräts übernommen. Jeder Bereich kann eine eigene Währung haben, und Sie können sie später in den Einstellungen des Bereichs ändern.",
+    "profileTitle": "Ein wenig über Sie",
+    "profileWhy": "Sie können das später in den Einstellungen ändern."
   },
   "mode": {
     "incomeDriven": {
@@ -49,12 +83,100 @@
       "examples": "Freiberufliche Arbeit, Leben vom Ersparten, Planung ohne Enddatum."
     }
   },
+  "storage": {
+    "local": {
+      "name": "Lokal",
+      "body": "Nur auf diesem Gerät gespeichert. Völlig privat und ohne Netz nutzbar, lässt sich aber weder teilen noch auf Ihren anderen Geräten öffnen."
+    },
+    "cloud": {
+      "name": "Cloud",
+      "body": "Wird auf allen Ihren Geräten synchronisiert. Eine Kopie liegt in der Cloud."
+    },
+    "syncAgain": "Noch einmal synchronisieren",
+    "syncAgainHint": "Sendet Einträge, die älter als 30 Tage sind, noch einmal in die Cloud, falls sie einem Mitglied oder einem Gerät fehlen.",
+    "syncAgainDone": "Gesendet. Öffnen Sie Sielto noch heute auf dem anderen Gerät: Ältere Einträge werden jede Nacht aus der Cloud gelöscht.",
+    "toCloudTitle": "In die Cloud verschieben?",
+    "toCloudBody": "Der Bereich „{title}“ wird auf Ihren Geräten synchronisiert. Auf diesem Gerät bleibt eine Kopie.",
+    "toCloudAction": "Verschieben",
+    "toLocalTitle": "Nur auf diesem Gerät behalten?",
+    "toLocalBody": "Der Bereich „{title}“ wird aus der Cloud entfernt. Auf Ihren anderen Geräten und bei den Mitgliedern fragt die App, ob eine Kopie bleiben soll.",
+    "toLocalAction": "Behalten",
+    "offlineMode": "„Komplett offline“ ist aktiv. Schalten Sie es in den Einstellungen aus, um die Cloud zu verwenden.",
+    "noNetwork": "Die Cloud ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.",
+    "unlinked": "Dieses Gerät ist nicht mehr gekoppelt. Koppeln Sie es unter „Ihre Geräte“ noch einmal, um die Cloud zu verwenden."
+  },
+  "space": {
+    "choose": "Bereich auswählen",
+    "needsNewerApp": "Dieser Bereich wurde mit einer neueren Version der App geändert. Aktualisieren Sie die App, um ihn weiter zu verwenden, oder öffnen Sie einen anderen Bereich.",
+    "createTitle": "Neuer Bereich",
+    "firstTitle": "Erstellen Sie Ihren ersten Bereich",
+    "firstBody": "Ein Bereich ist ein Budget. Legen Sie für den Haushalt, eine Reise oder freiberufliche Arbeit jeweils einen eigenen an.",
+    "fieldTitle": "Name",
+    "titleHint": "Familie, Reise, Aufträge …",
+    "fieldMode": "Art",
+    "modeIsPermanent": "Diese Wahl gilt dauerhaft: Jede Art rechnet auf ihre eigene Weise und lässt sich deshalb später nicht ändern.",
+    "fieldCurrency": "Währung",
+    "currencySearch": "Nach Code oder Zeichen suchen",
+    "currencyNoneFound": "Keine Währung mit diesem Code oder Zeichen.",
+    "fieldStorage": "Speicherort",
+    "fieldTimezone": "Zeitzone",
+    "timezoneMoved": "Umgezogen? Auf {} ändern",
+    "timezoneChangeTitle": "Zeitzone auf {} ändern?",
+    "timezoneChangeBody": "Die Zeitzone bestimmt für alle im Bereich, welcher Tag heute ist. Bereits eingetragene Tage und Zeiträume bleiben, wie sie sind.",
+    "timezoneChange": "Ändern",
+    "fieldFeedOrder": "Reihenfolge im Feed",
+    "create": "Bereich erstellen",
+    "delete": "Bereich löschen",
+    "deleteTitle": "Diesen Bereich löschen?",
+    "deleteConfirm": "Alles im Bereich „{title}“ wird endgültig von diesem Gerät gelöscht. Geben Sie zur Bestätigung seinen Namen ein.",
+    "archive": "Bereich archivieren",
+    "archiveTitle": "Diesen Bereich archivieren?",
+    "archiveConfirm": "Der Bereich „{title}“ wird in der Liste ausgeblendet. Nichts wird gelöscht, und Sie können ihn jederzeit zurückholen.",
+    "archiveBody": "Der Bereich wird ausgeblendet, ohne dass etwas gelöscht wird. Sie können ihn in der Liste der Bereiche unter „Archiviert“ zurückholen.",
+    "search": "Bereiche suchen",
+    "noneFound": "Kein Bereich mit diesem Namen.",
+    "archived": "Archiviert ({})",
+    "unarchive": "Aus dem Archiv holen",
+    "deleteConfirmCloud": "Alles im Bereich „{title}“ wird hier und in der Cloud endgültig gelöscht. Auf Ihren anderen Geräten und bei den Mitgliedern fragt die App, ob eine Kopie bleiben soll. Geben Sie zur Bestätigung seinen Namen ein.",
+    "currencyChangeTitle": "Währung auf {} ändern?",
+    "currencyChangeBody": "Die Zahlen bleiben gleich, nur das Währungszeichen ändert sich. Es wird nichts umgerechnet.",
+    "currencyChange": "Ändern"
+  },
+  "spaceSettings": {
+    "title": "Einstellungen des Bereichs"
+  },
   "feedOrder": {
     "grouped": "Nach Art",
     "free": "Von Hand",
     "groupedHint": "Innerhalb eines Tages stehen zuerst die Einnahmen, dann die Fixkosten, dann alles andere. Durch Ziehen ändern Sie die Reihenfolge in einer Gruppe.",
     "freeHint": "Innerhalb eines Tages lassen sich Zahlungen und Einnahmen in jede Reihenfolge ziehen.",
     "priorityHint": "Wenn das Geld nicht reicht, werden die Zahlungen zuerst gedeckt, die an einem Tag weiter oben stehen."
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "name": "Name",
+    "nameNotSet": "Nicht angegeben",
+    "display": "Anzeige",
+    "theme": "Design",
+    "feedDensity": "Dichte im Feed",
+    "language": "Sprache",
+    "data": "Daten",
+    "spaces": "Bereiche",
+    "accountSettings": "Allgemeine Einstellungen",
+    "network": "Netzwerk",
+    "fullyOffline": "Komplett offline",
+    "fullyOfflineHint": "Die App verwendet das Netzwerk überhaupt nicht.",
+    "threeColumns": "Drei Spalten",
+    "threeColumnsBody": "Übersicht, Feed und Kalender nebeneinander, wenn das Fenster breit genug ist",
+    "resetLayout": "Layout zurücksetzen",
+    "resetLayoutBody": "Spaltenbreiten, eingeklappte Spalten und die Tabelle im Feed sind danach wieder wie am Anfang.",
+    "layoutReset": "Layout zurückgesetzt",
+    "controlsAtBottom": "Zeitraumauswahl unten",
+    "controlsScreen": {
+      "dashboard": "Übersicht",
+      "feed": "Feed",
+      "calendar": "Kalender"
+    }
   },
   "dashboard": {
     "freeMoney": "Noch verfügbar",
@@ -387,6 +509,18 @@
     "exact": "Gedeckt, aber ohne Reserve",
     "short": "Reicht nicht bis zur nächsten Einnahme"
   },
+  "decryption": {
+    "title": "Ihre Daten lassen sich gerade nicht öffnen",
+    "body": "Ihre Daten sind noch da, aber der Schlüssel dafür fehlt. Meist passiert das, wenn die App-Daten gelöscht wurden oder nach dem Wechsel auf ein neues Telefon.",
+    "readFailed": "Ihre Daten sind noch da, aber der Schlüssel dafür konnte nicht gelesen werden. Versuchen Sie es noch einmal. Hilft das nicht, wählen Sie einen der Wege unten.",
+    "enterRecoveryKey": "Notfallschlüssel eingeben",
+    "restoreFromBackup": "Aus einem Backup wiederherstellen",
+    "startOver": "Neu beginnen",
+    "confirmTitle": "Die nicht lesbaren Daten löschen?",
+    "confirmBody": "Ohne den Schlüssel bleiben die Daten unlesbar. Wenn Sie neu beginnen, werden sie gelöscht und die App wird neu eingerichtet. Das lässt sich nicht rückgängig machen.",
+    "confirmAction": "Löschen und neu beginnen",
+    "noRecoveryKey": "Auf diesem Gerät wurde kein Notfallschlüssel festgelegt."
+  },
   "schedule": {
     "type": "Zeitplan",
     "dayOfMonth": "Tag im Monat",
@@ -501,6 +635,13 @@
     "body": "Soll der neue Betrag nur für diese Einnahme gelten oder auch für spätere? Bereits erhaltenes Geld bleibt, wie es ist.",
     "thisOne": "Nur diese",
     "allFuture": "Diese und spätere"
+  },
+  "welcome": {
+    "tagline": "Ein einfacher Ort\nfür komplizierte Finanzen",
+    "start": "Bereich erstellen",
+    "haveAccount": "Ich nutze Sielto schon",
+    "privacyNote": "Ihre Daten bleiben auf diesem Gerät.",
+    "privacy": "Datenschutzerklärung"
   },
   "period": {
     "previous": "Vorheriger Zeitraum",
@@ -638,6 +779,150 @@
     "averageTicket": "Durchschnittliche Zahlung in dieser Zeit",
     "swipeBack": "Nach rechts wischen, um zurückzugehen"
   },
+  "backup": {
+    "title": "Backup",
+    "manual": "Manuelles Backup",
+    "export": "Backup speichern",
+    "restore": "Aus einem Backup wiederherstellen",
+    "restoreInstead": "Aus einem Backup wiederherstellen",
+    "exportWhat": "Was soll ins Backup?",
+    "exportAll": {
+      "one": "Alle Bereiche ({})",
+      "other": "Alle Bereiche ({})"
+    },
+    "exportOne": "Nur „{}“",
+    "whereTo": "Wohin soll das Backup?",
+    "toDevice": "Auf diesem Gerät speichern",
+    "share": "Teilen oder senden",
+    "saved": "Backup gespeichert",
+    "saveFailed": "Das Backup konnte nicht gespeichert werden. Versuchen Sie es noch einmal oder wählen Sie einen anderen Ort.",
+    "madeOn": "Erstellt am {}",
+    "keyWhy": "Geben Sie den Notfallschlüssel ein, mit dem dieses Backup erstellt wurde.",
+    "alreadyHere": "Schon auf diesem Gerät. Was soll damit geschehen?",
+    "willAdd": "Neu auf diesem Gerät. Wird hinzugefügt.",
+    "choice": {
+      "replace": "Den Bereich hier ersetzen",
+      "copy": "Als Kopie hinzufügen",
+      "skip": "Überspringen"
+    },
+    "restoreAction": "Wiederherstellen",
+    "restored": {
+      "zero": "Nichts wiederhergestellt",
+      "one": "Willkommen zurück! {} Bereich wiederhergestellt.",
+      "other": "Willkommen zurück! {} Bereiche wiederhergestellt."
+    },
+    "problem": {
+      "notABackup": "Das ist kein Backup von Sielto.",
+      "tooNew": "Dieses Backup stammt aus einer neueren Version von Sielto. Aktualisieren Sie zuerst die App.",
+      "wrongKey": "Dieser Notfallschlüssel öffnet das Backup nicht. Prüfen Sie ihn und versuchen Sie es noch einmal.",
+      "failed": "Das Backup konnte nicht wiederhergestellt werden. Hier wurde nichts geändert."
+    },
+    "copyTitle": "{} (Kopie, {})",
+    "fromFile": "Aus einer Datei"
+  },
+  "recovery": {
+    "title": "Notfallschlüssel",
+    "changeTitle": "Notfallschlüssel ändern",
+    "why": "Ein Passwort, das nur Sie kennen. Es schützt Ihre Backups und öffnet Ihre Daten wieder, wenn dieses Gerät seinen Schlüssel verliert. Bewahren Sie es in einem Passwortmanager oder auf Papier auf: Ohne dieses Passwort kann niemand Ihre Daten wiederherstellen.",
+    "fieldKey": "Passwort",
+    "fieldRepeat": "Wiederholen",
+    "fieldCurrent": "Aktueller Notfallschlüssel",
+    "tooShort": {
+      "one": "Mindestens {} Zeichen",
+      "other": "Mindestens {} Zeichen"
+    },
+    "mismatch": "Die Passwörter stimmen nicht überein.",
+    "wrongKey": "Falscher Notfallschlüssel",
+    "oldBackups": "Backups, die vor der Änderung erstellt wurden, lassen sich nur mit dem alten Schlüssel öffnen. Ihre anderen Geräte behalten den alten Schlüssel, bis Sie ihn auch dort ändern.",
+    "saved": "Notfallschlüssel gespeichert. Sie können jetzt Backups erstellen.",
+    "changed": "Notfallschlüssel geändert",
+    "working": "Einen Moment …",
+    "saveFailed": "Der Notfallschlüssel konnte nicht gespeichert werden. Versuchen Sie es noch einmal.",
+    "saveAndContinue": "Speichern und weiter",
+    "later": "Später einrichten",
+    "plate": "Für Ihre Daten gibt es noch kein Backup. Das Einrichten dauert eine Minute.",
+    "isSet": "Festgelegt",
+    "notSet": "Nicht festgelegt",
+    "notSetWarning": "Ohne Notfallschlüssel gibt es keine Backups. Verliert dieses Gerät seinen Schlüssel, sind die Daten verloren.",
+    "plateExisting": "Geben Sie Ihren Notfallschlüssel ein, um Backups hier einzuschalten.",
+    "existingWhy": "Verwenden Sie den Notfallschlüssel Ihres anderen Geräts, damit ein Schlüssel alle Ihre Backups öffnet."
+  },
+  "lock": {
+    "enterPin": "PIN eingeben",
+    "enterCurrentPin": "Aktuelle PIN eingeben",
+    "choosePin": "PIN mit 4 bis 6 Ziffern wählen",
+    "repeatPin": "PIN wiederholen",
+    "pinsDiffer": "Die PINs stimmen nicht überein. Versuchen Sie es noch einmal.",
+    "wrongPin": "Falsche PIN",
+    "forgotPin": "PIN vergessen?",
+    "checkFailed": "Die PIN konnte nicht geprüft werden. Versuchen Sie es noch einmal.",
+    "retryIn": {
+      "one": "Nächster Versuch in {} Sekunde",
+      "other": "Nächster Versuch in {} Sekunden"
+    },
+    "retryInMinutes": {
+      "one": "Nächster Versuch in {} Minute",
+      "other": "Nächster Versuch in {} Minuten"
+    },
+    "digitsEntered": {
+      "one": "{} Ziffer eingegeben",
+      "other": "{} Ziffern eingegeben"
+    },
+    "useBiometric": "Biometrie verwenden",
+    "biometricReason": "Sielto entsperren",
+    "biometricUnavailable": "Biometrie ist gerade nicht verfügbar. Geben Sie die PIN ein.",
+    "erase": "Löschen",
+    "pinChanged": "PIN geändert",
+    "confirmAction": "PIN zur Bestätigung eingeben"
+  },
+  "security": {
+    "title": "Sicherheit",
+    "appLock": "App-Sperre",
+    "appLockHint": "Fragt beim Start und nach 45 Sekunden im Hintergrund nach der PIN",
+    "biometric": "Mit Biometrie entsperren",
+    "changePin": "PIN ändern",
+    "privacy": "Privatsphäre",
+    "blockScreenshots": "Screenshots sperren",
+    "blockScreenshotsHint": "Verbirgt die App auch in der Liste der zuletzt verwendeten Apps",
+    "noScreenshotBlockOnDesktop": "Nicht verfügbar: Unter Windows und Linux kann eine App Screenshots nicht sperren.",
+    "protectTitle": "App schützen?",
+    "protectWhy": "Freiwillig. Eine PIN hält andere von der App fern, verschlüsselt sind Ihre Daten in jedem Fall. Wenn Ihr Gerät Fingerabdrücke liest, geht auch das.",
+    "setPin": "PIN festlegen",
+    "passwordAtStart": "Geschützt durch das Passwort, nach dem die App bei jedem Start fragt",
+    "deleteCloud": "Alles aus der Cloud löschen",
+    "deleteCloudHint": "Auf diesem Gerät bleiben Ihre Bereiche.",
+    "deleteCloudTitle": "Alles aus der Cloud löschen?",
+    "deleteCloudBody": "Ihre Cloud-Bereiche werden aus der Cloud und von Ihren anderen Geräten gelöscht, und diese Geräte werden entkoppelt. Auf diesem Gerät bleiben die Bereiche als lokale erhalten. Geben Sie zur Bestätigung „{word}“ ein.",
+    "deleteCloudWord": "löschen",
+    "deleteCloudDone": "Ihre Daten sind aus der Cloud gelöscht."
+  },
+  "passphrase": {
+    "setTitle": "Passwort zum Schutz Ihrer Daten festlegen",
+    "enterTitle": "Passwort eingeben",
+    "forgotTitle": "Passwort zurücksetzen",
+    "why": "Dieser Computer kann Schlüssel nicht sicher speichern. Deshalb fragt die App bei jedem Start nach diesem Passwort. Wenn Sie es vergessen, öffnet der Notfallschlüssel Ihre Daten.",
+    "noRecovery": "Auf diesem Gerät wurde kein Notfallschlüssel festgelegt. Ohne das Passwort lassen sich die Daten nicht öffnen.",
+    "wrong": "Falsches Passwort",
+    "forgot": "Passwort vergessen?",
+    "keyringTitle": "Der Schlüsselbund ließ sich nicht öffnen",
+    "keyringBody": "Der Schlüssel zu Ihren Daten liegt im Schlüsselbund dieses Computers. Entsperren Sie den Schlüsselbund und versuchen Sie es noch einmal. Ihre Daten sind noch da."
+  },
+  "drive": {
+    "section": "Automatisches Backup",
+    "connect": "Backup in Google Drive",
+    "connectHint": "Einmal am Tag wird eine verschlüsselte Kopie in einem privaten Ordner in Ihrem Google Drive gespeichert. Von jedem Gerät bleiben die letzten 7 Kopien erhalten.",
+    "disconnect": "Ausschalten",
+    "lastBackup": "Letztes Backup",
+    "never": "Noch keins",
+    "lastTryFailed": "Das letzte Backup konnte nicht in Google Drive gespeichert werden. Wählen Sie „Jetzt Backup erstellen“, um es noch einmal zu versuchen.",
+    "now": "Jetzt Backup erstellen",
+    "done": "Backup in Google Drive gespeichert.",
+    "failed": "Google Drive ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.",
+    "fromDrive": "Aus Google Drive",
+    "snapshotsTitle": "Backups in Google Drive",
+    "none": "Keine Backups von Sielto in diesem Google-Konto",
+    "kb": "{} KB"
+  },
   "info": {
     "spent": "So viel haben Sie für dieses Ziel ausgegeben. Geplante Zahlungen zählen, sobald sie als bezahlt markiert sind.",
     "spentPeriod": "So viel haben Sie in diesem Zeitraum ausgegeben. Geplante Zahlungen zählen, sobald sie als bezahlt markiert sind.",
@@ -686,5 +971,229 @@
     "topUps": "Aufstockungen",
     "toSpend": "stehen bereit",
     "shortTodayAdvice": "Verschieben Sie eine Zahlung auf einen späteren Tag oder ändern Sie Ihr Guthaben, wenn mehr Geld da ist."
+  },
+  "devices": {
+    "unlinkedHere": "Dieses Gerät ist nicht mehr gekoppelt. Koppeln Sie es noch einmal, um die Cloud zu verwenden.",
+    "addTitle": "Gerät hinzufügen",
+    "addBody": "Wählen Sie auf dem neuen Gerät „Ich nutze Sielto schon“ und geben Sie diesen Code ein.",
+    "expiresIn": "Noch {} gültig",
+    "waiting": "Warten auf das andere Gerät …",
+    "linked": "Das neue Gerät ist gekoppelt. Ihre Cloud-Bereiche erscheinen dort in wenigen Sekunden.",
+    "expired": "Dieser Code ist abgelaufen.",
+    "newCode": "Neuer Code",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "share": "Teilen",
+    "joinTitle": "Dieses Gerät koppeln",
+    "joinBody": "Öffnen Sie auf einem Gerät, das Sielto schon verwendet, Einstellungen › Ihre Geräte › Gerät hinzufügen und geben Sie hier den Code ein, der dort steht.",
+    "codeField": "Code",
+    "join": "Koppeln",
+    "joining": "Wird gekoppelt …",
+    "wrongCode": "Der Code hat nicht funktioniert. Prüfen Sie ihn oder erstellen Sie auf dem anderen Gerät einen neuen.",
+    "tooManyAttempts": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es dann noch einmal.",
+    "keyLater": "Ihr anderes Gerät hat noch keinen Notfallschlüssel. Sobald es einen hat, geben Sie ihn unter Einstellungen › Backup ein, um Backups hier einzuschalten.",
+    "noSpaces": "Noch keine Cloud-Bereiche. Erstellen Sie hier einen oder verschieben Sie auf dem anderen Gerät einen in die Cloud.",
+    "continue": "Weiter",
+    "listTitle": "Ihre Geräte",
+    "thisDevice": "Dieses Gerät",
+    "unnamed": "Gerät ohne Namen",
+    "activeToday": "Heute aktiv",
+    "lastActive": "Zuletzt aktiv: {}",
+    "inactive": {
+      "one": "Seit {} Tag nicht verwendet. Sie können es entkoppeln.",
+      "other": "Seit {} Tagen nicht verwendet. Sie können es entkoppeln."
+    },
+    "actions": "Optionen für das Gerät",
+    "rename": "Umbenennen",
+    "renameTitle": "Name des Geräts",
+    "unlink": "Entkoppeln",
+    "unlinkTitle": "„{name}“ entkoppeln?",
+    "unlinkBody": "Ihre Cloud-Bereiche verschwinden von dem Gerät, sobald es wieder online ist. Bis dahin bleiben sie verschlüsselt darauf.",
+    "unlinkOthers": "Alle anderen Geräte entkoppeln",
+    "unlinkOthersTitle": "Alle anderen Geräte entkoppeln?",
+    "unlinkOthersBody": "Für ein verlorenes oder verkauftes Gerät. Ihre Cloud-Bereiche verschwinden von den anderen Geräten, sobald diese wieder online sind.",
+    "tryAgain": "Noch einmal versuchen",
+    "wasUnlinked": "Dieses Gerät wurde entkoppelt. Ihre Cloud-Bereiche wurden deshalb davon entfernt.",
+    "askTitle": "Kopplung mit „{name}“ erlauben?",
+    "askBody": "Das Gerät erhält alle Cloud-Bereiche und Ihren Notfallschlüssel. Erlauben Sie es nur, wenn Sie dieses Gerät gerade einrichten.",
+    "allow": "Erlauben",
+    "refuse": "Ablehnen",
+    "refusedThere": "Das Gerät wurde nicht hinzugefügt. Erstellen Sie einen neuen Code, um es noch einmal zu versuchen.",
+    "waitingApproval": "Erlauben Sie dieses Gerät jetzt auf dem Gerät, das den Code angezeigt hat.",
+    "refusedHere": "Auf dem anderen Gerät wurde abgelehnt. Erstellen Sie dort einen neuen Code, um es noch einmal zu versuchen.",
+    "notAnswered": "Das andere Gerät hat nicht rechtzeitig geantwortet. Erstellen Sie dort einen neuen Code."
+  },
+  "members": {
+    "title": "Mitglieder",
+    "limit": "Höchstzahl der Mitglieder",
+    "noLimit": "Unbegrenzt",
+    "limitHint": "So viele Personen können in diesem Bereich sein, Sie eingeschlossen.",
+    "belowMembers": "In diesem Bereich sind schon mehr Personen. Entfernen Sie zuerst jemanden.",
+    "count": {
+      "one": "{} Person",
+      "other": "{} Personen"
+    },
+    "countOf": "{} von {} Plätzen belegt",
+    "you": "{} (Sie)",
+    "noName": "Noch kein Name",
+    "owner": "Verwaltet den Bereich",
+    "makeOwner": "Verwaltung übertragen",
+    "ownerTitle": "Verwaltung an {name} übertragen?",
+    "ownerBody": "Wer den Bereich verwaltet, entscheidet über die Mitglieder und kann den Bereich löschen. Sie bleiben Mitglied.",
+    "remove": "Entfernen",
+    "removeTitle": "{name} entfernen?",
+    "removeBody": "Der Zugriff endet sofort. Die App fragt die Person, ob sie eine Kopie behalten möchte.",
+    "invite": "Jemanden einladen",
+    "inviteTitle": "Einladung",
+    "inviteBody": "Senden Sie diesen Code der Person, die Sie einladen. Sie wählt in Sielto „Mit Code beitreten“ und gibt ihn ein.",
+    "revoke": "Einladung zurückziehen",
+    "full": "Keine Plätze mehr frei. Um weitere Personen einzuladen, erhöhen Sie die Höchstzahl in den Einstellungen des Bereichs.",
+    "joinWithCode": "Mit Code beitreten",
+    "joinTitle": "Einem Bereich beitreten",
+    "joinBody": "Geben Sie den Code ein. Sie erhalten ihn von der Person, die den Bereich verwaltet.",
+    "wrongCode": "Der Code hat nicht funktioniert. Prüfen Sie ihn oder lassen Sie sich einen neuen geben.",
+    "joinFull": "In diesem Bereich ist kein Platz mehr frei. Wer ihn verwaltet, kann die Höchstzahl der Mitglieder erhöhen.",
+    "nameTitle": "Ihr Name",
+    "nameHint": "Die Personen im Bereich sehen ihn.",
+    "leave": "Bereich verlassen",
+    "leaveTitle": "„{title}“ verlassen?",
+    "leaveBody": "Der Bereich verschwindet von Ihren Geräten. Um zurückzukommen, brauchen Sie eine neue Einladung.",
+    "fewer": "Weniger",
+    "more": "Mehr",
+    "localName": "Name des Mitglieds",
+    "localRole": "Rolle",
+    "localRoleHint": "Familie, WG, Buchhaltung …",
+    "labelsPrivate": "Nur Sie sehen diese Angaben auf Ihren Geräten.",
+    "pickOwnerTitle": "Wer soll den Bereich verwalten?",
+    "pickOwnerBody": "Wenn Sie gehen, muss jemand anderes den Bereich verwalten. Wählen Sie ein Mitglied aus.",
+    "join": "Beitreten",
+    "joining": "Beitritt läuft …",
+    "lastSeen": {
+      "one": "Zuletzt vor {} Tag synchronisiert",
+      "other": "Zuletzt vor {} Tagen synchronisiert"
+    },
+    "retentionNotice": "{name} hat seit 90 Tagen nicht synchronisiert. Ältere Einträge in „{space}“ werden deshalb wieder wie üblich aus der Cloud gelöscht. Unter „Mitglieder“ können Sie die Person entfernen."
+  },
+  "vanished": {
+    "title": "Der Bereich „{title}“ wird nicht mehr geteilt",
+    "body": "Sie wurden daraus entfernt, oder der Bereich wurde aus der Cloud genommen oder gelöscht. Sie können eine Kopie als eigenen Bereich auf diesem Gerät behalten oder sie löschen.",
+    "keep": "Kopie behalten"
+  },
+  "activity": {
+    "addedPayment": "{who} hat eine Ausgabe hinzugefügt: {what}",
+    "addedIncome": "{who} hat eine Einnahme hinzugefügt: {what}",
+    "editedPayment": "{who} hat eine Ausgabe geändert: {what}",
+    "editedIncome": "{who} hat eine Einnahme geändert: {what}",
+    "paidPayment": "{who} hat als bezahlt markiert: {what}",
+    "paidIncome": "{who} hat als erhalten markiert: {what}",
+    "deletedPayment": "{who} hat eine Ausgabe gelöscht: {what}",
+    "deletedIncome": "{who} hat eine Einnahme gelöscht: {what}",
+    "many": {
+      "one": "{who}: {} Änderung",
+      "other": "{who}: {} Änderungen"
+    },
+    "overwritten": "„{title}“ wurde auf zwei Geräten bearbeitet. Es gilt die spätere Änderung: {who}, {theirs}. Ihre Änderung: {mine}.",
+    "deletedOverEdit": "Ihre Änderung an „{title}“ gilt nicht mehr: Der Eintrag wurde später auf einem anderen Gerät gelöscht ({who}).",
+    "manyConflicts": "{count} Ihrer Änderungen wurden nicht übernommen: Jemand hat den Eintrag später geändert, oder sein Zeitraum ist schon abgeschlossen.",
+    "editOverDelete": "„{title}“ war gelöscht und ist wieder da: Der Eintrag wurde später auf einem anderen Gerät bearbeitet ({who}).",
+    "show": "Anzeigen",
+    "toggle": "Änderungen anderer",
+    "toggleHint": "Eine kurze Nachricht, wenn jemand anderes im Bereich einen Eintrag hinzufügt oder ändert.",
+    "refused": "Ihre Änderung an „{title}“ wurde nicht übernommen: Der Zeitraum ist schon abgeschlossen. Wer den Bereich verwaltet, kann ihn für 48 Stunden wieder öffnen.",
+    "refusedDeletion": "„{title}“ wurde nicht gelöscht: Der Zeitraum ist schon abgeschlossen. Wer den Bereich verwaltet, kann ihn für 48 Stunden wieder öffnen."
+  },
+  "refused": {
+    "tooltip": "Änderung nicht übernommen",
+    "title": "Änderung nicht übernommen",
+    "body": "Der Zeitraum war schon abgeschlossen, als Ihre Änderung die Cloud erreichte. Deshalb bleibt die frühere Fassung. Behalten Sie Ihre Änderung als Notiz am Eintrag oder verwenden Sie die gemeinsame Fassung.",
+    "keepNote": "Als Notiz behalten",
+    "takeShared": "Gemeinsame Fassung verwenden",
+    "noteText": "Nicht übernommene Änderung: {what}"
+  },
+  "shell": {
+    "dashboardColumn": "Spalte Übersicht",
+    "calendarColumn": "Spalte Kalender",
+    "collapseSidebar": "Einklappen",
+    "expandSidebar": "Ausklappen"
+  },
+  "about": {
+    "title": "Über Sielto",
+    "version": "Version {} (Build {})",
+    "source": "Quellcode",
+    "privacy": "Datenschutzerklärung",
+    "licence": "Lizenz",
+    "licenceBody": "PolyForm Noncommercial 1.0.0: jede nicht kommerzielle Nutzung",
+    "thirdParty": "Lizenzen Dritter",
+    "linkCopied": "Es hat sich kein Browser geöffnet. Der Link wurde deshalb kopiert.",
+    "userId": "Ihre Nutzer-ID"
+  },
+  "update": {
+    "askPlate": "Bei jedem Start nach neuen Versionen suchen?",
+    "turnOn": "Einschalten",
+    "noThanks": "Nein, danke",
+    "available": "Version {} ist verfügbar. Sehen Sie sich an, was neu ist.",
+    "checks": "Nach Updates suchen",
+    "checksHint": "Bei jedem Start, auf GitHub",
+    "checking": "Wird gesucht …",
+    "upToDate": "Auf dem neuesten Stand",
+    "notChecked": "Noch nicht gesucht",
+    "failed": "Es konnte nicht nach Updates gesucht werden. Versuchen Sie es später noch einmal.",
+    "offline": "„Komplett offline“ ist aktiv, deshalb wird nicht nach Updates gesucht.",
+    "checkNow": "Jetzt suchen",
+    "newVersion": "Version {} ist verfügbar",
+    "whatsNew": "Neu in {}",
+    "noNotes": "Für diese Version gibt es keine Hinweise.",
+    "install": "Aktualisieren",
+    "downloading": "Wird geladen … {} %",
+    "openPage": "Download-Seite öffnen",
+    "downloadFailed": "Der Download wurde nicht abgeschlossen. Versuchen Sie es noch einmal oder laden Sie die Version von der Download-Seite."
+  },
+  "help": {
+    "title": "Hilfe",
+    "more": "Mehr in der Hilfe",
+    "spaceTypes": {
+      "title": "Arten von Bereichen",
+      "body": "Ein Bereich ist ein Budget: für den Haushalt, eine Reise oder freiberufliche Arbeit. Seine Art wählen Sie beim Erstellen. Sie bestimmt, wie gerechnet wird, und lässt sich deshalb später nicht ändern. Für einen anderen Zweck erstellen Sie einen weiteren Bereich.\n\n- Regelmäßiges Einkommen: für ein Haushaltsbudget oder das eigene Budget mit Gehalt oder einer anderen regelmäßigen Einnahme. Die Zeit ist in Zeiträume von einem Zahltag bis zum nächsten geteilt, und die Übersicht zeigt, was im aktuellen übrig bleibt.\n- Geldfluss: für unregelmäßige Einnahmen oder das Leben vom Ersparten. Sie tragen ein, wie viel Geld Sie jetzt haben, und alles Geplante geht davon ab. Die Übersicht zeigt, wie weit es reicht.\n- Budget: für eine Reise, eine Renovierung oder ein anderes Ziel. Sie legen fest, wie viel Sie ausgeben möchten, ein Datum oder beides. Aufstockungen erhöhen das Budget, und die Übersicht zeigt, was Sie noch ausgeben können."
+    },
+    "periods": {
+      "title": "Zeiträume und die Ankereinnahme",
+      "body": "In einem Bereich der Art „Regelmäßiges Einkommen“ wird Geld in Zeiträumen geplant, meist von einem Zahltag bis zum nächsten.\n\nDie Einnahme, mit der ein Zeitraum beginnt, ist die Ankereinnahme, meistens das Gehalt. Ein Zeitraum beginnt mit ihrem Betrag. Alles, was vor der nächsten Ankereinnahme fällig ist, geht davon ab, und die Übersicht zeigt, was übrig bleibt.\n\nAndere regelmäßige Einnahmen sind zusätzlich: Sie erhöhen das Geld des Zeitraums, in den sie fallen, beginnen aber keinen neuen. Auch einmalige Einnahmen zählen zu ihrem Zeitraum.\n\nMit der Stecknadel unter „Regelmäßige Einnahmen“ ändern Sie, welche Einnahme der Anker ist. Mindestens eine regelmäßige Einnahme bleibt immer der Anker.\n\nFällt ein Zahltag auf ein Wochenende oder einen Feiertag, wird das Geld am nächsten Arbeitstag erwartet. Liegt der im nächsten Monat, gilt der Arbeitstag davor. Kann eine Einnahme an mehreren Tagen kommen, wird mit dem spätesten geplant. So rechnen Sie nie mit Geld, das noch nicht da ist."
+    },
+    "closedPeriods": {
+      "title": "Abgeschlossene Zeiträume",
+      "body": "In einem Bereich der Art „Regelmäßiges Einkommen“ wird ein Zeitraum 15 Tage nach seinem Ende abgeschlossen. Danach bleiben seine Beträge, Termine und Bezahlt-Markierungen, wie sie sind. So sind frühere Summen für alle im Bereich gleich.\n\nKurz davor meldet die Übersicht, dass der Zeitraum bald abgeschlossen wird, damit Sie die Zahlen rechtzeitig prüfen können.\n\nIn einem abgeschlossenen Zeitraum können Sie weiterhin Kategorien ändern und Notizen ergänzen.\n\nMuss doch etwas korrigiert werden, kann die Person, die den Bereich verwaltet, einen abgeschlossenen Zeitraum für 48 Stunden wieder öffnen. Dafür ist ein kurzer Grund nötig, den alle im Bereich sehen."
+    },
+    "figures": {
+      "title": "„Noch verfügbar“ und andere Zahlen",
+      "body": "„Noch verfügbar“ ist das Geld, das übrig bleibt, wenn alles Geplante bezahlt ist: bei „Regelmäßiges Einkommen“ im aktuellen Zeitraum, bei „Geldfluss“ für alles, was noch geplant ist. Der Punkt daneben zeigt, wie es steht:\n\n- Grün: gedeckt, mit Reserve.\n- Orange: gedeckt, aber ohne Reserve.\n- Rot: Das Geld reicht nicht für alles Geplante.\n\nDerselbe Punkt steht in der Liste der Bereiche neben jedem Bereich.\n\nWenn das Geld nicht reicht, steht dort stattdessen der Tag, bis zu dem es reicht. Verschieben Sie eine Zahlung auf einen späteren Tag, streichen Sie etwas oder tragen Sie eine erwartete Einnahme ein.\n\n„Nur Fixkosten“ zeigt, was bleibt, wenn Sie nur die Fixkosten zahlen, zum Beispiel Miete und Kredite. Reicht das Geld nicht einmal dafür, beginnen Sie mit ihnen.\n\nBei „Geldfluss“ ist das Guthaben das Geld, das Sie als vorhanden eingetragen haben. Ändern Sie es, wenn sich Ihr Geld ändert. Ausgaben, die da schon bezahlt waren, werden nicht noch einmal abgezogen.\n\nBei „Budget“ ist das Gesamtbudget das festgelegte Budget mit allen Aufstockungen. „Ausgegeben“ zählt geplante Zahlungen, sobald Sie sie als bezahlt markieren.\n\nDas (i) neben einer Zahl zeigt die Rechnung mit Ihren eigenen Beträgen."
+    },
+    "feed": {
+      "title": "Der Feed",
+      "body": "Der Feed zeigt Ihre Ausgaben und Einnahmen nach Datum, bezahlte und kommende. Wenn Sie eine Ausgabe bezahlen oder eine Einnahme erhalten, markieren Sie sie mit dem Kreis links daneben.\n\nEin Betrag in Rot ist eine Ausgabe, für die das Geld noch nicht reicht, oder eine, deren Datum vorbei ist und die noch nicht bezahlt ist. Unbezahlte Ausgaben vergangener Tage stehen auch in der Übersicht unter „Überfällige Zahlungen“.\n\nSind die geplanten Ausgaben höher als Ihr Geld, steht an einer roten Linie „Hier geht das Geld aus“. Ausgaben darunter sind nicht gedeckt. Verschieben Sie eine Zahlung auf einen späteren Tag, senken Sie einen Betrag oder tragen Sie eine erwartete Einnahme ein. Dann rückt die Linie nach unten oder verschwindet."
+    },
+    "calendar": {
+      "title": "Kalender, Wochenenden und Feiertage",
+      "body": "Der Kalender zeigt für jeden Tag Ausgaben in Rot und Einnahmen in Grün. In der Monatsansicht stehen ganze Beträge ohne Währungszeichen. Das (i) oben im Kalender erklärt jede Markierung.\n\nAuch Wochenenden, Feiertage und Ihre eigenen freien Tage sind markiert. Sie bestimmen, wann Einnahmen erwartet werden: Fällt ein Zahltag auf einen solchen Tag, verschiebt er sich auf den nächsten Arbeitstag. Liegt der im nächsten Monat, gilt der Arbeitstag davor. Sonst verschiebt sich nichts.\n\nDas Land für die Feiertage und Ihre eigenen freien Tage legen Sie unter Einstellungen › Wochenenden und Feiertage fest."
+    },
+    "categories": {
+      "title": "Kategorien",
+      "body": "Ein neuer Bereich beginnt mit einigen Kategorien: Miete, Kredite, Nebenkosten, Internet und Alltagsausgaben. Sie folgen der Sprache der App, bis Sie sie umbenennen. Unter Einstellungen › Kategorien können Sie Kategorien hinzufügen, ändern und löschen.\n\nJede Kategorie gibt neuen Ausgaben eine Art:\n\n- Fixkosten: Zahlungen, die sein müssen, zum Beispiel Miete und Kredite. „Nur Fixkosten“ in der Übersicht zählt diese.\n- Variabel: alles andere, zum Beispiel Essen oder Ausgehen.\n\nEine einzelne Ausgabe kann eine eigene Art haben. Sie wählen sie beim Bearbeiten der Ausgabe.\n\nSobald eine Kategorie Ausgaben enthält, lässt sich ihr Name nicht mehr ändern, Farbe und Art aber schon. Eine gelöschte Kategorie bleibt bei den Ausgaben stehen, die sie schon haben."
+    },
+    "gestures": {
+      "title": "Gesten",
+      "body": "Jede Geste ist ein schnellerer Weg zu etwas, für das es auch eine Schaltfläche gibt.\n\n### Ausgaben und Einnahmen\n\n- Nach rechts wischen: löschen.\n- Nach links wischen: als bezahlt oder erhalten markieren.\n- Im Feed gedrückt halten: auswählen. Tippen Sie dann auf weitere Einträge, um sie dazuzunehmen.\n- Im Kalender oder unter „Überfällige Zahlungen“ gedrückt halten: Menü öffnen.\n- An den Punkten rechts ziehen: die Reihenfolge innerhalb eines Tages ändern oder den Eintrag auf einen anderen Tag legen.\n\n### Kalender\n\n- Einen Tag in der Wochen- oder Monatsansicht gedrückt halten: an diesem Tag etwas hinzufügen.\n- Zur Seite wischen: eine Woche, einen Monat oder ein Jahr zurück oder weiter.\n\n### Kategorien\n\n- Nach links wischen: löschen.\n- Gedrückt halten: auswählen.\n- An den Punkten links ziehen: die Reihenfolge ändern.\n\n### Überall\n\n- Auf der unteren Leiste nach oben wischen: den Bereich wechseln.\n- Auf den Tagen des Zeitraums zur Seite wischen: zum vorigen oder nächsten Zeitraum."
+    },
+    "gesturesDesktop": {
+      "title": "Tastatur und Maus",
+      "body": "### Überall\n\n- Strg+N: neue Ausgabe.\n- Strg+F: im Feed suchen.\n- Tab und Eingabetaste: zwischen Bedienelementen wechseln und eines öffnen.\n- Menütaste oder Umschalt+F10: das Menü, das auch ein Rechtsklick öffnet.\n- Rücktaste: zurück.\n- Esc: die Ansicht an der Seite schließen.\n\n### Ausgaben und Einnahmen\n\n- Leertaste: als bezahlt oder erhalten markieren.\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n- An den Punkten rechts ziehen: die Reihenfolge innerhalb eines Tages ändern oder den Eintrag auf einen anderen Tag legen.\n\n### Tabelle im Feed\n\n- Am Rand einer Überschrift ziehen: die Breite der Spalte ändern. Doppelklick darauf: an den Inhalt anpassen.\n- Rechtsklick auf die Überschriften: Spalten ein- oder ausblenden.\n\n### Kalender\n\n- Pfeiltasten: den ausgewählten Tag wechseln.\n- Bild auf, Bild ab oder Mausrad: eine Woche, einen Monat oder ein Jahr zurück oder weiter.\n- T: heute.\n- W, M, Y: Wochen-, Monats- und Jahresansicht.\n- Rechtsklick auf einen Tag: an diesem Tag etwas hinzufügen.\n\n### Kategorien\n\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n\n### Drei Spalten\n\n- An der Linie zwischen zwei Spalten ziehen: ihre Breite ändern. Doppelklick darauf: Breite zurücksetzen."
+    },
+    "sharing": {
+      "title": "Teilen und Geräte",
+      "body": "Jeder Bereich wird auf eine von zwei Arten gespeichert. Sie wählen sie in den Einstellungen des Bereichs:\n\n- Lokal: nur auf diesem Gerät. Völlig privat und ohne Netz nutzbar, lässt sich aber weder teilen noch auf Ihren anderen Geräten öffnen.\n- Cloud: wird auf Ihren Geräten synchronisiert, eine Kopie liegt auf dem Server. Wer sie lesen kann, steht in der Datenschutzerklärung unter „Über Sielto“.\n\nUm einen Cloud-Bereich zu teilen, öffnet die Person, die ihn verwaltet, in den Einstellungen des Bereichs „Mitglieder“ und lädt jemanden ein. Die eingeladene Person erhält einen Code und gibt ihn in Sielto unter „Mit Code beitreten“ ein. Wer den Bereich verwaltet, kann auch festlegen, wie viele Personen darin Platz haben.\n\nUm Sielto auf einem weiteren Gerät zu verwenden, öffnen Sie Einstellungen › Ihre Geräte › Gerät hinzufügen. Wählen Sie auf dem neuen Gerät „Ich nutze Sielto schon“ und geben Sie den Code ein. Das neue Gerät erhält alle Cloud-Bereiche und Ihren Notfallschlüssel. Ein verlorenes oder verkauftes Gerät können Sie in derselben Liste entkoppeln."
+    },
+    "backups": {
+      "title": "Backups und der Notfallschlüssel",
+      "body": "Der Notfallschlüssel ist ein Passwort, das nur Sie kennen. Er schützt Ihre Backups und öffnet Ihre Daten wieder, wenn dieses Gerät seinen Schlüssel verliert. Wenn Sie die PIN vergessen, können Sie mit ihm auf dem Sperrbildschirm eine neue festlegen. Ein Gerät, das Sie koppeln, erhält denselben Notfallschlüssel, wenn es noch keinen eigenen hat. Bewahren Sie ihn sicher auf, zum Beispiel in einem Passwortmanager oder auf Papier: Ohne ihn kann niemand Ihre Daten wiederherstellen.\n\nUnter Einstellungen › Backup:\n\n- Backup speichern: eine verschlüsselte Datei, die Sie auf diesem Gerät behalten oder versenden können.\n- Backup in Google Drive: Einmal am Tag wird eine verschlüsselte Kopie in einem privaten Ordner in Ihrem Google Drive gespeichert. Von jedem Gerät bleiben die letzten 7 Kopien erhalten.\n- Aus einem Backup wiederherstellen: aus einer Datei oder aus Google Drive, mit dem Notfallschlüssel, mit dem das Backup erstellt wurde.\n\nWenn Sie den Notfallschlüssel ändern, lassen sich ältere Backups nur mit dem alten öffnen."
+    }
   }
 }
