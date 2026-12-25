@@ -3,8 +3,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
 
-/// Rings the focused control after a key press, until the next click.
-/// Text fields keep their own focused border.
+/// Rings the focused control after a key press, until the next click, and
+/// scrolls it into view. Text fields keep their own focused border and scroll
+/// to their cursor.
 class FocusRing extends StatefulWidget {
   const FocusRing({required this.child, super.key});
 
@@ -22,7 +23,7 @@ class _FocusRingState extends State<FocusRing> {
   void initState() {
     super.initState();
     FocusManager.instance
-      ..addListener(_check)
+      ..addListener(_onFocus)
       ..addHighlightModeListener(_onMode);
     keyboardDriven.addListener(_check);
   }
@@ -30,7 +31,7 @@ class _FocusRingState extends State<FocusRing> {
   @override
   void dispose() {
     FocusManager.instance
-      ..removeListener(_check)
+      ..removeListener(_onFocus)
       ..removeHighlightModeListener(_onMode);
     keyboardDriven.removeListener(_check);
     super.dispose();
@@ -38,7 +39,24 @@ class _FocusRingState extends State<FocusRing> {
 
   void _onMode(FocusHighlightMode _) => _check();
 
-  Rect? _focused() {
+  // Tab scrolls only onwards and Shift+Tab only back, so a step past either
+  // end of a page would leave the focus out of view.
+  void _onFocus() {
+    final BuildContext? at = _focusedControl();
+    if (at != null) {
+      for (final ScrollPositionAlignmentPolicy policy
+          in const <ScrollPositionAlignmentPolicy>[
+            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ]) {
+        Scrollable.ensureVisible(at, alignmentPolicy: policy);
+      }
+    }
+    _check();
+  }
+
+  /// Null unless the keyboard moved the focus to a control with a ring.
+  BuildContext? _focusedControl() {
     if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional ||
         !keyboardDriven.value) {
       return null;
@@ -54,8 +72,7 @@ class _FocusRingState extends State<FocusRing> {
     }
     if (at.findAncestorWidgetOfExactType<EditableText>() != null) return null;
     final RenderObject? box = at.findRenderObject();
-    if (box == null || !box.attached) return null;
-    return _visible(box);
+    return box != null && box.attached ? at : null;
   }
 
   /// The control's global rect, cut by every clip above it: a control
@@ -70,7 +87,7 @@ class _FocusRingState extends State<FocusRing> {
       final Rect? clip = parent.describeApproximatePaintClip(child);
       if (clip != null) {
         rect = rect.intersect(
-          MatrixUtils.transformRect(child.getTransformTo(null), clip),
+          MatrixUtils.transformRect(parent.getTransformTo(null), clip),
         );
       }
       child = parent;
@@ -79,12 +96,14 @@ class _FocusRingState extends State<FocusRing> {
     return rect.isFinite && rect.width > 0 && rect.height > 0 ? rect : null;
   }
 
-  // Follows the control through scrolls and transitions, frame by frame.
+  // Follows the control through scrolls and transitions, frame by frame, also
+  // while it is out of view.
   void _check() {
     if (!mounted) return;
-    final Rect? rect = _focused();
+    final RenderObject? box = _focusedControl()?.findRenderObject();
+    final Rect? rect = box == null ? null : _visible(box);
     if (rect != _rect) setState(() => _rect = rect);
-    if (rect != null && !_watching) {
+    if (box != null && !_watching) {
       _watching = true;
       SchedulerBinding.instance.addPostFrameCallback((_) {
         _watching = false;
