@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:sielto/core/format/currencies.dart';
 import 'package:sielto/core/format/region_data.dart';
+import 'package:sielto/core/format/windows_locale_name.dart';
 
 /// The device's region, which sets the default currency and how numbers are
 /// written. The app language sets only the text.
@@ -49,7 +50,8 @@ abstract final class DeviceRegion {
 
   static Locale? _read() {
     if (Platform.isLinux) return parse(_linuxLocaleName());
-    if (Platform.isWindows) return parse(Platform.localeName);
+    // Flutter's Platform.localeName is the display language.
+    if (Platform.isWindows) return parse(windowsRegionFormatName());
     return PlatformDispatcher.instance.locale;
   }
 
