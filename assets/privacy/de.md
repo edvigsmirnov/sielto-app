@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-Stand: 23. Dezember 2026
+Stand: 25. Dezember 2026
 
 Sielto wird von Edvig Smirnov entwickelt. Edvig Smirnov ist für die hier beschriebenen Daten verantwortlich. Fragen und Anfragen: sieltoapp@gmail.com
 
@@ -21,7 +21,7 @@ Ein Bereich, für den Sie „Cloud“ wählen, wird über Supabase synchronisier
 - den Namen, den Sie den Personen zeigen, mit denen Sie einen Bereich teilen
 - den Namen des Bereichs, seine Einstellungen, Kategorien, Zeitpläne, Einträge und Notizen
 - die Namen und Rollen, die Sie anderen Mitgliedern geben und die nur Sie sehen
-- Ihre IP-Adresse, die Supabase für kurze Zeit in eigenen Dienstprotokollen speichert und die die App nach einem falschen Geräte- oder Einladungscode bis zu zwei Tage lang aufbewahrt, um das Erraten von Codes zu verlangsamen
+- Ihre IP-Adresse, die Supabase in eigenen Dienstprotokollen speichert und die die App nach einem falschen Geräte- oder Einladungscode bis zu zwei Tage lang aufbewahrt, um das Erraten von Codes zu verlangsamen
 
 Der Server kann diese Daten lesen: Sie sind auf den Datenträgern von Supabase und auf dem Weg dorthin verschlüsselt, aber nicht mit Ihrem eigenen Schlüssel. Alle, mit denen Sie einen Bereich teilen, sehen seinen Inhalt, Ihren angezeigten Namen und den Zeitpunkt der letzten Synchronisierung Ihrer Geräte.
 
@@ -62,7 +62,7 @@ Nach der DSGVO können Sie Auskunft über Ihre Daten, ihre Berichtigung, Übertr
 
 ## Auftragsverarbeiter
 
-- Supabase, Inc. hostet die Cloud-Datenbank in der EU.
+- Supabase, Inc. hostet die Cloud-Datenbank in der EU. Die eigenen Dienstprotokolle, die auch Ihre IP-Adresse enthalten, kann Supabase in anderen Ländern verarbeiten; dafür gelten die Standardvertragsklauseln der EU.
 - Google LLC speichert verschlüsselte Backups in Ihrem eigenen Google Drive und die Kopien, die das Backup von Android in Ihrem eigenen Google-Konto erstellt.
 - Supabase erhält nichts, solange Sie nur lokale Bereiche verwenden. Google erhält nichts, solange Backups in Google Drive und das Backup von Android ausgeschaltet sind.
 

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 23 December 2026
+Last updated: 25 December 2026
 
 Sielto is made by Edvig Smirnov, who is responsible for the data described here. Questions and requests: sieltoapp@gmail.com
 
@@ -21,7 +21,7 @@ A Space you set to Cloud syncs through Supabase, a hosted database in the EU (Fr
 - the name you chose to show to the people you share a Space with
 - the Space's title, settings, categories, schedules, entries and notes
 - the names and roles you give other members, which only you see
-- your IP address, which Supabase records in its own short-lived service logs, and which the app keeps for up to two days after a wrong device or invite code, to slow down guessing
+- your IP address, which Supabase records in its own service logs, and which the app keeps for up to two days after a wrong device or invite code, to slow down guessing
 
 The server can read these rows: they are encrypted on Supabase's disks and on the way there, but not with your own key. Everyone you share a Space with sees its contents, your shown name and when your devices last synced.
 
@@ -62,7 +62,7 @@ Under the GDPR you can ask to see, correct, export or delete your data, and you 
 
 ## Processors
 
-- Supabase, Inc. hosts the cloud database in the EU.
+- Supabase, Inc. hosts the cloud database in the EU. It may process its service logs, which include your IP address, in other countries, under the EU's standard contractual clauses.
 - Google LLC stores Drive backups, encrypted, in your own Drive, and the copies Android backup makes in your own Google account.
 - Supabase receives nothing while you use only local Spaces. Google receives nothing while Drive backups and Android backup are off.
 
