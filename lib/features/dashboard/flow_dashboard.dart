@@ -47,6 +47,14 @@ class _Body extends ConsumerWidget {
     final DailyProjection projection = ledger.projection;
 
     final bool planned = projection.averageSpendPerDay > Decimal.zero;
+    Future<void> editBalance() => showBalanceSheet(
+      context,
+      ref,
+      space: space,
+      money: money,
+      shown: ledger.available,
+    );
+
     return ListView(
       padding: scrollPadding(context, const EdgeInsets.all(SageSpace.gutter)),
       children: <Widget>[
@@ -56,6 +64,7 @@ class _Body extends ConsumerWidget {
           label: tr('dashboard.freeMoney'),
           what: tr('info.leftFlow'),
           startLabel: tr('info.now'),
+          shortAdvice: tr('info.shortTodayAdvice'),
           subtitle: planned
               ? tr(
                   'dashboard.atAverageSpend',
@@ -65,16 +74,11 @@ class _Body extends ConsumerWidget {
                   },
                 )
               : null,
-          onTap: () =>
-              showBalanceSheet(context, ref, space: space, money: money),
+          onTap: editBalance,
         ),
         const SizedBox(height: SageSpace.md),
         if (space.balanceSetOn == null) ...<Widget>[
-          DashedButton(
-            label: tr('balance.sheetTitle'),
-            onTap: () =>
-                showBalanceSheet(context, ref, space: space, money: money),
-          ),
+          DashedButton(label: tr('balance.sheetTitle'), onTap: editBalance),
           const SizedBox(height: SageSpace.md),
         ],
         OverdueChip(
@@ -94,12 +98,7 @@ class _Body extends ConsumerWidget {
                   // When the balance was set, so a stale one shows as stale.
                   caption: _balanceCaption(space, ledger, dates),
                   // Tapping the balance edits it.
-                  onTap: () => showBalanceSheet(
-                    context,
-                    ref,
-                    space: space,
-                    money: money,
-                  ),
+                  onTap: editBalance,
                   info: FigureInfo(
                     topic: HelpTopic.figures,
                     title: tr('dashboard.currentMoney'),

@@ -11,10 +11,12 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
+import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/links.dart';
 import 'package:sielto/core/ui/plain_markdown.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/core/update/update_service.dart';
+import 'package:sielto/features/settings/error_log_page.dart';
 import 'package:sielto/features/settings/privacy_page.dart';
 import 'package:sielto/features/update/update_controller.dart';
 import 'package:sielto/features/update/update_ui.dart';
@@ -87,6 +89,11 @@ class AboutPage extends ConsumerWidget {
             title: tr('about.thirdParty'),
             onTap: () => pushPage<void>(context, const _PackagesPage()),
           ),
+          LinkTile(
+            icon: Icons.bug_report_outlined,
+            title: tr('errorLog.title'),
+            onTap: () => pushPage<void>(context, const ErrorLogPage()),
+          ),
           ListTile(
             leading: const Icon(Icons.badge_outlined),
             title: Text(tr('about.userId')),
@@ -156,20 +163,25 @@ class _PackagesPage extends ConsumerWidget {
     return Scaffold(
       backgroundColor: context.sage.surface,
       appBar: sageAppBar(context, title: Text(tr('about.thirdParty'))),
-      body: ListView.builder(
-        padding: scrollPadding(
-          context,
-          const EdgeInsets.symmetric(vertical: SageSpace.md),
-        ),
-        itemCount: names.length,
-        itemBuilder: (BuildContext context, int index) => LinkTile(
-          title: names[index],
-          onTap: () => pushPage<void>(
-            context,
-            _PackagePage(name: names[index], entries: packages![names[index]]!),
-          ),
-        ),
-      ),
+      body: packages == null
+          ? const Center(child: LeafLoader(size: 40))
+          : ListView.builder(
+              padding: scrollPadding(
+                context,
+                const EdgeInsets.symmetric(vertical: SageSpace.md),
+              ),
+              itemCount: names.length,
+              itemBuilder: (BuildContext context, int index) => LinkTile(
+                title: names[index],
+                onTap: () => pushPage<void>(
+                  context,
+                  _PackagePage(
+                    name: names[index],
+                    entries: packages[names[index]]!,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }

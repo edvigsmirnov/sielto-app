@@ -142,6 +142,25 @@ class LinkTile extends StatelessWidget {
   );
 }
 
+/// A row's text with its button at the end, or under it where both do not fit
+/// on one line.
+class TextWithButton extends StatelessWidget {
+  const TextWithButton({required this.text, required this.button, super.key});
+
+  final String text;
+  final Widget button;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      overflowAlignment: OverflowBarAlignment.end,
+      children: <Widget>[Text(text), button],
+    ),
+  );
+}
+
 /// Uppercase label above a form field.
 class FieldLabel extends StatelessWidget {
   const FieldLabel(
@@ -276,8 +295,18 @@ class _Segment<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
+    final bool enabled = onTap != null;
+    final Color selectedGround = enabled
+        ? sage.accent
+        : sage.ink.withValues(alpha: 0.12);
+    final Color ink = !enabled
+        ? sage.inkDisabled
+        : isSelected
+        ? sage.accentOn
+        : sage.inkSecondary;
     final Widget segment = Semantics(
       button: true,
+      enabled: enabled,
       selected: isSelected,
       inMutuallyExclusiveGroup: true,
       child: InkWell(
@@ -291,7 +320,7 @@ class _Segment<T> extends StatelessWidget {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: inset),
           decoration: BoxDecoration(
-            color: isSelected ? sage.accent : Colors.transparent,
+            color: isSelected ? selectedGround : Colors.transparent,
             borderRadius: BorderRadius.circular(SageRadius.chip),
           ),
           child: Text(
@@ -299,9 +328,7 @@ class _Segment<T> extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: isSelected ? sage.accentOn : sage.inkSecondary,
-            ),
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
           ),
         ),
       ),
@@ -552,35 +579,45 @@ class StatRow extends StatelessWidget {
     final TextTheme text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: SageSpace.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: <Widget>[
-          Expanded(
-            child: Row(
-              children: <Widget>[
-                Flexible(
-                  child: Text(
-                    label,
-                    style: text.bodyMedium?.copyWith(
-                      color: context.sage.inkSecondary,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) => Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: <Widget>[
+            Expanded(
+              child: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: text.bodyMedium?.copyWith(
+                        color: context.sage.inkSecondary,
+                      ),
                     ),
                   ),
-                ),
-                ?labelTrailing,
-              ],
+                  ?labelTrailing,
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: SageSpace.md),
-          Text(
-            value,
-            style: (emphasised ? text.titleMedium : text.bodyLarge)?.copyWith(
-              color: valueColor ?? context.sage.ink,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            const SizedBox(width: SageSpace.md),
+            // The label keeps room for a word beside a long value.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: (emphasised ? text.titleMedium : text.bodyLarge)
+                    ?.copyWith(
+                      color: valueColor ?? context.sage.ink,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

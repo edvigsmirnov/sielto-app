@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
@@ -140,50 +142,57 @@ class _EmojiSheetState extends State<_EmojiSheet> {
                     ? _Found(emoji: found, onTap: _choose)
                     : _start == null
                     ? const SizedBox.shrink()
-                    : EmojiPicker(
-                        key: _picker,
-                        onEmojiSelected: (Category? _, Emoji emoji) =>
-                            Navigator.of(context).pop(emoji.emoji),
-                        config: Config(
-                          height: null,
-                          locale: context.locale,
-                          emojiTextStyle: _glyph,
-                          emojiViewConfig: EmojiViewConfig(
-                            columns: 8,
-                            backgroundColor: ground,
-                            noRecents: Text(
-                              tr('category.noRecentEmoji'),
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ),
-                          categoryViewConfig: CategoryViewConfig(
-                            initCategory: _start!,
-                            backgroundColor: ground,
-                            indicatorColor: sage.accentStrong,
-                            iconColor: sage.inkLabel,
-                            iconColorSelected: sage.accentStrong,
-                            dividerColor: sage.hairline,
-                            customCategoryView:
-                                (
-                                  Config config,
-                                  EmojiViewState state,
-                                  TabController tabs,
-                                  PageController pages,
-                                ) => _GroupTabs(
-                                  config: config,
-                                  groups: state.categoryEmoji,
-                                  tabs: tabs,
-                                  pages: pages,
+                    : LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints box) =>
+                            EmojiPicker(
+                              key: _picker,
+                              onEmojiSelected: (Category? _, Emoji emoji) =>
+                                  Navigator.of(context).pop(emoji.emoji),
+                              config: Config(
+                                height: null,
+                                locale: context.locale,
+                                emojiTextStyle: _glyph,
+                                emojiViewConfig: EmojiViewConfig(
+                                  columns: math.min(
+                                    8,
+                                    _columnsIn(box.maxWidth),
+                                  ),
+                                  backgroundColor: ground,
+                                  noRecents: Text(
+                                    tr('category.noRecentEmoji'),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium,
+                                  ),
                                 ),
-                          ),
-                          skinToneConfig: SkinToneConfig(
-                            dialogBackgroundColor: sage.cardRaised,
-                            indicatorColor: sage.inkLabel,
-                          ),
-                          bottomActionBarConfig: const BottomActionBarConfig(
-                            enabled: false,
-                          ),
-                        ),
+                                categoryViewConfig: CategoryViewConfig(
+                                  initCategory: _start!,
+                                  backgroundColor: ground,
+                                  indicatorColor: sage.accentStrong,
+                                  iconColor: sage.inkLabel,
+                                  iconColorSelected: sage.accentStrong,
+                                  dividerColor: sage.hairline,
+                                  customCategoryView:
+                                      (
+                                        Config config,
+                                        EmojiViewState state,
+                                        TabController tabs,
+                                        PageController pages,
+                                      ) => _GroupTabs(
+                                        config: config,
+                                        groups: state.categoryEmoji,
+                                        tabs: tabs,
+                                        pages: pages,
+                                      ),
+                                ),
+                                skinToneConfig: SkinToneConfig(
+                                  dialogBackgroundColor: sage.cardRaised,
+                                  indicatorColor: sage.inkLabel,
+                                ),
+                                bottomActionBarConfig:
+                                    const BottomActionBarConfig(enabled: false),
+                              ),
+                            ),
                       ),
               ),
             ],
@@ -193,6 +202,9 @@ class _EmojiSheetState extends State<_EmojiSheet> {
     );
   }
 }
+
+/// The most emoji in a row of [width] that a finger can still hit.
+int _columnsIn(double width) => width ~/ kMinInteractiveDimension;
 
 class _Found extends StatelessWidget {
   const _Found({required this.emoji, required this.onTap});
@@ -208,26 +220,28 @@ class _Found extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium,
           ),
         )
-      : GridView.extent(
-          maxCrossAxisExtent: 52,
-          padding: const EdgeInsets.symmetric(horizontal: SageSpace.gutter),
-          children: <Widget>[
-            for (final Emoji e in emoji)
-              InkWell(
-                onTap: () => onTap(e),
-                borderRadius: BorderRadius.circular(SageRadius.button),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    e.emoji,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontFamilyFallback: emojiFonts,
+      : LayoutBuilder(
+          builder: (BuildContext _, BoxConstraints box) => GridView.count(
+            crossAxisCount: _columnsIn(box.maxWidth - 2 * SageSpace.gutter),
+            padding: const EdgeInsets.symmetric(horizontal: SageSpace.gutter),
+            children: <Widget>[
+              for (final Emoji e in emoji)
+                InkWell(
+                  onTap: () => onTap(e),
+                  borderRadius: BorderRadius.circular(SageRadius.button),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      e.emoji,
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontFamilyFallback: emojiFonts,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
 }
 

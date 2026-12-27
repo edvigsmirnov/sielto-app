@@ -8,11 +8,10 @@ import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/feed/feed_model.dart';
-import 'package:sielto/features/feed/feed_selection.dart';
+import 'package:sielto/features/feed/record_menu.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
 import 'package:sielto/features/settings/holidays_page.dart';
-import 'package:sielto/features/space/budget_ledger.dart';
 
 enum _QuickAdd { payment, income, nonWorkingDay }
 
@@ -78,113 +77,21 @@ Future<void> showQuickAddMenu(
   }
 }
 
-enum RecordAction { addBefore, addAfter, duplicateBefore, duplicateAfter }
-
-/// Add or duplicate on a neighbouring day; none after [lastDate].
-List<SheetAction<Object>> recordActions(
-  FeedRecord record, {
-  CalendarDate? lastDate,
-}) {
-  final bool after = lastDate == null || record.date.isBefore(lastDate);
-  return <SheetAction<Object>>[
-    SheetAction<Object>(
-      Icons.arrow_upward,
-      tr('feed.addBefore'),
-      RecordAction.addBefore,
-    ),
-    if (after)
-      SheetAction<Object>(
-        Icons.arrow_downward,
-        tr('feed.addAfter'),
-        RecordAction.addAfter,
-      ),
-    if (!record.isIncome) ...<SheetAction<Object>>[
-      SheetAction<Object>(
-        Icons.content_copy_outlined,
-        tr('feed.duplicateBefore'),
-        RecordAction.duplicateBefore,
-      ),
-      if (after)
-        SheetAction<Object>(
-          Icons.content_copy,
-          tr('feed.duplicateAfter'),
-          RecordAction.duplicateAfter,
-        ),
-    ],
-  ];
-}
-
+/// Opens the form that [action] asks for beside [record].
 Future<void> runRecordAction(
   BuildContext context,
   WidgetRef ref,
   FeedRecord record,
   RecordAction action,
-) => switch (action) {
-  RecordAction.addBefore => _addOn(context, record, record.date.addDays(-1)),
-  RecordAction.addAfter => _addOn(context, record, record.date.addDays(1)),
-  RecordAction.duplicateBefore => _duplicate(
-    context,
-    ref,
-    record,
-    record.date.addDays(-1),
-  ),
-  RecordAction.duplicateAfter => _duplicate(
-    context,
-    ref,
-    record,
-    record.date.addDays(1),
-  ),
-};
-
-/// Long-press menu on a row outside the Feed: the Feed row's actions.
-Future<void> showRecordMenu(
-  BuildContext context,
-  WidgetRef ref, {
-  required FeedRecord record,
-}) => showBulkActions(context, ref, records: <FeedRecord>[record]);
-
-/// An edit form's More menu: add or duplicate on a neighbouring day.
-Future<void> showRecordMoreMenu(
-  BuildContext context,
-  WidgetRef ref, {
-  required FeedRecord record,
-}) async {
-  final Object? choice = await showActionSheet<Object>(
-    context,
-    title: record.title,
-    groups: <List<SheetAction<Object>>>[
-      recordActions(record, lastDate: ref.read(hardDeadlineProvider)),
-    ],
-  );
-  if (choice is RecordAction && context.mounted) {
-    await runRecordAction(context, ref, record, choice);
-  }
-}
-
-/// Empty form on the neighbouring day.
-Future<void> _addOn(
-  BuildContext context,
-  FeedRecord record,
-  CalendarDate date,
-) => record.isIncome
-    ? openIncomeForm(context, date: date)
-    : openPaymentForm(context, date: date);
-
-/// Unsaved copy on the neighbouring day.
-Future<void> _duplicate(
-  BuildContext context,
-  WidgetRef ref,
-  FeedRecord record,
-  CalendarDate date,
 ) async {
-  final Payment? source = await ref
+  if (record.isIncome) {
+    await openIncomeForm(context, date: record.date.addDays(action.dayShift));
+    return;
+  }
+  final Payment? payment = await ref
       .read(repositoriesProvider)
       .payments
       .byId(record.id);
-  if (source == null || !context.mounted) return;
-  await openPaymentForm(
-    context,
-    date: date,
-    draft: PaymentDraft.from(source, date),
-  );
+  if (payment == null || !context.mounted) return;
+  await openPaymentBeside(context, payment, action);
 }

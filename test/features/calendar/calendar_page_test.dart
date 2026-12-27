@@ -67,9 +67,7 @@ void main() {
   Future<void> settle(WidgetTester tester) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(harness());
-      for (int i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await pumpUntilIdle(tester);
     });
   }
 
@@ -84,7 +82,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('the switcher reaches all four scales', (
+  testWidgets('the switcher reaches all four views', (
     WidgetTester tester,
   ) async {
     await settle(tester);
@@ -96,9 +94,7 @@ void main() {
     ]) {
       await tester.runAsync(() async {
         await tester.tap(find.text(label));
-        for (int i = 0; i < 8; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
+        await pumpUntilIdle(tester);
       });
       expect(tester.takeException(), isNull, reason: label);
       expect(find.byType(view), findsOneWidget, reason: label);
@@ -107,9 +103,7 @@ void main() {
     // The Day view is identified by its two totals.
     await tester.runAsync(() async {
       await tester.tap(find.text('Day'));
-      for (int i = 0; i < 8; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await pumpUntilIdle(tester);
     });
     expect(tester.takeException(), isNull);
     expect(find.text('Expenses'), findsOneWidget);
@@ -125,10 +119,8 @@ void main() {
     final CalendarDate today = SpaceClock(timezone: 'Europe/Berlin').today();
 
     await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('Forward'));
-      for (int i = 0; i < 8; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await tester.tap(find.byTooltip('Later'));
+      await pumpUntilIdle(tester);
     });
     expect(tester.takeException(), isNull);
 

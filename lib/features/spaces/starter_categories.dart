@@ -3,7 +3,8 @@ import 'package:sielto/core/db/repositories/category_repository.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/category_colors.dart';
 
-/// Categories written at Space creation, with icons, colours and default types.
+/// Categories written at Space creation, with icons, default types and colours
+/// that differ and that the icon stands out from.
 List<StarterCategory> starterCategories() => <StarterCategory>[
   (
     key: 'rent',
@@ -23,7 +24,7 @@ List<StarterCategory> starterCategories() => <StarterCategory>[
     key: 'utilities',
     title: tr('starterCategory.utilities'),
     icon: '💡',
-    color: categoryPalette[4],
+    color: categoryPalette[9],
     type: ExpenseType.mandatory,
   ),
   (
@@ -37,7 +38,7 @@ List<StarterCategory> starterCategories() => <StarterCategory>[
     key: 'flexible',
     title: tr('starterCategory.flexible'),
     icon: '🛒',
-    color: categoryPalette[0],
+    color: categoryPalette[6],
     type: ExpenseType.variable,
   ),
 ];

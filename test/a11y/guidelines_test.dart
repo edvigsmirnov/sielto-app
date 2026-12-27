@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
@@ -6,11 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/backup/backup_service.dart';
+import 'package:sielto/core/backup/drive_backups.dart';
 import 'package:sielto/core/crypto/kdf.dart';
 import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/db/app_database.dart';
@@ -20,6 +24,7 @@ import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/l10n/pseudolocalize.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
+import 'package:sielto/core/sync/device_link.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/update/update_service.dart';
@@ -28,28 +33,38 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/analytics/analytics_page.dart';
 import 'package:sielto/features/analytics/category_breakdown_page.dart';
 import 'package:sielto/features/backup/backup_page.dart';
+import 'package:sielto/features/backup/drive.dart';
 import 'package:sielto/features/calendar/calendar_page.dart';
 import 'package:sielto/features/categories/categories_page.dart';
 import 'package:sielto/features/categories/category_form_page.dart';
 import 'package:sielto/features/dashboard/dashboard_page.dart';
+import 'package:sielto/features/devices/add_device_page.dart';
+import 'package:sielto/features/devices/device_actions.dart';
+import 'package:sielto/features/devices/devices_page.dart';
 import 'package:sielto/features/devices/join_page.dart';
 import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/incomes/income_rule_form_page.dart';
 import 'package:sielto/features/incomes/income_rules_page.dart';
+import 'package:sielto/features/members/invite_page.dart';
 import 'package:sielto/features/members/join_space_page.dart';
+import 'package:sielto/features/members/member_actions.dart';
+import 'package:sielto/features/members/member_page.dart';
+import 'package:sielto/features/members/members_page.dart';
 import 'package:sielto/features/onboarding/onboarding_page.dart';
 import 'package:sielto/features/onboarding/welcome_page.dart';
 import 'package:sielto/features/overdue/overdue.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
 import 'package:sielto/features/security/app_lock.dart';
 import 'package:sielto/features/security/decryption_failure_page.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/security/passphrase_page.dart';
 import 'package:sielto/features/security/pin_store.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/security/security_page.dart';
 import 'package:sielto/features/settings/about_page.dart';
+import 'package:sielto/features/settings/error_log_page.dart';
 import 'package:sielto/features/settings/holidays_page.dart';
 import 'package:sielto/features/settings/privacy_page.dart';
 import 'package:sielto/features/settings/settings_page.dart';
@@ -57,9 +72,16 @@ import 'package:sielto/features/settings/space_settings_page.dart';
 import 'package:sielto/features/shell/main_shell.dart';
 import 'package:sielto/features/spaces/space_form_page.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
+import 'package:sielto/features/sync/sync_controller.dart';
 import 'package:sielto/features/update/update_ui.dart';
 
 import '../support/test_app.dart';
+
+/// WCAG 2.2, 2.5.8: the least a pointer needs. Touch screens keep to 48.
+const AccessibilityGuideline _mouseTargetGuideline = MinimumTapTargetGuideline(
+  size: Size.square(24),
+  link: 'https://www.w3.org/TR/WCAG22/#target-size-minimum',
+);
 
 /// Tap targets, labels and contrast on every main screen, in both themes and
 /// at text scale 2.0.
@@ -68,6 +90,7 @@ void main() {
   late LocalSettings settings;
   late Space space;
   late IncomeRecurrenceRule salary;
+  late bool codeClaimed;
 
   setUpAll(() async {
     await initializeTestApp();
@@ -84,6 +107,7 @@ void main() {
   setUp(() async {
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     settings = await freshSettings();
+    codeClaimed = false;
     db = inMemoryDatabase();
     final Repositories repos = Repositories(
       db: db,
@@ -150,6 +174,12 @@ void main() {
       keyManagerProvider.overrideWithValue(
         DatabaseKeyManager(directory: Directory.systemTemp),
       ),
+      syncProvider.overrideWith(_IdleSync.new),
+      deviceActionsProvider.overrideWith(
+        () => _Devices(claimed: () => codeClaimed),
+      ),
+      memberActionsProvider.overrideWith(_Members.new),
+      openDriveProvider.overrideWithValue(_drive),
     ],
     home: WithSpace(page),
   );
@@ -297,6 +327,46 @@ void main() {
     ),
     'join device': (page: () => const JoinPage(), before: null, then: null),
     'join space': (page: () => const JoinSpacePage(), before: null, then: null),
+    'devices': (
+      page: () => const DevicesPage(),
+      before: null,
+      then: (WidgetTester t) => waitFor(t, 'Laptop'),
+    ),
+    'add device': (
+      page: () => const AddDevicePage(),
+      before: null,
+      then: (WidgetTester t) => waitFor(t, 'Copy'),
+    ),
+    'add device, claimed': (
+      page: () => const AddDevicePage(),
+      before: (WidgetTester _) async => codeClaimed = true,
+      then: (WidgetTester t) => waitFor(t, 'Allow'),
+    ),
+    'members': (
+      page: () => MembersPage(spaceId: space.id),
+      before: null,
+      then: (WidgetTester t) => waitFor(t, 'Tatiana'),
+    ),
+    'member': (
+      page: () => MemberPage(
+        spaceId: space.id,
+        member: _tatiana,
+        label: null,
+        canManage: true,
+      ),
+      before: null,
+      then: null,
+    ),
+    'invite': (
+      page: () => InvitePage(spaceId: space.id),
+      before: null,
+      then: (WidgetTester t) => waitFor(t, 'Copy'),
+    ),
+    'Google Drive copies': (
+      page: () => const DriveSnapshotsPage(),
+      before: null,
+      then: (WidgetTester t) => waitFor(t, '20 KB'),
+    ),
     'spaces': (page: () => const SpacesPage(), before: null, then: null),
     'choose space': (
       page: () => const ChooseSpacePage(),
@@ -349,12 +419,13 @@ void main() {
     ),
     'security': (page: () => const SecurityPage(), before: null, then: null),
     'recovery key': (
-      page: () => const RecoveryKeyPage(),
+      page: () => RecoveryKeyPage(onForgotten: (_) async => false),
       before: null,
       then: null,
     ),
     'holidays': (page: () => const HolidaysPage(), before: null, then: null),
     'about': (page: () => const AboutPage(), before: null, then: null),
+    'error log': (page: () => const ErrorLogPage(), before: null, then: null),
     'privacy': (page: () => const PrivacyPage(), before: null, then: null),
     'help': (
       page: () => const HelpPage(topic: HelpTopic.figures),
@@ -497,7 +568,9 @@ void main() {
         });
         final List<String> misses = <String>[
           for (final AccessibilityGuideline g in <AccessibilityGuideline>[
-            androidTapTargetGuideline,
+            platform == TargetPlatform.android
+                ? androidTapTargetGuideline
+                : _mouseTargetGuideline,
             labeledTapTargetGuideline,
             textContrastGuideline,
           ])
@@ -541,6 +614,13 @@ void main() {
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
   }
 
+  guidelines('tablet, three columns', () => const MainShell(), size: desktop);
+  guidelines(
+    'tablet, Feed search',
+    () => const MainShell(),
+    then: openSearch,
+    size: desktop,
+  );
   guidelines(
     'desktop, three columns',
     () => const MainShell(),
@@ -586,6 +666,13 @@ void main() {
     platform: TargetPlatform.linux,
   );
 
+  guidelines(
+    'narrow phone, emoji picker',
+    pages['emoji picker']!.page,
+    then: pages['emoji picker']!.then,
+    size: const Size(360, 780),
+  );
+
   const Size sideways = Size(914, 411);
   for (final String tab in <String>['Dashboard', 'Feed', 'Calendar']) {
     guidelines(
@@ -610,3 +697,95 @@ void main() {
     );
   }
 }
+
+const Member _tatiana = (
+  userId: 'user-2',
+  name: 'Tatiana',
+  owner: false,
+  me: false,
+  lastSeen: null,
+);
+
+/// Reaches no server.
+class _IdleSync extends SyncController {
+  @override
+  SyncState build() => (unlinked: false);
+
+  @override
+  Future<void> syncNow() async {}
+}
+
+/// Two devices and an open code, which another device has claimed once
+/// [claimed] is set.
+class _Devices extends DeviceActions {
+  _Devices({required this.claimed});
+
+  final bool Function() claimed;
+
+  @override
+  Future<({CloudResult result, List<LinkedDevice> devices})> devices() async {
+    final DateTime now = DateTime.now();
+    return (
+      result: CloudResult.done,
+      devices: <LinkedDevice>[
+        (id: 'here', name: 'Pixel 7', lastSeen: now, current: true),
+        (
+          id: 'there',
+          name: 'Laptop',
+          lastSeen: now.subtract(const Duration(days: 120)),
+          current: false,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<String?> newLinkCode() async => 'ABCD2345';
+
+  @override
+  Future<LinkClaim?> waitForClaim({required bool Function() keepGoing}) async =>
+      claimed()
+      ? (id: 'claim', publicKey: '', name: 'Tablet')
+      : Completer<LinkClaim?>().future;
+}
+
+/// Two members and an open invitation.
+class _Members extends MemberActions {
+  @override
+  Future<({CloudResult result, String? code, bool full})> createInvite(
+    String spaceId,
+  ) async => (result: CloudResult.done, code: 'ABCD2345', full: false);
+
+  @override
+  Future<({CloudResult result, List<Member> members})> members(
+    String spaceId,
+  ) async => (
+    result: CloudResult.done,
+    members: const <Member>[
+      (userId: 'user-1', name: 'Edvig', owner: true, me: true, lastSeen: null),
+      _tatiana,
+    ],
+  );
+
+  @override
+  Future<Map<String, MemberLabel>> labels(String spaceId) async =>
+      const <String, MemberLabel>{};
+
+  @override
+  Future<void> setLabel(
+    String spaceId,
+    String targetUserId,
+    MemberLabel label,
+  ) async {}
+}
+
+/// A Google Drive with one copy.
+Future<DriveBackups> _drive() async => DriveBackups(
+  MockClient(
+    (http.Request _) async => http.Response(
+      '{"files": [{"id": "copy", "createdTime": "2026-12-24T18:30:00Z", '
+      '"size": "20480"}]}',
+      200,
+    ),
+  ),
+);

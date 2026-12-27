@@ -26,7 +26,7 @@ class ColumnsBar extends ConsumerWidget {
   /// Shows the buttons that collapse the side columns.
   final bool toggles;
 
-  /// Opens a page in the Calendar column, under its buttons.
+  /// Opens a page in the Calendar column or in the side panel.
   final ValueChanged<Widget> onOpen;
 
   static const double height = 64;
@@ -43,87 +43,94 @@ class ColumnsBar extends ConsumerWidget {
 
     return Material(
       color: sage.canvas,
-      child: Container(
-        // Grows with large text.
-        constraints: const BoxConstraints(minHeight: height),
-        padding: const EdgeInsets.symmetric(horizontal: SageSpace.md),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: sage.hairline)),
-        ),
-        child: FocusTraversalGroup(
-          child: Row(
-            children: <Widget>[
-              SizedBox(
-                width: 300,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: onSpaces,
-                    icon: SpaceAvatar(
-                      spaceId: space.id,
-                      title: space.title,
-                      size: 32,
-                    ),
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            space.title,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          // Grows with large text.
+          constraints: const BoxConstraints(minHeight: height),
+          padding: const EdgeInsets.symmetric(horizontal: SageSpace.md),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: sage.hairline)),
+          ),
+          child: FocusTraversalGroup(
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 300,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: onSpaces,
+                      icon: SpaceAvatar(
+                        spaceId: space.id,
+                        title: space.title,
+                        size: 32,
+                      ),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              space.title,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: SageSpace.xs),
-                        Icon(Icons.unfold_more, size: 18, color: sage.inkLabel),
-                      ],
+                          const SizedBox(width: SageSpace.xs),
+                          Icon(
+                            Icons.unfold_more,
+                            size: 18,
+                            color: sage.inkLabel,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: space.budgetMode == BudgetMode.incomeDriven
-                    ? const Center(
-                        child: SizedBox(width: 420, child: PeriodSelector()),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              SizedBox(
-                width: 300,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: <Widget>[
-                    if (toggles) ...<Widget>[
-                      IconButton(
-                        tooltip: tr('shell.dashboardColumn'),
-                        isSelected: !layout.dashboardCollapsed,
-                        onPressed: columns.toggleDashboard,
-                        icon: Transform.flip(
-                          flipX: true,
-                          child: const Icon(Icons.view_sidebar_outlined),
-                        ),
-                        selectedIcon: Transform.flip(
-                          flipX: true,
-                          child: const Icon(Icons.view_sidebar),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: tr('shell.calendarColumn'),
-                        isSelected: !layout.calendarCollapsed,
-                        onPressed: columns.toggleCalendar,
-                        icon: const Icon(Icons.view_sidebar_outlined),
-                        selectedIcon: const Icon(Icons.view_sidebar),
-                      ),
-                      const SizedBox(width: SageSpace.sm),
-                    ],
-                    SettingsButton(
-                      size: 36,
-                      onTap: () => onOpen(const SettingsPage()),
-                    ),
-                  ],
+                Expanded(
+                  child: space.budgetMode == BudgetMode.incomeDriven
+                      ? const Center(
+                          child: SizedBox(width: 420, child: PeriodSelector()),
+                        )
+                      : const SizedBox.shrink(),
                 ),
-              ),
-            ],
+                SizedBox(
+                  width: 300,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: <Widget>[
+                      if (toggles) ...<Widget>[
+                        IconButton(
+                          tooltip: tr('shell.dashboardColumn'),
+                          isSelected: !layout.dashboardCollapsed,
+                          onPressed: columns.toggleDashboard,
+                          icon: Transform.flip(
+                            flipX: true,
+                            child: const Icon(Icons.view_sidebar_outlined),
+                          ),
+                          selectedIcon: Transform.flip(
+                            flipX: true,
+                            child: const Icon(Icons.view_sidebar),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: tr('shell.calendarColumn'),
+                          isSelected: !layout.calendarCollapsed,
+                          onPressed: columns.toggleCalendar,
+                          icon: const Icon(Icons.view_sidebar_outlined),
+                          selectedIcon: const Icon(Icons.view_sidebar),
+                        ),
+                        const SizedBox(width: SageSpace.sm),
+                      ],
+                      SettingsButton(
+                        size: 36,
+                        onTap: () => onOpen(const SettingsPage()),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

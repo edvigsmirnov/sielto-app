@@ -30,8 +30,8 @@ void main() {
 
   tearDown(() => db.close());
 
-  test('schema version is 6', () {
-    expect(db.schemaVersion, 6);
+  test('schema version is 7', () {
+    expect(db.schemaVersion, 7);
   });
 
   test('every index the queries lean on exists', () async {
@@ -49,6 +49,11 @@ void main() {
         'budget_periods_space_start',
         'payments_space_title',
         'payments_space_category_due_date',
+        'payments_pending_sync',
+        'incomes_pending_sync',
+        'categories_pending_sync',
+        'income_recurrence_rules_pending_sync',
+        'budget_periods_pending_sync',
       ]),
     );
   });

@@ -1,7 +1,32 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/features/feed/feed_columns.dart';
 
+import '../../support/test_app.dart';
+
 void main() {
+  test('every move of a dragged edge counts, also within one frame', () async {
+    final ProviderContainer container = ProviderContainer(
+      overrides: [
+        localSettingsProvider.overrideWithValue(await freshSettings()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final FeedColumnsController columns = container.read(
+      feedColumnsProvider.notifier,
+    );
+
+    for (int i = 0; i < 4; i++) {
+      columns.widen(FeedColumn.note, 20);
+    }
+
+    expect(
+      container.read(feedColumnsProvider).widthOf(FeedColumn.note),
+      FeedColumn.note.initialWidth + 80,
+    );
+  });
+
   test('widths and hidden columns survive a round trip', () {
     final FeedColumnLayout layout = const FeedColumnLayout()
         .withWidth(FeedColumn.note, 260)

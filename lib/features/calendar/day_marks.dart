@@ -1,11 +1,11 @@
 import 'package:decimal/decimal.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/calendar_repository.dart';
 import 'package:sielto/core/holidays/holiday_source.dart';
-import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/domain/schedule/working_days.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/calendar/calendar_data.dart';
@@ -114,7 +114,7 @@ final dayMarksProvider = FutureProvider.family<DayMarks, CalendarView>((
   final CalendarDate around = ref.watch(selectedDateProvider);
   final ({CalendarDate from, CalendarDate to}) range = rangeOf(view, around);
 
-  // The browsed years, which can be outside the materialisation years. A
+  // The browsed years, which can be outside the materialization years. A
   // grid at the turn of the year shows days of two.
   final Map<int, WorkingDayCalendar> calendars = <int, WorkingDayCalendar>{
     for (int y = range.from.year; y <= range.to.year; y++)
@@ -184,15 +184,14 @@ final holidayNamesProvider =
       Ref ref,
       String language,
     ) {
-      final String? code =
-          ref.watch(currentSpaceProvider)?.countryCode ??
-          ref.watch(defaultCountryProvider);
+      final String? code = ref.watch(holidayPlaceProvider).country;
       if (code == null) return const <CalendarDate, List<String>>{};
       return const HolidayBundle().namesFor(code, language: language);
     });
 
-/// Null on a working day or plain weekend; else the custom day's title or the
-/// holiday names, empty when unknown.
+/// Null on a working day or plain weekend; else the custom day's title, the
+/// holiday names, or the text for a custom day without a title. Empty when
+/// unknown.
 final dayOffNamesProvider =
     Provider.family<List<String>?, ({CalendarDate day, String language})>((
       Ref ref,
@@ -203,16 +202,17 @@ final dayOffNamesProvider =
           .watch(calendarForYearProvider(day.year))
           .value;
       if (resolved == null || !resolved.calendar.isDayOff(day)) return null;
+      bool isCustom = false;
       for (final CustomNonWorkingDay c
           in ref.watch(customNonWorkingDaysProvider).value ??
               const <CustomNonWorkingDay>[]) {
+        if (c.date != day) continue;
+        isCustom = true;
         final String? title = c.title?.trim();
-        if (c.date == day && title != null && title.isNotEmpty) {
-          return <String>[title];
-        }
+        if (title != null && title.isNotEmpty) return <String>[title];
       }
       return ref.watch(holidayNamesProvider(key.language)).value?[day] ??
-          const <String>[];
+          <String>[if (isCustom) tr('holidays.ownDay')];
     });
 
 /// The deadline that falls on [day], if any.

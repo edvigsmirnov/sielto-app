@@ -20,11 +20,27 @@ extension CountryNames on List<HolidayCountry> {
   String nameOf(String code) =>
       where((HolidayCountry c) => c.code == code).firstOrNull?.name ?? code;
 
+  /// Those with [query] in their name or code, with or without accents. All
+  /// for an empty query.
+  List<HolidayCountry> matching(String query) {
+    final String wanted = _inPlainLetters(query.trim());
+    return where(
+      (HolidayCountry c) => <String>[
+        c.name,
+        c.code,
+        ?_commonNames[c.code],
+      ].any((String word) => _inPlainLetters(word).contains(wanted)),
+    ).toList();
+  }
+
   void _sortByName() => sort(
     (HolidayCountry a, HolidayCountry b) =>
-        _sortKey(a.name).compareTo(_sortKey(b.name)),
+        _inPlainLetters(a.name).compareTo(_inPlainLetters(b.name)),
   );
 }
+
+/// Names people type that CLDR does not use.
+const Map<String, String> _commonNames = <String, String>{'TR': 'Turkey'};
 
 /// The accented letters that occur in the bundled names.
 const Map<String, String> _plainLetters = <String, String>{
@@ -45,8 +61,8 @@ const Map<String, String> _plainLetters = <String, String>{
 
 final RegExp _accentedLetter = RegExp('[${_plainLetters.keys.join()}]');
 
-/// Sorts an accented letter with its plain one: "Österreich" under O.
-String _sortKey(String name) => name.toLowerCase().replaceAllMapped(
+/// Lower case without accents: "Österreich" sorts and is found under O.
+String _inPlainLetters(String name) => name.toLowerCase().replaceAllMapped(
   _accentedLetter,
   (Match letter) => _plainLetters[letter[0]]!,
 );

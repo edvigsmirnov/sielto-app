@@ -27,12 +27,11 @@ void main() {
 
   // Before any SpaceClock is built.
   SpaceClock.initialize();
-  final SpaceClock clock = SpaceClock(
-    timezone: 'UTC',
-    now: () => DateTime.utc(2026, 3, 10, 12),
-  );
+  late DateTime now;
+  final SpaceClock clock = SpaceClock(timezone: 'UTC', now: () => now);
 
   setUp(() async {
+    now = DateTime.utc(2026, 3, 10, 12);
     db = inMemoryDatabase();
     spaces = SpaceRepository(db: db, clock: clock);
     payments = PaymentRepository(db: db, clock: clock, userId: 'tester');
@@ -126,6 +125,27 @@ void main() {
       final FlowLedger ledger = await build();
       expect(ledger.available, m('1000'));
     });
+
+    for (final (String expected, String received, String available)
+        in <(String, String, String)>[
+          ('2026-03-01', '2026-03-11', '1900'),
+          ('2026-03-01', '2026-03-10', '1000'),
+          ('2026-03-20', '2026-03-09', '1000'),
+        ]) {
+      test('an income of $expected received on $received leaves $available '
+          'after a balance of 1000 on 10 March', () async {
+        await spaces.setManualBalance(space.id, m('1000'));
+        final Income salary = await incomes.create(
+          spaceId: space.id,
+          title: 'salary',
+          expectedDate: d(expected),
+          amount: m('900'),
+        );
+        await incomes.markReceived(salary.id, actualDate: d(received));
+
+        expect((await build()).available, m(available));
+      });
+    }
 
     test('an unreceived income stays in the ledger, not the sum', () async {
       await spaces.setManualBalance(space.id, m('100'));
@@ -229,6 +249,47 @@ void main() {
       final FlowLedger ledger = await build();
       expect(ledger.freeCash, m('850'));
       expect(ledger.excludedCount, 0);
+    });
+  });
+
+  group('marking an expense as paid', () {
+    setUp(() async {
+      await spaces.setManualBalance(space.id, m('1000'));
+      now = now.add(const Duration(hours: 1));
+    });
+
+    for (final String due in <String>[
+      '2026-03-01',
+      '2026-03-10',
+      '2026-03-20',
+    ]) {
+      test('due $due, after the balance was set, changes nothing', () async {
+        final Payment rent = await addExpense('rent', due, '400');
+        expect((await build()).freeCash, m('600'));
+
+        await payments.setPaid(rent.id, isPaid: true);
+
+        expect((await build()).freeCash, m('600'));
+      });
+
+      test('due $due, before a new balance, leaves that balance', () async {
+        final Payment rent = await addExpense('rent', due, '400');
+        await payments.setPaid(rent.id, isPaid: true);
+        now = now.add(const Duration(minutes: 1));
+
+        await spaces.setManualBalance(space.id, m('600'));
+
+        final FlowLedger ledger = await build();
+        expect(ledger.freeCash, m('600'));
+        expect(ledger.excludedCount, 1);
+      });
+    }
+
+    test('an expense entered late as already paid is in the balance', () async {
+      now = DateTime.utc(2026, 3, 12);
+      await addExpense('groceries', '2026-03-05', '50', isPaid: true);
+
+      expect((await build()).freeCash, m('1000'));
     });
   });
 

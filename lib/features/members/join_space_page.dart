@@ -2,8 +2,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
+import 'package:sielto/core/ui/dialogs.dart';
+import 'package:sielto/core/ui/setup_scaffold.dart';
+import 'package:sielto/features/members/member_actions.dart';
 import 'package:sielto/features/members/public_name.dart';
-import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
 import 'package:sielto/features/sync/codes.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
@@ -26,13 +28,13 @@ class _JoinSpacePageState extends ConsumerState<JoinSpacePage> {
       _problem = null;
     });
     final ({JoinResult result, String? spaceId}) joined = await ref
-        .read(syncProvider.notifier)
+        .read(memberActionsProvider.notifier)
         .joinSpace(code);
     if (!mounted) return;
     final String? spaceId = joined.spaceId;
     if (spaceId != null) {
       await ref.read(currentSpaceIdProvider.notifier).select(spaceId);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) closeOwnRoute(context);
       return;
     }
     setState(() {

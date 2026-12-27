@@ -16,7 +16,6 @@ import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/layout.dart';
-import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/calendar/calendar_cell.dart';
@@ -32,7 +31,9 @@ import 'package:sielto/features/calendar/week_view.dart';
 import 'package:sielto/features/calendar/year_view.dart';
 import 'package:sielto/features/feed/feed_menu.dart';
 import 'package:sielto/features/feed/feed_model.dart';
+import 'package:sielto/features/feed/feed_selection.dart';
 import 'package:sielto/features/feed/record_actions.dart';
+import 'package:sielto/features/feed/record_deletion.dart';
 import 'package:sielto/features/periods/freeze_providers.dart';
 import 'package:sielto/features/shell/app_header.dart';
 import 'package:sielto/features/shell/shell_tab.dart';
@@ -60,14 +61,6 @@ class CalendarPage extends ConsumerWidget {
       ref,
       ControlsScreen.calendar,
     );
-    final Widget navigator = _DateNavigator(
-      view: view,
-      selected: selected,
-      today: today,
-      dates: dates,
-      money: money,
-      wide: wide,
-    );
     final String todayTooltip = _tooltip(
       tr('feed.today'),
       'today',
@@ -84,6 +77,22 @@ class CalendarPage extends ConsumerWidget {
         // A low screen keeps its height for the days.
         final bool sideBySide =
             isLow(context) && box.maxWidth >= _sideBySideWidth;
+        final Widget navigator = _DateNavigator(
+          view: view,
+          selected: selected,
+          today: today,
+          dates: dates,
+          money: money,
+          wide: wide,
+          daysShowBalance:
+              view == CalendarView.month &&
+              MonthView.showsBalance(
+                _Body.gridWidth(
+                  box.maxWidth - 2 * SageSpace.gutter,
+                  hasPane: wide,
+                ),
+              ),
+        );
         final Widget controls = Padding(
           padding: const EdgeInsets.symmetric(horizontal: SageSpace.gutter),
           child: oneRow
@@ -103,8 +112,15 @@ class CalendarPage extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(width: SageSpace.sm),
-                        SizedBox(width: 400, child: navigator),
-                        const Spacer(),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 400),
+                              child: navigator,
+                            ),
+                          ),
+                        ),
                         SizedBox(
                           width: _Body.paneWidth,
                           child: _ViewSwitcher(view: view, wide: wide),
@@ -296,6 +312,7 @@ class _DateNavigator extends ConsumerWidget {
     required this.dates,
     required this.money,
     required this.wide,
+    required this.daysShowBalance,
   });
 
   final CalendarView view;
@@ -305,24 +322,30 @@ class _DateNavigator extends ConsumerWidget {
   final MoneyFormat money;
   final bool wide;
 
+  /// See [MonthView.showsBalance].
+  final bool daysShowBalance;
+
   /// Fixed width, so the label does not shift when an arrow hides.
   static const double _slot = 48;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final SageColors sage = context.sage;
-    final CalendarViewController scales = ref.read(
+    final CalendarViewController views = ref.read(
       calendarViewProvider.notifier,
     );
+    // A wide window shows the month for the Day view too.
+    final bool backStaysHere =
+        wide && ref.watch(calendarViewProvider) == CalendarView.day;
     void step(int by) => ref.read(selectedDateProvider.notifier).step(view, by);
 
     return Row(
       children: <Widget>[
         SizedBox(
           width: _slot,
-          child: scales.canGoBack()
+          child: views.canGoBack() && !backStaysHere
               ? IconButton(
-                  onPressed: scales.back,
+                  onPressed: views.back,
                   icon: const Icon(Icons.arrow_back),
                   tooltip: tr('calendar.back'),
                 )
@@ -335,24 +358,33 @@ class _DateNavigator extends ConsumerWidget {
           tooltip: _tooltip(tr('calendar.previous'), 'previous', hasKeys: wide),
         ),
         Expanded(
-          child: InkWell(
-            onTap: () => _pick(context, ref),
-            borderRadius: BorderRadius.circular(SageRadius.chip),
-            child: Container(
-              constraints: const BoxConstraints(
-                minHeight: kMinInteractiveDimension,
-              ),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(
-                horizontal: SageSpace.sm,
-                vertical: SageSpace.xs,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  _label(),
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.titleSmall,
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              onTap: () => _pick(context, ref),
+              borderRadius: BorderRadius.circular(SageRadius.chip),
+              child: Container(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimension,
+                ),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SageSpace.sm,
+                  vertical: SageSpace.xs,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    spacing: SageSpace.xs,
+                    children: <Widget>[
+                      Text(
+                        _label(),
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Icon(Icons.expand_more, size: 16, color: sage.inkLabel),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -373,6 +405,12 @@ class _DateNavigator extends ConsumerWidget {
                       button,
                       mode: ref.read(currentSpaceProvider)!.budgetMode,
                       money: money,
+                      figures: view == CalendarView.week
+                          ? LegendFigures.signed
+                          : daysShowBalance
+                          ? LegendFigures.balance
+                          : LegendFigures.gainSigned,
+                      hasDayView: !wide,
                       loadThreshold: ref
                           .read(dayMarksProvider(view))
                           .value
@@ -443,10 +481,17 @@ class _Body extends ConsumerWidget {
     if (view == CalendarView.day) {
       return _DayBody(day: selected, today: today, money: money);
     }
+    // Loading keeps the grid on screen; a failed read must not look like days
+    // without entries.
+    final AsyncValue<Map<CalendarDate, DayTotals>> read = ref.watch(
+      view == CalendarView.year
+          ? monthlyTotalsProvider
+          : dailyTotalsProvider(view),
+    );
+    if (read.hasError) return EmptyState(message: tr('common.loadFailed'));
+    final Map<CalendarDate, DayTotals> totals =
+        read.value ?? const <CalendarDate, DayTotals>{};
     if (view == CalendarView.year) {
-      final Map<CalendarDate, DayTotals> totals =
-          ref.watch(monthlyTotalsProvider).value ??
-          const <CalendarDate, DayTotals>{};
       return YearView(
         year: selected.year,
         totals: totals,
@@ -461,9 +506,6 @@ class _Body extends ConsumerWidget {
       );
     }
 
-    final Map<CalendarDate, DayTotals> totals =
-        ref.watch(dailyTotalsProvider(view)).value ??
-        const <CalendarDate, DayTotals>{};
     final DayMarks marks =
         ref.watch(dayMarksProvider(view)).value ?? DayMarks.empty;
 
@@ -474,7 +516,7 @@ class _Body extends ConsumerWidget {
 
     void holdDay(CalendarDate date) => showDayMenu(context, ref, date: date);
 
-    final Widget grid = view == CalendarView.week
+    final Widget days = view == CalendarView.week
         ? WeekView(
             week: selected.startOfWeek,
             selected: selected,
@@ -500,6 +542,8 @@ class _Body extends ConsumerWidget {
             onOpenDay: openDay,
             onHoldDay: holdDay,
           );
+    // Tab goes to the days before the pane beside them.
+    final Widget grid = FocusTraversalGroup(child: days);
     if (!wide) {
       if (view == CalendarView.week) return grid;
       return LayoutBuilder(
@@ -527,7 +571,7 @@ class _Body extends ConsumerWidget {
               children: <Widget>[
                 Flexible(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
+                    constraints: const BoxConstraints(maxWidth: _maxGridWidth),
                     child: SizedBox(
                       height: math.min(box.maxHeight, 620),
                       child: grid,
@@ -588,11 +632,20 @@ class _Body extends ConsumerWidget {
 
   static const double _sideBySide = 720;
 
+  static const double _maxGridWidth = 760;
+
   /// The day pane beside the grid, and the view switcher above it.
   static const double paneWidth = 360;
 
   /// The grid, the gap and the day pane side by side.
-  static const double wideWidth = 760 + SageSpace.lg + paneWidth;
+  static const double wideWidth = _maxGridWidth + SageSpace.lg + paneWidth;
+
+  /// Width of the days in a body this [width], beside the day pane when it has
+  /// one and there is room.
+  static double gridWidth(double width, {required bool hasPane}) =>
+      hasPane && width >= _sideBySide
+      ? math.min(_maxGridWidth, width - SageSpace.lg - paneWidth)
+      : width;
 }
 
 /// Keeps the wheel for the lists in [child], also at their ends, where the
@@ -689,7 +742,7 @@ class _KeysState extends ConsumerState<_Keys> {
     debugLabel: 'calendar',
     skipTraversal: true,
   );
-  DateTime _lastWheel = DateTime(0);
+  Duration? _lastWheel;
 
   @override
   void initState() {
@@ -738,16 +791,27 @@ class _KeysState extends ConsumerState<_Keys> {
   void _show(CalendarView view) =>
       ref.read(calendarViewProvider.notifier).select(view);
 
+  /// Keeps the chosen day or month in view after it moved, and the keyboard
+  /// focus on it when a cell has the focus.
+  void _follow() {
+    final bool cellHadFocus = _focus.hasFocus && isGridCellFocused();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) revealChosenCell(context, focus: cellHadFocus);
+    });
+  }
+
   // A trackpad sends a burst per swipe: one step per burst.
   void _wheel(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
     // A list under the pointer registers first and wins.
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-      final DateTime now = DateTime.now();
-      if (now.difference(_lastWheel) < const Duration(milliseconds: 350)) {
+      // The time of the event, which a correction of the clock does not move.
+      final Duration? last = _lastWheel;
+      if (last != null &&
+          (event.timeStamp - last).abs() < const Duration(milliseconds: 350)) {
         return;
       }
-      _lastWheel = now;
+      _lastWheel = event.timeStamp;
       _step(event.scrollDelta.dy > 0 ? 1 : -1);
     });
   }
@@ -758,6 +822,15 @@ class _KeysState extends ConsumerState<_Keys> {
     ref.listen(shellTabProvider, (int? _, int tab) {
       if (tab == ShellTabController.calendar) _claim();
     });
+    ref
+      ..listen(
+        selectedDateProvider,
+        (CalendarDate? _, CalendarDate _) => _follow(),
+      )
+      ..listen(
+        calendarViewProvider,
+        (CalendarView? _, CalendarView _) => _follow(),
+      );
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
@@ -871,13 +944,9 @@ class _DayBody extends ConsumerWidget {
   final MoneyFormat money;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final DayRecords? records = ref.watch(dayRecordsProvider(day));
-    if (records == null) {
-      return const Center(child: LeafLoader());
-    }
-
-    return DayView(
+  Widget build(BuildContext context, WidgetRef ref) => AsyncBody<DayRecords>(
+    ref.watch(dayRecordsProvider(day)),
+    builder: (DayRecords records) => DayView(
       day: day,
       records: records,
       today: today,
@@ -894,8 +963,8 @@ class _DayBody extends ConsumerWidget {
       onTogglePaid: (FeedRecord r) => togglePaid(context, ref, r),
       onDelete: (FeedRecord r) => deleteRecord(context, ref, r),
       onHoldRecord: (FeedRecord r) => showRecordMenu(context, ref, record: r),
-    );
-  }
+    ),
+  );
 }
 
 /// Long-press on a day, its pane's Add and the Day view's FAB: the + button's

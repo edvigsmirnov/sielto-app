@@ -184,11 +184,16 @@ abstract final class SageTheme {
           vertical: 12,
         ),
         labelStyle: text.labelSmall,
+        errorMaxLines: 3,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SageRadius.input),
           borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(SageRadius.input),
+          borderSide: BorderSide(color: c.border),
+        ),
+        disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SageRadius.input),
           borderSide: BorderSide(color: c.border),
         ),

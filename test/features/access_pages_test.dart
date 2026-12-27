@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,8 +15,8 @@ import 'package:sielto/features/backup/backup_page.dart';
 import 'package:sielto/features/devices/join_page.dart';
 import 'package:sielto/features/security/app_lock.dart';
 import 'package:sielto/features/security/decryption_failure_page.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/security/pin_store.dart';
-import 'package:sielto/features/security/recovery_key.dart';
 
 import '../support/test_app.dart';
 
@@ -129,6 +130,90 @@ void main() {
       await unmount(tester);
     });
   }
+
+  Widget failurePage({
+    Future<void> Function()? onRetry,
+    Future<void> Function()? onStartOver,
+  }) => DecryptionFailurePage(
+    onRetry: onRetry,
+    canRecover: true,
+    onRecover: (_) async => true,
+    onRestore: null,
+    onStartOver: onStartOver ?? () async {},
+  );
+
+  testWidgets('damaged data offers no recovery key, which could not help', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(
+      () => show(
+        tester,
+        DecryptionFailurePage(
+          damaged: true,
+          onRetry: null,
+          canRecover: true,
+          onRecover: (_) async => true,
+          onRestore: (_, _) async {},
+          onStartOver: () async {},
+        ),
+      ),
+    );
+
+    expect(find.textContaining('Your data is damaged'), findsOneWidget);
+    expect(find.text('Restore from a backup'), findsOneWidget);
+    expect(find.text('Enter recovery key'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('a second tap on Try again waits for the first', (
+    WidgetTester tester,
+  ) async {
+    int tries = 0;
+    final Completer<void> opened = Completer<void>();
+    await tester.runAsync(
+      () => show(
+        tester,
+        failurePage(
+          onRetry: () {
+            tries++;
+            return opened.future;
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton).first);
+    await tester.pump();
+
+    expect(tries, 1);
+    opened.complete();
+    await unmount(tester);
+  });
+
+  testWidgets('data that cannot be deleted says so', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(
+      () => show(
+        tester,
+        failurePage(
+          onStartOver: () async => throw const FileSystemException('in use'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Start over'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Delete and start over'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.textContaining('Couldn’t delete the data.'), findsOneWidget);
+    await unmount(tester);
+  });
 
   testWidgets('a key that could not be read can be tried again', (
     WidgetTester tester,

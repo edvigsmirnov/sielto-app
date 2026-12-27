@@ -23,10 +23,8 @@ class SageColors extends ThemeExtension<SageColors> {
     required this.danger,
     required this.dangerTint,
     required this.warning,
-    required this.warningAccent,
     required this.warningTint,
     required this.sand,
-    required this.sandTint,
   });
 
   /// Outer canvas, sheet backdrop.
@@ -80,11 +78,8 @@ class SageColors extends ThemeExtension<SageColors> {
   /// Overdue section background.
   final Color dangerTint;
 
-  /// Warning text.
+  /// Warning text and icons.
   final Color warning;
-
-  /// Orange icon. Same in both themes.
-  final Color warningAccent;
 
   /// Warning wash.
   final Color warningTint;
@@ -92,8 +87,8 @@ class SageColors extends ThemeExtension<SageColors> {
   /// Income-uncertainty band, neutral markers.
   final Color sand;
 
-  /// Band fill.
-  final Color sandTint;
+  /// Text and icons of a control that is off.
+  Color get inkDisabled => ink.withValues(alpha: 0.38);
 
   static const SageColors light = SageColors(
     canvas: Color(0xFFEEF1EA),
@@ -114,10 +109,8 @@ class SageColors extends ThemeExtension<SageColors> {
     danger: Color(0xFFA34B3A),
     dangerTint: Color(0xFFF7E3DE),
     warning: Color(0xFF9A531B),
-    warningAccent: Color(0xFFE29A5C),
     warningTint: Color(0xFFF7EBDD),
     sand: Color(0xFFCBB98F),
-    sandTint: Color(0xFFD8C9A8),
   );
 
   static const SageColors dark = SageColors(
@@ -139,10 +132,8 @@ class SageColors extends ThemeExtension<SageColors> {
     danger: Color(0xFFDD9B8C),
     dangerTint: Color(0xFF33231E),
     warning: Color(0xFFDFA570),
-    warningAccent: Color(0xFFE29A5C),
     warningTint: Color(0xFF322517),
     sand: Color(0xFFC4B189),
-    sandTint: Color(0xFF2E2A1F),
   );
 
   @override
@@ -165,10 +156,8 @@ class SageColors extends ThemeExtension<SageColors> {
     Color? danger,
     Color? dangerTint,
     Color? warning,
-    Color? warningAccent,
     Color? warningTint,
     Color? sand,
-    Color? sandTint,
   }) {
     return SageColors(
       canvas: canvas ?? this.canvas,
@@ -189,10 +178,8 @@ class SageColors extends ThemeExtension<SageColors> {
       danger: danger ?? this.danger,
       dangerTint: dangerTint ?? this.dangerTint,
       warning: warning ?? this.warning,
-      warningAccent: warningAccent ?? this.warningAccent,
       warningTint: warningTint ?? this.warningTint,
       sand: sand ?? this.sand,
-      sandTint: sandTint ?? this.sandTint,
     );
   }
 
@@ -219,10 +206,8 @@ class SageColors extends ThemeExtension<SageColors> {
       danger: c(danger, other.danger),
       dangerTint: c(dangerTint, other.dangerTint),
       warning: c(warning, other.warning),
-      warningAccent: c(warningAccent, other.warningAccent),
       warningTint: c(warningTint, other.warningTint),
       sand: c(sand, other.sand),
-      sandTint: c(sandTint, other.sandTint),
     );
   }
 }
@@ -262,9 +247,6 @@ abstract final class SageRadius {
 }
 
 abstract final class SageSpace {
-  /// Vertical padding of a list row.
-  static const double row = 9;
-
   /// Horizontal content gutter.
   static const double gutter = 16;
 

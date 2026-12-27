@@ -54,8 +54,8 @@ dependencies:
   pub_semver: ^2.2.0
   # The Android share sheet for an exported backup.
   share_plus: ^13.3.0
-  # Device-local settings: theme, feed density, the local user id. Nothing
-  # sensitive and nothing synced, so it stays outside the encrypted database.
+  # Device-local settings, never synced and not encrypted: theme, feed density,
+  # own name, user id, Google email. Keys and entries stay out of it.
   shared_preferences: ^2.5.3
   # Bundles SQLCipher through Dart hooks; see the `hooks` block below.
   sqlite3: ^3.5.2

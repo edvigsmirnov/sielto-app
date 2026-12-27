@@ -10,9 +10,12 @@ import 'package:sielto/core/crypto/kdf.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/category_repository.dart';
 import 'package:sielto/core/db/repositories/holiday_repository.dart';
+import 'package:sielto/core/db/repositories/income_repository.dart';
 import 'package:sielto/core/db/repositories/payment_repository.dart';
 import 'package:sielto/core/db/repositories/space_repository.dart';
+import 'package:sielto/core/db/synced_repository.dart';
 import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 
@@ -112,6 +115,25 @@ void main() {
     );
   });
 
+  test('a file from a newer format says that the app is too old', () async {
+    final Uint8List file = await BackupFile.seal(
+      await service(source).export(),
+      'correct horse',
+    );
+    file[BackupFile.signature.length] = BackupFile.format + 1;
+
+    await expectLater(
+      BackupFile.open(file, 'correct horse'),
+      throwsA(
+        isA<BackupFileException>().having(
+          (BackupFileException e) => e.problem,
+          'problem',
+          BackupFileProblem.tooNew,
+        ),
+      ),
+    );
+  });
+
   test('restores every row on an empty device, owned by its user', () async {
     final BackupContents backup = await roundTrip();
     await service(target).restore(backup, const <String, RestoreChoice>{});
@@ -139,6 +161,24 @@ void main() {
         .restore(await roundTrip(), const <String, RestoreChoice>{});
 
     expect(await days(target).all(), <CustomNonWorkingDay>[here]);
+  });
+
+  test('days off stay out when every Space is skipped', () async {
+    await service(target)
+        .restore(await roundTrip(), const <String, RestoreChoice>{});
+    await CustomNonWorkingDayRepository(
+      db: source,
+      clock: clock,
+    ).add(date: const CalendarDate(2026, 10, 2));
+
+    await service(target).restore(await roundTrip(), <String, RestoreChoice>{
+      space.id: RestoreChoice.skip,
+    });
+
+    expect(
+      await CustomNonWorkingDayRepository(db: target, clock: clock).all(),
+      isEmpty,
+    );
   });
 
   test('replace, copy and skip for a Space that already exists', () async {
@@ -173,6 +213,57 @@ void main() {
       target.categories,
     )..where(($CategoriesTable c) => c.spaceId.equals(copyId))).getSingle();
     expect(copied.categoryId, copiedCategory.id);
+  });
+
+  group('a shared Space kept as an own one', () {
+    test('replaces the shared one', () async {
+      final String own = await service(source).keepAsOwn(space.id);
+
+      final Space kept = await source.select(source.spaces).getSingle();
+      expect(
+        (kept.id, kept.title, kept.ownerId),
+        (own, 'Household', 'new-user'),
+      );
+      expect(own, isNot(space.id));
+      final Payment payment = await source.select(source.payments).getSingle();
+      expect((payment.spaceId, payment.title), (own, 'Rewe'));
+    });
+
+    test('keeps the ids that stand for a date of a regular income', () async {
+      final IncomeRecurrenceRule salary =
+          await IncomeRuleRepository(
+            db: source,
+            clock: clock,
+            userId: 'old-user',
+          ).create(
+            spaceId: space.id,
+            title: 'Salary',
+            schedule: FixedDateSchedule(1),
+            amount: Decimal.parse('3000'),
+          );
+      await IncomeRepository(
+        db: source,
+        clock: clock,
+        userId: 'old-user',
+      ).create(
+        spaceId: space.id,
+        title: 'Salary',
+        expectedDate: const CalendarDate(2026, 10, 1),
+        amount: Decimal.parse('3000'),
+        recurrenceRuleId: salary.id,
+        id: SyncedRepository.incomeSlotId(salary.id, '2026-10'),
+        generated: true,
+      );
+
+      await service(source).keepAsOwn(space.id);
+
+      final IncomeRecurrenceRule rule = await source
+          .select(source.incomeRecurrenceRules)
+          .getSingle();
+      final Income income = await source.select(source.incomes).getSingle();
+      expect(rule.id, isNot(salary.id));
+      expect(income.id, SyncedRepository.incomeSlotId(rule.id, '2026-10'));
+    });
   });
 
   group('a cloud Space', () {

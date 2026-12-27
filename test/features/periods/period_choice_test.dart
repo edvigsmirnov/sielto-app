@@ -78,12 +78,12 @@ void main() {
 
     test('a date before the first anchor lands in nothing', () async {
       final PeriodPair pair = periodsAround(await periods(), d('2026-01-01'));
-      expect(pair.isEmpty, isTrue);
+      expect((pair.current, pair.next), (null, null));
     });
 
     test('a date past the last cycle lands in nothing', () async {
       final PeriodPair pair = periodsAround(await periods(), d('2026-09-01'));
-      expect(pair.isEmpty, isTrue);
+      expect((pair.current, pair.next), (null, null));
     });
 
     test('the continuous period is not a candidate', () async {
@@ -173,6 +173,27 @@ void main() {
       );
       expect(periodIsAmbiguousOn(all, d('2026-05-30')), isTrue);
     });
+
+    for (final (String date, bool isAmbiguous) in <(String, bool)>[
+      ('2026-05-28', false),
+      ('2026-05-29', true),
+      ('2026-06-01', true),
+      ('2026-06-02', false),
+    ]) {
+      test('$date, at an end of the window, is '
+          '${isAmbiguous ? 'ambiguous' : 'not'}', () async {
+        await withWindow(
+          '2026-06-01',
+          '2026-06-30',
+          '2026-05-29',
+          '2026-06-01',
+        );
+        final List<BudgetPeriod> all = await repos.periods.incomeDrivenIn(
+          space.id,
+        );
+        expect(periodIsAmbiguousOn(all, d(date)), isAmbiguous);
+      });
+    }
 
     test('a date outside every window is not', () async {
       await withWindow('2026-06-01', '2026-06-30', '2026-05-29', '2026-06-01');

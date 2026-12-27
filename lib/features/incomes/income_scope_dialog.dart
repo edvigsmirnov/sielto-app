@@ -7,7 +7,7 @@ enum IncomeScope {
   /// This occurrence only; the rule stays.
   thisOne,
 
-  /// The rule and every unreceived occurrence.
+  /// The rule and every unreceived occurrence from this one on.
   allFuture,
 
   cancelled,

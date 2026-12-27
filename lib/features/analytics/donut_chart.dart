@@ -52,22 +52,19 @@ class DonutChart extends StatelessWidget {
           thickness: _thickness,
         ),
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                centre,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleSmall,
+          child: SizedBox(
+            // The opening of the ring.
+            width: size * (1 - _thickness),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(centre, maxLines: 1, style: text.titleSmall),
+                  Text(caption, maxLines: 1, style: text.labelSmall),
+                ],
               ),
-              Text(
-                caption,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.labelSmall,
-              ),
-            ],
+            ),
           ),
         ),
       ),

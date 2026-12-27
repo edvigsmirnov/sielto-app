@@ -134,6 +134,32 @@ void main() {
     },
   );
 
+  test('a stopped upgrade starts over and finishes', () async {
+    final InitializedSchema schema = await verifier.schemaAt(5);
+    // The last step meets its column and fails, after the others ran.
+    schema.rawDatabase.execute(
+      'ALTER TABLE spaces ADD COLUMN synced_until INTEGER',
+    );
+    final AppDatabase stopped = AppDatabase(schema.newConnection());
+    await expectLater(
+      stopped.customSelect('SELECT 1').get(),
+      throwsA(
+        isA<Exception>().having(
+          (Exception e) => '$e',
+          'message',
+          contains('synced_until'),
+        ),
+      ),
+    );
+    await stopped.close();
+    expect(schema.rawDatabase.userVersion, 5);
+
+    schema.rawDatabase.execute('ALTER TABLE spaces DROP COLUMN synced_until');
+    final AppDatabase again = AppDatabase(schema.newConnection());
+    addTearDown(again.close);
+    await verifier.migrateAndValidate(again, AppDatabase.currentSchemaVersion);
+  });
+
   test('a fresh database reports the current user_version', () async {
     final AppDatabase db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);

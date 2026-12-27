@@ -9,11 +9,11 @@ import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/members/invite_page.dart';
+import 'package:sielto/features/members/member_actions.dart';
 import 'package:sielto/features/members/member_page.dart';
 import 'package:sielto/features/members/members_data.dart';
 import 'package:sielto/features/members/public_name.dart';
 import 'package:sielto/features/sync/cloud_body.dart';
-import 'package:sielto/features/sync/sync_controller.dart';
 
 /// The people in a cloud Space; the owner manages them.
 class MembersPage extends ConsumerWidget {

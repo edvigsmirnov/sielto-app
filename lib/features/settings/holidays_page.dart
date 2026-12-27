@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/db/repositories/holiday_repository.dart';
 import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/holidays/countries.dart';
@@ -19,7 +18,9 @@ import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/periods/holiday_service.dart';
+import 'package:sielto/features/periods/non_working_days.dart';
 
 /// Settings → Weekends and holidays: the country's public holidays, read-only,
 /// and the user's own days.
@@ -28,7 +29,13 @@ class HolidaysPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String? country = ref.watch(defaultCountryProvider);
+    final HolidayPlace place = ref.watch(holidayPlaceProvider);
+    final String? country = place.country;
+    final bool shared = ref.watch(
+      currentSpaceProvider.select(
+        (Space? s) => s?.storageMode == StorageMode.cloud,
+      ),
+    );
     final bool offline = ref.watch(offlineModeProvider);
     final bool? consent = ref.watch(holidayConsentProvider);
 
@@ -45,7 +52,7 @@ class HolidaysPage extends ConsumerWidget {
           LinkTile(
             icon: Icons.public,
             title: _countryLabel(ref, country, context.locale.languageCode),
-            subtitle: tr('holidays.countryHint'),
+            subtitle: shared ? tr('holidays.countryShared') : null,
             onTap: () => _pickCountry(context, ref),
           ),
           if (country != null) _RegionTile(country: country),
@@ -73,7 +80,9 @@ class HolidaysPage extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: SageSpace.gutter),
             child: Text(
-              tr('holidays.customWarning'),
+              tr(
+                shared ? 'holidays.customLocalOnly' : 'holidays.customWarning',
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -101,7 +110,7 @@ class HolidaysPage extends ConsumerWidget {
   }
 
   Future<void> _pickCountry(BuildContext context, WidgetRef ref) async {
-    final String? previous = ref.read(defaultCountryProvider);
+    final HolidayPlace previous = ref.read(holidayPlaceProvider);
     final (String?,)? picked = await showAdaptiveSheet<(String?,)>(
       context,
       dragHandle: true,
@@ -110,10 +119,15 @@ class HolidaysPage extends ConsumerWidget {
     if (picked == null) return;
 
     final String? code = picked.$1;
-    await ref.read(defaultCountryProvider.notifier).set(code);
+    if (code != previous.country) {
+      await ref.read(holidayPlaceProvider.notifier).set((
+        country: code,
+        region: null,
+      ));
+    }
     // The first country choice asks for download consent.
     if (code != null &&
-        previous == null &&
+        previous.country == null &&
         ref.read(holidayConsentProvider) == null &&
         context.mounted) {
       await askHolidayConsent(context, ref);
@@ -153,17 +167,8 @@ Future<void> markNonWorkingDay(
   if (title == null) return;
 
   await ref
-      .read(repositoriesProvider)
-      .customDays
-      .add(
-        date: date,
-        title: title.isEmpty ? null : title,
-        // Same country as the resolved calendar.
-        countryCode:
-            ref.read(currentSpaceProvider)?.countryCode ??
-            ref.read(defaultCountryProvider),
-      );
-  ref.invalidate(periodRefreshProvider);
+      .read(nonWorkingDaysProvider.notifier)
+      .add(date, title: title.isEmpty ? null : title);
 }
 
 /// Empty string: no name. Null: cancelled.
@@ -193,7 +198,7 @@ final _yearHolidaysProvider = FutureProvider.autoDispose
             .read(repositoriesProvider)
             .holidays
             .cached(
-              cacheKey(key.country, ref.watch(holidayRegionProvider)),
+              cacheKey(key.country, ref.watch(holidayPlaceProvider).region),
               key.year,
             ),
         names: await const HolidayBundle().namesFor(
@@ -223,7 +228,7 @@ class _RegionTile extends ConsumerWidget {
         const <HolidayCountry>[];
     if (regions.isEmpty) return const SizedBox.shrink();
 
-    final String? region = ref.watch(holidayRegionProvider);
+    final String? region = ref.watch(holidayPlaceProvider).region;
     String labelOf(String? code) =>
         code == null ? tr('holidays.wholeCountry') : regions.nameOf(code);
 
@@ -243,13 +248,16 @@ class _RegionTile extends ConsumerWidget {
           labelOf: labelOf,
         );
         if (picked == null) return;
-        await ref.read(holidayRegionProvider.notifier).set(picked.$1);
+        await ref.read(holidayPlaceProvider.notifier).set((
+          country: country,
+          region: picked.$1,
+        ));
       },
     );
   }
 }
 
-/// This year's public holidays for the default country.
+/// This year's public holidays of the chosen country.
 class _PublicHolidays extends ConsumerWidget {
   const _PublicHolidays({required this.country});
 
@@ -347,7 +355,7 @@ class _CustomDays extends ConsumerWidget {
               icon: const Icon(Icons.close, size: 20),
               tooltip: tr('common.delete'),
               onPressed: () =>
-                  _delete(context, day, day.title ?? when(day.date)),
+                  _delete(context, ref, day, day.title ?? when(day.date)),
             ),
           ),
       ],
@@ -356,19 +364,13 @@ class _CustomDays extends ConsumerWidget {
 
   Future<void> _delete(
     BuildContext context,
+    WidgetRef ref,
     CustomNonWorkingDay day,
     String shownTitle,
   ) async {
-    // Undo can be tapped after the page has closed.
-    final ProviderContainer container = ProviderScope.containerOf(
-      context,
-      listen: false,
-    );
-    final CustomNonWorkingDayRepository days = container
-        .read(repositoriesProvider)
-        .customDays;
-    await days.remove(day.id);
-    container.invalidate(periodRefreshProvider);
+    // Read first: Undo can be tapped after the page has closed.
+    final NonWorkingDays days = ref.read(nonWorkingDaysProvider.notifier);
+    await days.remove(day);
     if (!context.mounted) return;
     showUndoSnackbar(
       context,
@@ -376,14 +378,7 @@ class _CustomDays extends ConsumerWidget {
         'holidays.dayDeleted',
         namedArgs: <String, String>{'title': shownTitle},
       ),
-      onUndo: () async {
-        await days.add(
-          date: day.date,
-          title: day.title,
-          countryCode: day.countryCode,
-        );
-        container.invalidate(periodRefreshProvider);
-      },
+      onUndo: () => days.restore(day),
     );
   }
 }
@@ -420,18 +415,9 @@ class _CountryPickerState extends ConsumerState<_CountryPicker> {
             .watch(holidayCountriesProvider(context.locale.languageCode))
             .value ??
         const <HolidayCountry>[];
-    final String query = _query.trim().toLowerCase();
-    final List<HolidayCountry> shown = query.isEmpty
-        ? all
-        : all
-              .where(
-                (HolidayCountry c) =>
-                    c.name.toLowerCase().contains(query) ||
-                    c.code.toLowerCase().contains(query),
-              )
-              .toList();
+    final List<HolidayCountry> shown = all.matching(_query);
 
-    final String? chosen = ref.watch(defaultCountryProvider);
+    final String? chosen = ref.watch(holidayPlaceProvider).country;
     final Widget check = Icon(Icons.check, color: context.sage.accentStrong);
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
@@ -450,6 +436,7 @@ class _CountryPickerState extends ConsumerState<_CountryPicker> {
               SheetTitle(tr('holidays.country')),
               const SizedBox(height: SageSpace.md),
               TextField(
+                autofocus: desktopInput,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search, size: 20),
                   hintText: tr('holidays.searchCountry'),

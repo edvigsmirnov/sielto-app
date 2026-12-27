@@ -20,8 +20,8 @@ enum SeriesScope {
 Future<SeriesScope> askSeriesScope(BuildContext context) =>
     _askScope(context, title: tr('series.title'), body: tr('series.body'));
 
-/// Whole series or from this occurrence on. Single-occurrence delete is in the
-/// app bar.
+/// Whole series or from this occurrence on. The form's delete button removes a
+/// single occurrence.
 Future<SeriesScope> askSeriesDeleteScope(BuildContext context) => _askScope(
   context,
   title: tr('series.deleteTitle'),

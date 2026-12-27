@@ -23,6 +23,13 @@ import 'package:uuid/uuid.dart';
 
 import 'live_stack.dart';
 
+class _FixedStopwatch extends Stopwatch {
+  _FixedStopwatch(this.elapsed);
+
+  @override
+  final Duration elapsed;
+}
+
 /// Two devices of one user against the local stack.
 void main() {
   final String? skip = liveSkip(needsSecret: true);
@@ -408,6 +415,192 @@ void main() {
     expect((await row(a)).syncStatus, SyncStatus.synced);
   }, skip: skip);
 
+  /// A clock [behind] the real one.
+  SpaceClock late(Duration behind) => SpaceClock(
+    timezone: 'UTC',
+    now: () => DateTime.now().toUtc().subtract(behind),
+  );
+
+  test(
+    'dates of a closed period the server refuses come back from it',
+    () async {
+      final CalendarDate today = SpaceClock(timezone: 'UTC').today();
+      final CalendarDate start = today.addDays(-60);
+      final BudgetPeriod period =
+          await BudgetPeriodRepository(
+            db: a,
+            clock: SpaceClock(timezone: 'UTC'),
+            userId: userId,
+          ).createIncomeDriven(
+            spaceId: spaceId,
+            startDate: start,
+            endDate: today.addDays(-30),
+            anchorDate: start,
+            generated: true,
+          );
+      await syncA.syncAll();
+      // Changed while the period was open, on a device offline until today.
+      await BudgetPeriodRepository(
+        db: a,
+        clock: late(const Duration(days: 40)),
+        userId: userId,
+      ).updateBoundaries(
+        period.id,
+        startDate: start,
+        endDate: today.addDays(-33),
+        anchorDate: start,
+        windowStart: start,
+        windowEnd: start,
+      );
+
+      await syncA.syncAll();
+
+      final BudgetPeriod kept = await (a.select(
+        a.budgetPeriods,
+      )..where(($BudgetPeriodsTable t) => t.id.equals(period.id))).getSingle();
+      expect(kept.endDate, today.addDays(-30));
+      expect(kept.syncStatus, SyncStatus.synced);
+    },
+    skip: skip,
+  );
+
+  group('an edit from a device with a clock behind', () {
+    Future<void> edit(AppDatabase db, SpaceClock clock, String amount) =>
+        PaymentRepository(
+          db: db,
+          clock: clock,
+          userId: userId,
+        ).update(paymentId, amount: Value<Decimal>(Decimal.parse(amount)));
+    final SpaceClock behind = late(const Duration(minutes: 10));
+
+    test('replaces the edit it was made on', () async {
+      await edit(a, SpaceClock(timezone: 'UTC'), '1300');
+      await syncA.syncAll();
+      await syncB.syncAll();
+
+      await edit(b, behind, '1400');
+      await syncB.syncAll();
+      await syncA.syncAll();
+
+      expect((await payment(a)).amount, Decimal.parse('1400'));
+      expect((await payment(b)).amount, Decimal.parse('1400'));
+    }, skip: skip);
+
+    test('gives way to a later edit it had not seen', () async {
+      await edit(a, SpaceClock(timezone: 'UTC'), '1300');
+      await syncA.syncAll();
+      await edit(b, behind, '1400');
+      // As if the edit on A had arrived long before the last download here.
+      await b.customUpdate(
+        'UPDATE spaces SET synced_until = ?',
+        variables: <Variable<Object>>[
+          Variable<DateTime>(
+            DateTime.now().toUtc().add(const Duration(hours: 1)),
+          ),
+        ],
+      );
+
+      await syncB.syncAll();
+
+      expect((await payment(b)).amount, Decimal.parse('1300'));
+      expect((await payment(b)).syncStatus, SyncStatus.synced);
+    }, skip: skip);
+  });
+
+  test('a slow download is read again from its start', () async {
+    Future<DateTime> until() async =>
+        (await b.select(b.spaces).getSingle()).syncedUntil!;
+    final DateTime before = await until();
+    await PaymentRepository(
+      db: a,
+      clock: SpaceClock(timezone: 'UTC'),
+      userId: userId,
+    ).update(paymentId, amount: Value<Decimal>(Decimal.parse('1300')));
+    await syncA.syncAll();
+    await b.customUpdate(
+      'UPDATE spaces SET synced_until = ?',
+      variables: <Variable<Object>>[
+        Variable<DateTime>(before.subtract(const Duration(hours: 1))),
+      ],
+    );
+
+    await SyncWorker(
+      db: b,
+      client: syncB.client,
+      newStopwatch: () => _FixedStopwatch(const Duration(minutes: 5)),
+    ).syncAll();
+    final DateTime slow = await until();
+    await syncB.syncAll();
+
+    expect((await payment(b)).amount, Decimal.parse('1300'));
+    expect((await until()).difference(slow), const Duration(minutes: 5));
+  }, skip: skip);
+
+  test('an entry with a known id in another Space leaves this one', () async {
+    final String shared =
+        (await SpaceRepository(
+              db: a,
+              clock: SpaceClock(timezone: 'UTC'),
+            ).create(
+              title: 'Shared',
+              spaceType: SpaceType.family,
+              budgetMode: BudgetMode.flow,
+              ownerId: userId,
+              timezone: 'UTC',
+              currencyCode: 'EUR',
+              storageMode: StorageMode.cloud,
+            ))
+            .id;
+    await syncA.syncAll();
+    await syncB.client.from('payments').insert(<String, Object?>{
+      'id': paymentId,
+      'space_id': shared,
+      'title': 'Taken',
+      'amount': '1',
+      'due_date': '2026-10-01',
+      'expense_type': 'variable',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+      'client_edited_at': DateTime.now().toUtc().toIso8601String(),
+    });
+
+    await syncA.syncAll();
+
+    expect((await payment(a)).spaceId, spaceId);
+    expect((await payment(a)).title, 'Rent');
+  }, skip: skip);
+
+  test(
+    'a Space deleted elsewhere after its first upload is archived',
+    () async {
+      final String trip =
+          (await SpaceRepository(
+                db: a,
+                clock: SpaceClock(timezone: 'UTC'),
+              ).create(
+                title: 'Trip',
+                spaceType: SpaceType.personal,
+                budgetMode: BudgetMode.flow,
+                ownerId: userId,
+                timezone: 'UTC',
+                currencyCode: 'EUR',
+                storageMode: StorageMode.cloud,
+              ))
+              .id;
+      await syncA.syncAll();
+      await syncB.client.from('spaces').delete().eq('id', trip);
+
+      await syncA.syncAll();
+
+      final Space space = await (a.select(
+        a.spaces,
+      )..where(($SpacesTable t) => t.id.equals(trip))).getSingle();
+      expect(space.storageMode, StorageMode.local);
+      expect(space.isArchived, isTrue);
+      expect(syncA.vanished, <String>[trip]);
+    },
+    skip: skip,
+  );
+
   test('a Space taken off the server becomes an archive elsewhere', () async {
     await clientA.from('spaces').delete().eq('id', spaceId);
     await a.customUpdate(
@@ -461,6 +654,67 @@ void main() {
     expect(space.manualBalance, Decimal.parse('500'));
   }, skip: skip);
 
+  test('a Space that a newer app has changed is left alone', () async {
+    await clientA
+        .from('spaces')
+        .update(<String, Object?>{
+          'min_schema_version': 999,
+          'client_edited_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', spaceId);
+    await editOffline(a, "amount = '1300'", Duration.zero);
+
+    await syncA.syncAll();
+
+    expect((await payment(a)).syncStatus, SyncStatus.pending);
+    expect(
+      await clientA.from('payments').select('amount').eq('id', paymentId),
+      <Map<String, String>>[
+        <String, String>{'amount': '1200'},
+      ],
+    );
+  }, skip: skip);
+
+  test('an archived Space is synced only after it is open again', () async {
+    final SpaceRepository spaces = SpaceRepository(
+      db: a,
+      clock: SpaceClock(timezone: 'UTC'),
+    );
+    await spaces.setArchived(spaceId, isArchived: true);
+    await editOffline(a, "amount = '1300'", Duration.zero);
+
+    await syncA.syncAll();
+    expect((await payment(a)).syncStatus, SyncStatus.pending);
+
+    await spaces.setArchived(spaceId, isArchived: false);
+    await syncA.syncAll();
+    expect((await payment(a)).syncStatus, SyncStatus.synced);
+  }, skip: skip);
+
+  test('a member limit the server refuses does not hold back '
+      'the other changes', () async {
+    await SupabaseClient(liveUrl!, liveSecret!).from('space_members').insert(
+      <String, String>{'space_id': spaceId, 'user_id': const Uuid().v4()},
+    );
+    final SpaceRepository spaces = SpaceRepository(
+      db: a,
+      clock: SpaceClock(timezone: 'UTC'),
+    );
+    await spaces.setTitle(spaceId, 'Flat');
+    await spaces.setMaxMembers(spaceId, 1);
+
+    await syncA.syncAll();
+    expect(
+      await clientA.from('spaces').select('title, max_members'),
+      <Map<String, Object?>>[
+        <String, Object?>{'title': 'Flat', 'max_members': 0},
+      ],
+    );
+
+    await syncA.syncAll();
+    expect((await a.select(a.spaces).getSingle()).maxMembers, 0);
+  }, skip: skip);
+
   group('changes by someone else', () {
     // Device B's edits carry an author this worker does not know.
     late SyncWorker watcher;
@@ -468,6 +722,21 @@ void main() {
       if (skip != null) return;
       watcher = SyncWorker(db: a, client: clientA, userId: const Uuid().v4());
     });
+
+    test('are no news on a device that has just joined', () async {
+      final AppDatabase c = inMemoryDatabase();
+      addTearDown(c.close);
+      final SyncWorker joined = SyncWorker(
+        db: c,
+        client: clientA,
+        userId: const Uuid().v4(),
+      );
+
+      await joined.syncAll();
+
+      expect((await payment(c)).title, 'Rent');
+      expect(joined.changes, isEmpty);
+    }, skip: skip);
 
     test('are reported once, with what changed', () async {
       await editOffline(b, "amount = '900'", Duration.zero);

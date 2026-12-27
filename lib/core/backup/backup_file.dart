@@ -11,10 +11,11 @@ abstract final class BackupFile {
   static const String extension = 'finbackup';
   static const int format = 1;
 
-  static final List<int> _magic = ascii.encode('SIELTOBK');
+  /// The first bytes of every backup.
+  static final List<int> signature = ascii.encode('SIELTOBK');
   static const int _nonceLength = 12;
   static const int _macLength = 16;
-  static final int _headerLength = _magic.length + 1 + Kdf.saltLength;
+  static final int _headerLength = signature.length + 1 + Kdf.saltLength;
 
   static final AesGcm _cipher = AesGcm.with256bits();
 
@@ -23,7 +24,7 @@ abstract final class BackupFile {
     String recoveryKey,
   ) async {
     final Uint8List salt = Kdf.salt();
-    final List<int> header = <int>[..._magic, format, ...salt];
+    final List<int> header = <int>[...signature, format, ...salt];
     final SecretBox box = await _cipher.encrypt(
       gzip.encode(utf8.encode(jsonEncode(contents))),
       secretKey: SecretKey(await Kdf.passphrase(recoveryKey, salt)),
@@ -40,7 +41,7 @@ abstract final class BackupFile {
   /// Checks the signature without a key.
   static bool looksLikeBackup(Uint8List bytes) =>
       bytes.length > _headerLength + _nonceLength + _macLength &&
-      _startsWithMagic(bytes);
+      _startsWithSignature(bytes);
 
   /// Throws [BackupFileException].
   static Future<Map<String, Object?>> open(
@@ -50,11 +51,11 @@ abstract final class BackupFile {
     if (!looksLikeBackup(bytes)) {
       throw const BackupFileException(BackupFileProblem.notABackup);
     }
-    if (bytes[_magic.length] > format) {
+    if (bytes[signature.length] > format) {
       throw const BackupFileException(BackupFileProblem.tooNew);
     }
     final Uint8List header = bytes.sublist(0, _headerLength);
-    final Uint8List salt = header.sublist(_magic.length + 1);
+    final Uint8List salt = header.sublist(signature.length + 1);
     final int nonceEnd = _headerLength + _nonceLength;
     final int cipherEnd = bytes.length - _macLength;
     final List<int> clear;
@@ -74,9 +75,9 @@ abstract final class BackupFile {
     return jsonDecode(utf8.decode(gzip.decode(clear))) as Map<String, Object?>;
   }
 
-  static bool _startsWithMagic(Uint8List bytes) {
-    for (int i = 0; i < _magic.length; i++) {
-      if (bytes[i] != _magic[i]) return false;
+  static bool _startsWithSignature(Uint8List bytes) {
+    for (int i = 0; i < signature.length; i++) {
+      if (bytes[i] != signature[i]) return false;
     }
     return true;
   }

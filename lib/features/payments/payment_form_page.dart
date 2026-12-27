@@ -1,5 +1,4 @@
 import 'package:decimal/decimal.dart';
-import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,15 +15,15 @@ import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
-import 'package:sielto/domain/ledger/ledger_entry.dart';
-import 'package:sielto/domain/ledger/ledger_walker.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
-import 'package:sielto/features/feed/feed_menu.dart';
 import 'package:sielto/features/feed/feed_model.dart';
+import 'package:sielto/features/feed/record_menu.dart';
 import 'package:sielto/features/feed/record_writes.dart';
 import 'package:sielto/features/payments/category_picker.dart';
+import 'package:sielto/features/payments/entry_form.dart';
+import 'package:sielto/features/payments/payment_preview.dart';
 import 'package:sielto/features/payments/recurrence.dart';
 import 'package:sielto/features/payments/series_scope_dialog.dart';
 import 'package:sielto/features/payments/title_field.dart';
@@ -49,6 +48,20 @@ Future<void> openPaymentForm(
         PaymentFormPage(paymentId: paymentId, initialDate: date, draft: draft),
   ),
 );
+
+/// An empty form on the day before or after [payment], or an unsaved copy.
+Future<void> openPaymentBeside(
+  BuildContext context,
+  Payment payment,
+  RecordAction action,
+) {
+  final CalendarDate date = payment.dueDate.addDays(action.dayShift);
+  return openPaymentForm(
+    context,
+    date: date,
+    draft: action.isCopy ? PaymentDraft.from(payment, date) : null,
+  );
+}
 
 /// Prefilled unsaved record, from "duplicate before/after".
 @immutable
@@ -96,7 +109,8 @@ class PaymentFormPage extends ConsumerStatefulWidget {
   ConsumerState<PaymentFormPage> createState() => _PaymentFormPageState();
 }
 
-class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
+class _PaymentFormPageState extends ConsumerState<PaymentFormPage>
+    with EntryForm<PaymentFormPage> {
   final TextEditingController _title = TextEditingController();
   final TextEditingController _amount = TextEditingController();
   final TextEditingController _notes = TextEditingController();
@@ -138,9 +152,8 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
     _occurrences,
     _periodChoice,
   ].join('|');
-  bool _saving = false;
 
-  /// Frozen: only the category and an appended note are editable.
+  /// Frozen: only the title, the category and an appended note are editable.
   FreezeState _freeze = FreezeState.open;
 
   bool get _isFrozen => _freeze == FreezeState.frozen;
@@ -160,12 +173,7 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
   @override
   void initState() {
     super.initState();
-    for (final TextEditingController c in <TextEditingController>[
-      _title,
-      _amount,
-    ]) {
-      c.addListener(() => setState(() {}));
-    }
+    redrawOnChange(<TextEditingController>[_title, _amount]);
     _load();
   }
 
@@ -223,7 +231,7 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
       _categoryId = draft.categoryId;
     }
 
-    _date ??= widget.initialDate ?? _todayWithin();
+    _date ??= widget.initialDate ?? todayWithinDeadline;
     _pristine = _fingerprint;
     if (mounted) setState(() => _loaded = true);
   }
@@ -232,7 +240,17 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
 
   /// Trimmed title and a non-negative amount. Zero is a dated to-do.
   bool get _isValid =>
-      _title.text.trim().isNotEmpty && _parsedAmount != null && !_saving;
+      _title.text.trim().isNotEmpty && _parsedAmount != null && !isSaving;
+
+  bool get _repeats => _isRecurring && _existing == null;
+
+  /// Oldest first; one date unless the expense repeats.
+  List<CalendarDate> get _dates => _repeats
+      ? recurrenceDates(start: _date!, interval: _interval, count: _occurrences)
+      : <CalendarDate>[_date!];
+
+  int _paidCountOf(List<CalendarDate> dates) =>
+      !_isPaid ? 0 : (_repeats && _paidAll ? dates.length : 1);
 
   /// Dates outside this range warn but do not block.
   bool get _dateLooksOdd {
@@ -260,9 +278,9 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
     final CalendarDate? picked = await pickDate(
       context,
       current,
-      last: _hardDeadline,
+      last: hardDeadline,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _date = picked;
       if (!periodIsAmbiguousOn(ref.read(incomePeriodsProvider), picked)) {
@@ -271,106 +289,100 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
     });
   }
 
-  /// Today, or a fixed deadline already passed.
-  CalendarDate _todayWithin() {
-    final CalendarDate today = ref.read(spaceClockProvider).today();
-    final CalendarDate? last = _hardDeadline;
-    return last != null && today.isAfter(last) ? last : today;
-  }
-
-  CalendarDate? get _hardDeadline => ref.read(hardDeadlineProvider);
-
-  Future<void> _save() async {
-    final Decimal? amount = _parsedAmount;
-    final CalendarDate? date = _date;
-    if (amount == null || date == null) return;
-
-    setState(() => _saving = true);
-    try {
-      if (_isFrozen) {
-        await _saveFrozen();
-        return;
-      }
-      final Repositories repos = ref.read(repositoriesProvider);
-      final Space space = ref.read(currentSpaceProvider)!;
-      final String? notes = _notes.text.trim().isEmpty
-          ? null
-          : _notes.text.trim();
-      final Payment? existing = _existing;
+  Future<void> _save() => whileSaving(() async {
+    final Payment? existing = _existing;
+    if (_isFrozen) {
+      await ref
+          .read(repositoriesProvider)
+          .editClosed(
+            FeedRecord.fromPayment(existing!),
+            title: _title.text,
+            addition: _addedNote.text,
+            today: ref.read(spaceClockProvider).today(),
+            categoryId: _categoryId,
+          );
+    } else {
+      final String notes = _notes.text.trim();
       final PaymentFields fields = (
         title: _title.text,
-        amount: amount,
-        dueDate: date,
+        amount: _parsedAmount!,
+        dueDate: _date!,
         expenseType: _type,
         categoryId: _categoryId,
-        notes: notes,
+        notes: notes.isEmpty ? null : notes,
         isPaid: _isPaid,
       );
-
       if (existing == null) {
-        if (_isRecurring) {
-          await repos.payments.createSeries(
-            spaceId: space.id,
-            title: _title.text,
-            amount: amount,
-            dates: recurrenceDates(
-              start: date,
-              interval: _interval,
-              count: _occurrences,
-            ),
-            expenseType: _type,
-            categoryId: _categoryId,
-            notes: notes,
-            paidCount: !_isPaid ? 0 : (_paidAll ? null : 1),
-          );
-        } else {
-          await repos.addPayment(
-            space.id,
-            fields,
-            pin: _periodChoice == PeriodChoice.byDate ? null : _pin,
-          );
-        }
-      } else {
-        final bool movesOrUnpays =
-            date != existing.dueDate || (existing.isPaid && !_isPaid);
-        if (existing.expenseType == ExpenseType.mandatory &&
-            movesOrUnpays &&
-            !await confirmMandatory(
-              context,
-              date != existing.dueDate
-                  ? MandatoryChange.move
-                  : MandatoryChange.unpay,
-            )) {
-          return;
-        }
-        final SeriesScope scope = await _resolveScope(existing, notes);
-        if (scope == SeriesScope.cancelled) return;
-        final String? group = existing.groupRecurringId;
-        StatusScope paidScope = StatusScope.thisOne;
-        if (group != null && _isPaid != existing.isPaid) {
-          if (!mounted) return;
-          paidScope = await askStatusScope(
-            context,
-            titleKey: _isPaid ? 'statusScope.paid' : 'statusScope.notPaid',
-          );
-          if (paidScope == StatusScope.cancelled) return;
-        }
-        await repos.editPayment(
+        await _add(fields);
+      } else if (!await _edit(existing, fields)) {
+        return;
+      }
+    }
+    // The recompute binds the payment to its period.
+    ref.invalidate(periodRefreshProvider);
+    close();
+  });
+
+  Future<void> _add(PaymentFields fields) async {
+    final Repositories repos = ref.read(repositoriesProvider);
+    final String spaceId = ref.read(currentSpaceProvider)!.id;
+    if (!_repeats) {
+      await repos.addPayment(
+        spaceId,
+        fields,
+        pin: _periodChoice == PeriodChoice.byDate ? null : _pin,
+      );
+      return;
+    }
+    final List<CalendarDate> dates = _dates;
+    await repos.payments.createSeries(
+      spaceId: spaceId,
+      title: fields.title,
+      amount: fields.amount,
+      dates: dates,
+      expenseType: fields.expenseType,
+      categoryId: fields.categoryId,
+      notes: fields.notes,
+      paidCount: _paidCountOf(dates),
+    );
+  }
+
+  /// False when a question is dismissed: nothing is saved then.
+  Future<bool> _edit(Payment existing, PaymentFields fields) async {
+    final bool isMoved = fields.dueDate != existing.dueDate;
+    final bool isUnpaid = existing.isPaid && !fields.isPaid;
+    if (existing.expenseType == ExpenseType.mandatory &&
+        (isMoved || isUnpaid) &&
+        !await confirmMandatory(
+          context,
+          isMoved ? MandatoryChange.move : MandatoryChange.unpay,
+        )) {
+      return false;
+    }
+    final SeriesScope scope = await _resolveScope(existing, fields);
+    if (scope == SeriesScope.cancelled || !mounted) return false;
+    StatusScope paidScope = StatusScope.thisOne;
+    if (existing.groupRecurringId != null && fields.isPaid != existing.isPaid) {
+      paidScope = await askStatusScope(
+        context,
+        titleKey: fields.isPaid ? 'statusScope.paid' : 'statusScope.notPaid',
+      );
+      if (paidScope == StatusScope.cancelled || !mounted) return false;
+    }
+    // A period chosen by hand stands beside the date, so it moves with it.
+    final bool keepsPeriod =
+        _periodChoice == _loadedPeriodChoice &&
+        (!isMoved || _periodChoice == PeriodChoice.byDate);
+    await ref
+        .read(repositoriesProvider)
+        .editPayment(
           existing,
           fields,
           scope: scope,
           paidScope: paidScope,
-          pin: _periodChoice == _loadedPeriodChoice ? null : _pin,
+          pin: keepsPeriod ? null : _pin,
         );
-      }
-      // The recompute binds the payment to its period.
-      ref.invalidate(periodRefreshProvider);
-      _close();
-    } on Exception catch (e) {
-      if (!mounted || !sayRefusal(context, e)) rethrow;
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    return true;
   }
 
   /// `byDate` writes the containing period back as `auto`. Null when no period
@@ -384,29 +396,6 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
           ? PeriodAssignment.auto
           : PeriodAssignment.manual,
     );
-  }
-
-  /// A frozen period allows the title, the category and an appended note.
-  Future<void> _saveFrozen() async {
-    final Payment existing = _existing!;
-    final String addition = _addedNote.text.trim();
-    final Repositories repos = ref.read(repositoriesProvider);
-
-    await repos.payments.update(
-      existing.id,
-      title: Value<String>(_title.text),
-      categoryId: Value<String?>(_categoryId),
-      notes: addition.isEmpty
-          ? const Value<String?>.absent()
-          : Value<String?>(
-              FreezeEvaluator.appendNote(
-                existing.notes,
-                addition,
-                ref.read(spaceClockProvider).today(),
-              ),
-            ),
-    );
-    _close();
   }
 
   /// Deletes the whole series or from this occurrence on.
@@ -431,82 +420,84 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
       );
     });
     ref.invalidate(periodRefreshProvider);
-    _close();
+    close();
   }
 
   /// Records in a series ask for the scope.
   /// Date and paid status are the occurrence's own, so changing only those
   /// asks nothing.
-  Future<SeriesScope> _resolveScope(Payment payment, String? notes) async {
+  Future<SeriesScope> _resolveScope(
+    Payment payment,
+    PaymentFields fields,
+  ) async {
     if (payment.groupRecurringId == null) return SeriesScope.thisOne;
     final bool shared =
-        _title.text.trim() != payment.title ||
-        _parsedAmount != payment.amount ||
-        _type != payment.expenseType ||
-        _categoryId != payment.categoryId ||
-        notes != payment.notes;
+        fields.title.trim() != payment.title ||
+        fields.amount != payment.amount ||
+        fields.expenseType != payment.expenseType ||
+        fields.categoryId != payment.categoryId ||
+        fields.notes != payment.notes;
     if (!shared) return SeriesScope.thisOne;
     if (!mounted) return SeriesScope.cancelled;
     return askSeriesScope(context);
   }
 
-  Future<void> _delete() async {
-    final Payment? existing = _existing;
-    if (existing == null) return;
-    if (existing.expenseType == ExpenseType.mandatory &&
-        !await confirmMandatory(context, MandatoryChange.delete)) {
-      return;
-    }
-    await ref.read(repositoriesProvider).payments.softDelete(existing.id);
-    ref.invalidate(periodRefreshProvider);
-    _close();
-  }
-
-  bool _closed = false;
-
-  /// Pops at most once.
-  void _close() {
-    if (_closed || !mounted) return;
-    _closed = true;
-    Navigator.of(context).pop();
+  Future<void> _showMore(Payment payment) async {
+    final RecordAction? action = await askRecordAction(
+      context,
+      ref,
+      FeedRecord.fromPayment(payment),
+    );
+    if (action == null || !mounted) return;
+    await openPaymentBeside(context, payment, action);
   }
 
   @override
   Widget build(BuildContext context) {
     final Space space = ref.space;
-    final String? id = _existing?.id;
-    if (id != null) {
-      ref.listen(spacePaymentsProvider, (
-        AsyncValue<List<Payment>>? _,
-        AsyncValue<List<Payment>> next,
-      ) {
-        final List<Payment>? rows = next.value;
-        if (rows != null && !rows.any((Payment r) => r.id == id)) _close();
-      });
+    final CalendarDate today = ref.watch(todayProvider);
+    if (_existing?.id case final String id) {
+      closeWhenGone(spacePaymentsProvider, (Payment p) => p.id == id);
     }
+    // Neither belongs to another Space; what was typed stays.
+    ref.listen(currentSpaceIdProvider, (_, _) {
+      if (_existing != null) return;
+      setState(() {
+        _categoryId = null;
+        _periodChoice = PeriodChoice.byDate;
+      });
+    });
     final SageColors sage = context.sage;
     final MoneyFormat money = context.moneyIn(space.currencyCode);
 
+    final Widget title = Text(
+      tr(widget.paymentId == null ? 'payment.add' : 'payment.edit'),
+    );
     if (!_loaded) {
-      return const Scaffold(body: Center(child: LeafLoader()));
+      return Scaffold(
+        appBar: sageAppBar(context, title: title),
+        body: const Center(child: LeafLoader()),
+      );
     }
 
     final bool canDelete = _existing != null && !_isFrozen;
+    void delete() => deleteAndClose(FeedRecord.fromPayment(_existing!));
     final bool wide = isWide(context);
     // On a low screen the preview scrolls with the fields.
     final bool low = isLow(context);
+    final List<CalendarDate> dates = _dates;
     final Widget? preview = _isFrozen
         ? null
         : _LivePreview(
-            amount: _parsedAmount,
-            date: _date,
-            replacingId: _existing?.id,
-            paid: _isPaid,
-            isRecurring: _isRecurring && _existing == null,
-            occurrences: _occurrences,
-            interval: _interval,
+            planned: PlannedPayments(
+              dates: dates,
+              amount: _parsedAmount,
+              paidCount: _paidCountOf(dates),
+              replacing: _existing,
+            ),
             money: money,
-            periodChoice: _periodChoice,
+            // A series is filed by its dates.
+            periodChoice: _repeats ? PeriodChoice.byDate : _periodChoice,
             margin: low
                 ? const EdgeInsets.only(bottom: SageSpace.md)
                 : const EdgeInsets.fromLTRB(
@@ -522,31 +513,25 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
         backgroundColor: sage.surface,
         appBar: sageAppBar(
           context,
-          title: Text(
-            _existing == null ? tr('payment.add') : tr('payment.edit'),
-          ),
+          title: title,
           actions: <Widget>[
             if (_existing case final Payment existing)
               IconButton(
                 icon: const Icon(Icons.more_horiz),
                 tooltip: tr('common.more'),
-                onPressed: () => showRecordMoreMenu(
-                  context,
-                  ref,
-                  record: FeedRecord.fromPayment(existing),
-                ),
+                onPressed: () => _showMore(existing),
               ),
             // No delete in a frozen period.
             if (canDelete && !wide)
               IconButton(
                 icon: const Icon(Icons.delete_outline),
                 tooltip: tr('common.delete'),
-                onPressed: _delete,
+                onPressed: delete,
               ),
           ],
         ),
         bottomNavigationBar: FormActionBar(
-          onDelete: canDelete && wide ? _delete : null,
+          onDelete: canDelete && wide ? delete : null,
           child: FilledButton(
             onPressed: _isValid ? _save : null,
             child: Text(tr('common.save')),
@@ -594,7 +579,7 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
                     LabelledField(
                       label: tr('payment.fieldDate'),
                       child: DateField(
-                        label: context.dates.dayMonth(_date!),
+                        label: context.dates.dayMonth(_date!, reference: today),
                         onTap: _isFrozen ? null : _pickDate,
                         warn: _dateLooksOdd,
                       ),
@@ -708,148 +693,57 @@ class _PaymentFormPageState extends ConsumerState<PaymentFormPage> {
 /// or the draft's income cycle.
 class _LivePreview extends ConsumerWidget {
   const _LivePreview({
-    required this.amount,
-    required this.date,
-    required this.replacingId,
-    required this.paid,
-    required this.isRecurring,
-    required this.occurrences,
-    required this.interval,
+    required this.planned,
     required this.money,
     required this.periodChoice,
     required this.margin,
   });
 
-  final Decimal? amount;
-  final CalendarDate? date;
-  final String? replacingId;
-  final bool paid;
-  final bool isRecurring;
-  final int? occurrences;
-  final RecurrenceInterval interval;
+  final PlannedPayments planned;
   final MoneyFormat money;
-
   final PeriodChoice periodChoice;
-
   final EdgeInsets margin;
-
-  /// The cycle of the draft's date. Null before any cycle exists or beyond the
-  /// materialised periods.
-  PeriodLedger? _ledgerForDraft(WidgetRef ref) {
-    final CalendarDate? draftDate = date;
-    if (draftDate == null) return null;
-
-    final BudgetPeriod? target = periodsAround(
-      ref.watch(incomePeriodsProvider),
-      draftDate,
-    ).forChoice(periodChoice);
-    return target == null ? null : ref.watch(ledgerOfPeriodProvider(target.id));
-  }
-
-  /// "12.08 – 10.09", or null without cycles.
-  String? _periodLabel(WidgetRef ref, BuildContext context) {
-    final CalendarDate? draftDate = date;
-    if (draftDate == null) return null;
-    if (ref.watch(currentSpaceProvider)?.budgetMode !=
-        BudgetMode.incomeDriven) {
-      return null;
-    }
-
-    final BudgetPeriod? target = periodsAround(
-      ref.watch(incomePeriodsProvider),
-      draftDate,
-    ).forChoice(periodChoice);
-    final CalendarDate? end = target?.endDate;
-    if (target == null || end == null) return null;
-
-    return context.dates.range(
-      target.startDate,
-      end,
-      reference: ref.watch(todayProvider),
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final SageColors sage = context.sage;
     final TextTheme text = Theme.of(context).textTheme;
 
-    // A cycle only holds the repeats that fall inside it.
-    bool Function(CalendarDate d) counts = (CalendarDate _) => true;
-    final BudgetMode? mode = ref.watch(currentSpaceProvider)?.budgetMode;
-    final SpaceLedger? ledger = switch (mode) {
-      // The cycle of the draft's date, not the one on screen.
-      BudgetMode.incomeDriven => _ledgerForDraft(ref),
+    final Space? space = ref.watch(currentSpaceProvider);
+    // The period the draft is filed under, not the one on screen.
+    final BudgetPeriod? period = space?.budgetMode == BudgetMode.incomeDriven
+        ? periodsAround(
+            ref.watch(incomePeriodsProvider),
+            planned.dates.first,
+          ).forChoice(periodChoice)
+        : null;
+    final SpaceLedger? ledger = switch (space?.budgetMode) {
+      BudgetMode.incomeDriven =>
+        period == null ? null : ref.watch(ledgerOfPeriodProvider(period.id)),
       BudgetMode.budget => ref.watch(budgetLedgerProvider).value,
       _ => ref.watch(flowLedgerProvider).value,
     };
-    if (ledger == null) return const SizedBox.shrink();
-    if (ledger is PeriodLedger) {
-      final CalendarDate start = ledger.period.startDate;
-      final CalendarDate? end = ledger.period.endDate;
-      counts = (CalendarDate d) =>
-          d == date || (!d.isBefore(start) && (end == null || !d.isAfter(end)));
-    }
-    // Paid by the balance day, it is already in the balance.
-    final CalendarDate? setOn = ref.watch(currentSpaceProvider)?.balanceSetOn;
-    if (ledger is FlowLedger && paid && setOn != null) {
-      counts = (CalendarDate d) => d.isAfter(setOn);
-    }
-    // A Budget Space without a fund only counts what it spends.
-    final bool spentOnly = ledger is BudgetLedger && !ledger.hasFund;
-    final String label = ledger is BudgetLedger
-        ? tr(spentOnly ? 'budget.spent' : 'budget.remaining')
-        : tr('dashboard.freeMoney');
-    final Decimal? available = ledger.available;
-    final List<LedgerEntry> existing = ledger.entries;
+    final PaymentPreview? preview = ledger == null
+        ? null
+        : previewOf(planned, ledger, balanceSet: space?.balanceSet);
     // No preview when the salary has no amount.
-    if (available == null) return const SizedBox.shrink();
+    if (preview == null) return const SizedBox.shrink();
 
-    final Decimal? draftAmount = amount;
-    final CalendarDate? draftDate = date;
-
-    final List<LedgerEntry> draft = <LedgerEntry>[
-      if (draftAmount != null && draftDate != null)
-        for (final CalendarDate d
-            in isRecurring
-                ? recurrenceDates(
-                    start: draftDate,
-                    interval: interval,
-                    count: occurrences,
-                  )
-                : <CalendarDate>[draftDate])
-          if (counts(d))
-            LedgerEntry(
-              id: 'draft:${d.toIso()}',
-              date: d,
-              amount: draftAmount,
-              isIncome: false,
-              // Last within its day.
-              sortOrder: 1 << 30,
-            ),
-    ];
-
-    final LedgerRun before = previewRun(
-      available: available,
-      entries: existing,
-      draft: const <LedgerEntry>[],
-    );
-    final LedgerRun after = previewRun(
-      available: available,
-      entries: existing,
-      draft: draft,
-      replacingId: replacingId,
-    );
-
-    // Budget entries are all expenses.
-    Decimal spent(LedgerRun run) => run.available - run.finalBalance;
-    // An overspend is a negative figure.
-    Decimal? shown(LedgerRun run) {
-      if (spentOnly) return spent(run);
-      if (run.freeCash case final Decimal free) return free;
-      return run.finalBalance < Decimal.zero ? run.finalBalance : null;
-    }
-
+    final String label = switch (ledger) {
+      BudgetLedger() => tr(
+        preview.isSpent ? 'budget.spent' : 'budget.remaining',
+      ),
+      _ => tr('dashboard.freeMoney'),
+    };
+    final String? periodLabel = switch (period) {
+      BudgetPeriod(:final CalendarDate startDate, endDate: final end?) =>
+        context.dates.range(
+          startDate,
+          end,
+          reference: ref.watch(todayProvider),
+        ),
+      _ => null,
+    };
     String figure(Decimal? value) {
       if (value == null) return tr('dashboard.notCovered');
       return value < Decimal.zero
@@ -857,16 +751,8 @@ class _LivePreview extends ConsumerWidget {
           : money.format(value);
     }
 
-    // What this form changes; zero while editing leaves it as it was.
-    final Decimal change = after.finalBalance - before.finalBalance;
-    final Decimal? beforeFree = shown(before);
-    final Decimal? afterFree = shown(after);
-    final Color afterColor =
-        afterFree == null || (!spentOnly && afterFree < Decimal.zero)
-        ? sage.danger
-        : sage.ink;
-
-    final String? periodLabel = _periodLabel(ref, context);
+    final Decimal change = preview.change;
+    final int count = planned.dates.length;
 
     return Container(
       width: double.infinity,
@@ -890,7 +776,7 @@ class _LivePreview extends ConsumerWidget {
             runSpacing: SageSpace.xs,
             children: <Widget>[
               Text(
-                figure(beforeFree),
+                figure(preview.before),
                 style: text.titleSmall?.copyWith(color: sage.inkSecondary),
               ),
               Padding(
@@ -902,8 +788,10 @@ class _LivePreview extends ConsumerWidget {
                 ),
               ),
               Text(
-                figure(afterFree),
-                style: text.titleMedium?.copyWith(color: afterColor),
+                figure(preview.after),
+                style: text.titleMedium?.copyWith(
+                  color: preview.isShort ? sage.danger : sage.ink,
+                ),
               ),
               if (change != Decimal.zero) ...<Widget>[
                 const SizedBox(width: SageSpace.sm),
@@ -917,17 +805,16 @@ class _LivePreview extends ConsumerWidget {
               ],
             ],
           ),
-          if (isRecurring && draft.length > 1) ...<Widget>[
+          if (planned.amount case final Decimal amount
+              when count > 1) ...<Widget>[
             const SizedBox(height: SageSpace.xs),
             Text(
               tr(
                 'payment.recurringPreview',
                 namedArgs: <String, String>{
-                  'now': money.format(draftAmount!),
-                  'total': money.format(
-                    draftAmount * Decimal.fromInt(draft.length),
-                  ),
-                  'count': '${draft.length}',
+                  'now': money.format(amount),
+                  'total': money.format(amount * Decimal.fromInt(count)),
+                  'count': '$count',
                 },
               ),
               textAlign: TextAlign.center,

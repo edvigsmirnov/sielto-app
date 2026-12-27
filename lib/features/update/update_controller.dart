@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pub_semver/pub_semver.dart';
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/network/timed_client.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
@@ -106,7 +107,8 @@ class UpdateController extends Notifier<UpdateState> {
         lastCheck: now,
         dismissed: state.dismissed,
       );
-    } on Exception {
+    } on Exception catch (e) {
+      logFailure('check for updates', e);
       state = state.copyWith(checking: false, failed: true);
     } on TypeError {
       state = state.copyWith(checking: false, failed: true);
@@ -192,7 +194,8 @@ class UpdateDownloadController extends Notifier<double?> {
       await const MethodChannel('sielto/window')
           .invokeMethod<void>('installApk', file.path);
       return true;
-    } on Exception {
+    } on Exception catch (e) {
+      logFailure('download the update', e);
       return false;
     } finally {
       client.close();

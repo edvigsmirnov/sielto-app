@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,21 +12,12 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:supabase/supabase.dart';
 import 'package:uuid/uuid.dart';
 
+import 'live_stack.dart';
+
 /// Entries older than the server keeps, on two devices of one user. Runs
 /// against `npx supabase start`, as sync_worker_test does.
 void main() {
-  final String? url = Platform.environment['SIELTO_SUPABASE_TEST_URL'];
-  final String? key = Platform.environment['SIELTO_SUPABASE_TEST_KEY'];
-  final String? secret = Platform.environment['SIELTO_SUPABASE_TEST_SECRET'];
-  final String? skip = url == null || key == null || secret == null
-      ? 'no local Supabase configured'
-      : null;
-
-  SupabaseClient client() => SupabaseClient(
-    url!,
-    key!,
-    authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
-  );
+  final String? skip = liveSkip(needsSecret: true);
 
   late AppDatabase a;
   late AppDatabase b;
@@ -58,16 +47,16 @@ void main() {
     if (skip != null) return;
     a = inMemoryDatabase();
     b = inMemoryDatabase();
-    admin = SupabaseClient(url!, secret!);
+    admin = SupabaseClient(liveUrl!, liveSecret!);
     final String userId = const Uuid().v4();
-    final SupabaseClient clientA = client();
+    final SupabaseClient clientA = liveClient();
     final CloudIdentity identity = CloudIdentity(
       db: a,
       client: clientA,
       userId: userId,
     );
     await identity.ensure();
-    final SupabaseClient clientB = client();
+    final SupabaseClient clientB = liveClient();
     await clientB.auth.signInAnonymously();
     await admin.from('user_devices').insert(<String, String>{
       'auth_uid': clientB.auth.currentUser!.id,

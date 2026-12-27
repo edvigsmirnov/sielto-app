@@ -110,3 +110,31 @@ Future<T?> showAdaptiveSheet<T>(
         showDragHandle: dragHandle,
         builder: builder,
       );
+
+/// Text to read in a popover when wide, in a padded bottom sheet that scrolls
+/// otherwise. [sheetColor] replaces the ground of the sheet.
+Future<void> showExplanation(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  double width = 360,
+  Color? sheetColor,
+}) => isWide(context)
+    ? showPopover<void>(context, builder: builder, width: width)
+    : showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        backgroundColor: sheetColor,
+        builder: (BuildContext sheet) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              SageSpace.gutter,
+              0,
+              SageSpace.gutter,
+              SageSpace.lg,
+            ),
+            child: builder(sheet),
+          ),
+        ),
+      );

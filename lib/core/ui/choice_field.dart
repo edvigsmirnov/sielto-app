@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sielto/core/format/currencies.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/form_fields.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 
@@ -25,7 +28,8 @@ class ChoiceField<T> extends StatelessWidget {
   final String title;
   final ValueChanged<T> onChanged;
 
-  /// Lays short options out in a grid of this many columns.
+  /// Lays short options out in a grid of this many columns, or of fewer where
+  /// they would be too narrow to tap.
   final int? columns;
 
   /// Null shows no search field over the options.
@@ -143,6 +147,7 @@ class _SearchSheetState<T> extends State<_SearchSheet<T>> {
                     SheetTitle(widget.title),
                     const SizedBox(height: SageSpace.md),
                     TextField(
+                      autofocus: desktopInput,
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.search, size: 20),
                         hintText: widget.search.hint,
@@ -213,6 +218,13 @@ class _ChoiceSheet<T> extends StatelessWidget {
   final String Function(T) labelOf;
   final int? columns;
 
+  static const double _gridGap = SageSpace.xs;
+
+  /// As many columns as leave each cell large enough to tap.
+  static int _columnsIn(double width) =>
+      (width - 2 * SageSpace.gutter + _gridGap) ~/
+      (kMinInteractiveDimension + _gridGap);
+
   @override
   Widget build(BuildContext context) => SafeArea(
     child: Padding(
@@ -242,22 +254,29 @@ class _ChoiceSheet<T> extends StatelessWidget {
                           labelOf: labelOf,
                         ),
                   )
-                : GridView.count(
-                    shrinkWrap: true,
-                    crossAxisCount: columns!,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: SageSpace.gutter,
-                    ),
-                    mainAxisSpacing: SageSpace.xs,
-                    crossAxisSpacing: SageSpace.xs,
-                    children: <Widget>[
-                      for (final T option in options)
-                        _GridCell(
-                          label: labelOf(option),
-                          selected: option == value,
-                          onTap: () => Navigator.of(context).pop((option,)),
+                : LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints box) =>
+                        GridView.count(
+                          shrinkWrap: true,
+                          crossAxisCount: math.min(
+                            columns!,
+                            _columnsIn(box.maxWidth),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: SageSpace.gutter,
+                          ),
+                          mainAxisSpacing: _gridGap,
+                          crossAxisSpacing: _gridGap,
+                          children: <Widget>[
+                            for (final T option in options)
+                              _GridCell(
+                                label: labelOf(option),
+                                selected: option == value,
+                                onTap: () =>
+                                    Navigator.of(context).pop((option,)),
+                              ),
+                          ],
                         ),
-                    ],
                   ),
           ),
         ],

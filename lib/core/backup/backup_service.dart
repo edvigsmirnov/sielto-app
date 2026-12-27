@@ -36,6 +36,12 @@ class BackupContents {
     for (final Map<String, Object?> row in rows('spaces'))
       (id: row['id']! as String, title: row['title']! as String),
   ];
+
+  /// Whether the Space was in the cloud. It comes back as a local, archived one.
+  bool wasCloud(String spaceId) => rows('spaces').any(
+    (Map<String, Object?> row) =>
+        row['id'] == spaceId && row['storage_mode'] == 'cloud',
+  );
 }
 
 /// Every Space-owned table, parents first.
@@ -107,7 +113,8 @@ class BackupService {
   }
 
   /// A Space in [conflicts] without an allowed choice in [choices] is skipped.
-  /// Never merges. [copyTitle] names a Space imported as a copy.
+  /// Never merges. The days off come back only together with a Space.
+  /// [copyTitle] names a Space imported as a copy.
   Future<void> restore(
     BackupContents backup,
     Map<String, RestoreChoice> choices, {
@@ -115,6 +122,7 @@ class BackupService {
   }) async {
     final Map<String, List<RestoreChoice>> existing = await conflicts(backup);
     await db.transaction(() async {
+      bool restoredAny = false;
       for (final ({String id, String title}) space in backup.spaces) {
         final List<RestoreChoice>? allowed = existing[space.id];
         final RestoreChoice? choice = choices[space.id];
@@ -132,7 +140,9 @@ class BackupService {
               ? copyTitle
               : null,
         );
+        restoredAny = true;
       }
+      if (!restoredAny) return;
       final CustomNonWorkingDayRepository days = CustomNonWorkingDayRepository(
         db: db,
         clock: clock,

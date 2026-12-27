@@ -10,7 +10,7 @@ import 'package:sielto/features/calendar/calendar_cell.dart';
 import 'package:sielto/features/calendar/calendar_scope.dart';
 import 'package:sielto/features/calendar/day_marks.dart';
 
-/// Month grid of sums. Tap opens the Day view; long-press opens the menu.
+/// Month grid of sums. A tap chooses the day; a long press opens the menu.
 /// Six rows fill the height.
 class MonthView extends StatelessWidget {
   const MonthView({
@@ -44,6 +44,9 @@ class MonthView extends StatelessWidget {
   /// Narrower cells show one figure a day: income less spending.
   static const double _netBelow = 72;
 
+  /// Whether days of a grid this [width] show one figure, their balance.
+  static bool showsBalance(double width) => width / 7 < _netBelow;
+
   @override
   Widget build(BuildContext context) {
     final CalendarDate first = rangeOf(CalendarView.month, month).from;
@@ -57,7 +60,7 @@ class MonthView extends StatelessWidget {
           ],
           money: money,
           width: constraints.maxWidth / 7 - _gap - 2 * _cellInset,
-          net: constraints.maxWidth / 7 < _netBelow,
+          net: showsBalance(constraints.maxWidth),
         );
         return Column(
           children: <Widget>[
@@ -178,9 +181,13 @@ class _Figures {
   /// One figure a day, the balance of the day.
   final bool net;
 
-  /// Colour tells spending from income; [sign] does where colour is lost.
-  String format(Decimal amount, {bool? sign}) =>
-      (sign == null ? '' : (sign ? '+' : '−')) +
+  /// Income has a plus. Spending has a minus only where [minus] asks for it.
+  String format(Decimal amount, {required bool isGain, bool minus = false}) =>
+      (isGain
+          ? '+'
+          : minus
+          ? '−'
+          : '') +
       (shortened.contains(amount)
           ? money.bareCompact(amount)
           : money.bare(amount));
@@ -212,13 +219,14 @@ class _WeekdayHeader extends StatelessWidget {
       children: <Widget>[
         for (int i = 0; i < 7; i++)
           Expanded(
-            child: Text(
-              dates.weekdayShort(first.addDays(i)).toUpperCase(),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: i >= 5 ? sage.warning : sage.inkLabel),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                dates.weekdayShort(first.addDays(i)).toUpperCase(),
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: i >= 5 ? sage.warning : sage.inkLabel),
+              ),
             ),
           ),
       ],
@@ -257,7 +265,8 @@ class _DayCell extends StatelessWidget {
     return _CellFigure(
       text: figures.format(
         net.abs(),
-        sign: isToday && net != Decimal.zero ? gain : null,
+        isGain: gain,
+        minus: isToday && net < Decimal.zero,
       ),
       size: figures.size,
       color: isToday
@@ -292,47 +301,61 @@ class _DayCell extends StatelessWidget {
         child: SizedBox.expand(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(
-                  date.day.toString(),
-                  style: text.labelMedium?.copyWith(
-                    fontSize: desktopInput ? 15 : null,
-                    color: ink,
-                    fontWeight: isSelected || isToday
-                        ? FontWeight.w700
-                        : FontWeight.w600,
-                  ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: CellDecoration.textGroundOf(
+                  sage,
+                  mark,
+                  isToday: isToday,
+                  dimmed: isOutsideMonth,
                 ),
-                if (figures.net && day != null && day.hasMoney)
-                  _netFigure(day, sage, ink)
-                else if (day != null && day.expenses > Decimal.zero)
-                  _CellFigure(
-                    text: figures.format(
-                      day.expenses,
-                      sign: isToday ? false : null,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      date.day.toString(),
+                      style: text.labelMedium?.copyWith(
+                        fontSize: desktopInput ? 15 : null,
+                        color: ink,
+                        fontWeight: isSelected || isToday
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                      ),
                     ),
-                    size: figures.size,
-                    color: isToday ? ink : sage.danger,
-                  ),
-                if (!figures.net && day != null && day.income > Decimal.zero)
-                  _CellFigure(
-                    text: figures.format(
-                      day.income,
-                      sign: isToday ? true : null,
-                    ),
-                    size: figures.size,
-                    color: isToday ? ink : sage.accentStrong,
-                  ),
-                // A dot for a day with only an income without amount.
-                if (day != null && !day.hasMoney)
-                  _CellFigure(
-                    text: '·',
-                    size: figures.size,
-                    color: isToday ? ink : sage.inkLabel,
-                  ),
-              ],
+                    if (figures.net && day != null && day.hasMoney)
+                      _netFigure(day, sage, ink)
+                    else if (day != null && day.expenses > Decimal.zero)
+                      _CellFigure(
+                        text: figures.format(
+                          day.expenses,
+                          isGain: false,
+                          minus: isToday,
+                        ),
+                        size: figures.size,
+                        color: isToday ? ink : sage.danger,
+                      ),
+                    if (!figures.net &&
+                        day != null &&
+                        day.income > Decimal.zero)
+                      _CellFigure(
+                        text: figures.format(day.income, isGain: true),
+                        size: figures.size,
+                        color: isToday ? ink : sage.accentStrong,
+                      ),
+                    // A dot for a day with only an income without amount.
+                    if (day != null && !day.hasMoney)
+                      _CellFigure(
+                        text: '·',
+                        size: figures.size,
+                        color: isToday ? ink : sage.inkLabel,
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

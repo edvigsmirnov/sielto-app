@@ -42,13 +42,16 @@ class SpaceAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         border: highlighted ? Border.all(color: sage.ink, width: 2) : null,
       ),
-      child: Text(
-        initial,
-        style:
-            (size >= 48
-                    ? Theme.of(context).textTheme.titleMedium
-                    : Theme.of(context).textTheme.titleSmall)
-                ?.copyWith(color: SageBrand.avatarInk),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          initial,
+          style:
+              (size >= 48
+                      ? Theme.of(context).textTheme.titleMedium
+                      : Theme.of(context).textTheme.titleSmall)
+                  ?.copyWith(color: SageBrand.avatarInk),
+        ),
       ),
     );
   }

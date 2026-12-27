@@ -27,8 +27,10 @@ class MainFigure extends StatelessWidget {
     required this.label,
     required this.what,
     required this.startLabel,
+    required this.shortAdvice,
     this.spendLabel,
     this.subtitle,
+    this.endsOn,
     this.onTap,
     super.key,
   });
@@ -45,6 +47,12 @@ class MainFigure extends StatelessWidget {
   /// Names the start and the spending in the worked sum.
   final String startLabel;
   final String? spendLabel;
+
+  /// What helps when an expense due today is not covered.
+  final String shortAdvice;
+
+  /// Last day of the period shown; null while it is open-ended.
+  final CalendarDate? endsOn;
 
   /// Line under the figure, e.g. Flow's average daily spend.
   final String? subtitle;
@@ -67,7 +75,8 @@ class MainFigure extends StatelessWidget {
         : dates.dayMonth(lastDay, reference: today);
     final bool runsOut = short && lastDay != null;
     // An expense due today that the money cannot cover.
-    final bool shortToday = runsOut && lastDay.isBefore(today);
+    final bool isOver = endsOn?.isBefore(today) ?? false;
+    final bool shortToday = runsOut && !isOver && lastDay.isBefore(today);
 
     final FigureInfo info = FigureInfo(
       topic: HelpTopic.figures,
@@ -87,8 +96,8 @@ class MainFigure extends StatelessWidget {
       sum: runSum(run, money, startLabel: startLabel, spendLabel: spendLabel),
       note: coverage == null ? null : tr('info.dot.${coverage.name}'),
       advice: shortToday
-          ? tr('info.shortTodayAdvice')
-          : runsOut
+          ? shortAdvice
+          : runsOut && !isOver
           ? tr('info.lastsAdvice')
           : null,
     );
@@ -242,7 +251,7 @@ class SpentFigure extends StatelessWidget {
 /// What is left after the mandatory payments alone.
 class CascadeCard extends StatelessWidget {
   const CascadeCard({
-    required this.available,
+    required this.bills,
     required this.baseRemainder,
     required this.baseCoverage,
     required this.money,
@@ -250,8 +259,9 @@ class CascadeCard extends StatelessWidget {
     super.key,
   });
 
-  /// Starting sum; the bar shows the remainder as its share.
-  final Decimal available;
+  /// The walk over the mandatory payments; the bar shows the remainder as a
+  /// share of all its income.
+  final LedgerRun bills;
 
   final Decimal? baseRemainder;
 
@@ -290,7 +300,7 @@ class CascadeCard extends StatelessWidget {
           ),
           const SizedBox(height: SageSpace.sm),
           _RemainderBar(
-            available: available,
+            available: bills.available + bills.incoming,
             remainder: remainder,
             coverage: baseCoverage,
           ),

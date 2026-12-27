@@ -3,7 +3,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
-import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/ledger/ledger_walker.dart';
@@ -123,29 +122,11 @@ class TitledInfoButton extends StatelessWidget {
 }
 
 /// Opens at [origin] in a wide window, from the bottom on a phone.
-Future<void> showInfo(BuildContext origin, FigureInfo info) => isWide(origin)
-    ? showPopover<void>(
-        origin,
-        builder: (BuildContext _) => _InfoBody(info, origin: origin),
-      )
-    : showModalBottomSheet<void>(
-        context: origin,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: true,
-        backgroundColor: origin.sage.card,
-        builder: (BuildContext _) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              SageSpace.gutter,
-              0,
-              SageSpace.gutter,
-              SageSpace.lg,
-            ),
-            child: _InfoBody(info, origin: origin),
-          ),
-        ),
-      );
+Future<void> showInfo(BuildContext origin, FigureInfo info) => showExplanation(
+  origin,
+  sheetColor: origin.sage.card,
+  builder: (BuildContext _) => _InfoBody(info, origin: origin),
+);
 
 class _InfoBody extends StatelessWidget {
   const _InfoBody(this.info, {required this.origin});

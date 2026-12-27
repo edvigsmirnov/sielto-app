@@ -1,10 +1,11 @@
 import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/db/deadline_guard.dart';
 import 'package:sielto/core/db/repositories/category_repository.dart';
+import 'package:sielto/core/db/repositories/deadline_guard.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/schedule/working_days.dart';
@@ -232,6 +233,44 @@ void main() {
       expect(
         (await repos.incomeRules.inSpace(space.id)).single.amount,
         Decimal.fromInt(1300),
+      );
+    });
+
+    test('marked as received, passes over a date without an amount', () async {
+      await service.addRegularIncome(
+        space,
+        title: 'Salary',
+        amount: Decimal.fromInt(1000),
+        schedule: const FixedDateSchedule(15),
+        isAnchor: true,
+        today: today,
+      );
+      await service.refresh(space, today);
+      Future<List<Income>> firstFour() async =>
+          ((await repos.incomes.inSpace(space.id))..sort(
+                (Income a, Income b) =>
+                    a.expectedDate.compareTo(b.expectedDate),
+              ))
+              .take(4)
+              .toList();
+      final List<Income> before = await firstFour();
+      await repos.incomes.update(
+        before[2].id,
+        amount: const Value<Decimal?>(null),
+      );
+
+      await repos.editIncome(before[1], (
+        title: before[1].title,
+        amount: before[1].amount,
+        expectedDate: before[1].expectedDate,
+        notes: null,
+        isReceived: true,
+        actualDate: null,
+      ), receivedScope: StatusScope.later);
+
+      expect(
+        <bool>[for (final Income i in await firstFour()) i.isPaid],
+        <bool>[false, true, false, true],
       );
     });
   });

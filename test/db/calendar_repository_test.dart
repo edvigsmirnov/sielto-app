@@ -119,10 +119,11 @@ void main() {
     const CalendarDate day = CalendarDate(2026, 8, 12);
     await spend('Rent', '900', day, isPaid: true);
     await spend('Pharmacy', '10', day);
+    await spend('Groceries', '22.50', day);
 
     final DayTotals sums = (await totals(day, day))[day]!;
     expect(sums.paidCount, 1);
-    expect(sums.recordCount, 2);
+    expect(sums.recordCount, 3);
   });
 
   test('the range is inclusive at both ends', () async {

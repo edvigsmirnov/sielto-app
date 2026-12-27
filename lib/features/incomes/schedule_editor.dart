@@ -2,14 +2,19 @@ import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sielto/app/providers.dart';
+import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/choice_field.dart';
+import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/help/help_page.dart';
+import 'package:sielto/features/settings/holidays_page.dart';
 
 /// Schedule fields as the form holds them. Keeps every type's fields, so
 /// switching type back and forth keeps the answers.
@@ -110,37 +115,36 @@ class ScheduleEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Two chips in a row, or one where large text needs the width.
-    final int perRow = textGrowth(context) > 1.4 ? 1 : 2;
-    const List<ScheduleType> types = ScheduleType.values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         FieldLabel(tr('schedule.type')),
-        for (int first = 0; first < types.length; first += perRow) ...<Widget>[
-          Row(
-            children: <Widget>[
-              for (int i = first; i < first + perRow; i++) ...<Widget>[
-                if (i > first) const SizedBox(width: SageSpace.sm),
-                Expanded(
-                  child: _TypeChip(
-                    type: types[i],
-                    selected: draft.type == types[i],
-                    onTap: () => onChanged(draft.copyWith(type: types[i])),
-                  ),
-                ),
-              ],
-            ],
+        for (final (ScheduleType left, ScheduleType right)
+            in const <(ScheduleType, ScheduleType)>[
+              (ScheduleType.fixedDate, ScheduleType.weekdayRule),
+              (ScheduleType.dateRange, ScheduleType.boundaryDays),
+            ]) ...<Widget>[
+          _Pair(
+            minWidth: 300,
+            gap: SageSpace.sm,
+            first: _chip(left),
+            second: _chip(right),
           ),
           const SizedBox(height: SageSpace.sm),
         ],
         const SizedBox(height: SageSpace.sm),
         _fieldsFor(context),
         const SizedBox(height: SageSpace.md),
-        UncertaintyNote(weekday: draft.type == ScheduleType.weekdayRule),
+        UncertaintyNote(followsWeekday: draft.type == ScheduleType.weekdayRule),
       ],
     );
   }
+
+  Widget _chip(ScheduleType type) => _TypeChip(
+    type: type,
+    selected: draft.type == type,
+    onTap: () => onChanged(draft.copyWith(type: type)),
+  );
 
   Widget _fieldsFor(BuildContext context) => switch (draft.type) {
     ScheduleType.fixedDate => _FixedDateFields(
@@ -157,6 +161,41 @@ class ScheduleEditor extends StatelessWidget {
       onChanged: onChanged,
     ),
   };
+}
+
+/// Two widgets beside each other, or one under the other in less than
+/// [minWidth], which grows with the text.
+class _Pair extends StatelessWidget {
+  const _Pair({
+    required this.minWidth,
+    required this.gap,
+    required this.first,
+    required this.second,
+  });
+
+  final double minWidth;
+  final double gap;
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints box) {
+      final bool isNarrow = box.maxWidth < minWidth * textGrowth(context);
+      return Flex(
+        direction: isNarrow ? Axis.vertical : Axis.horizontal,
+        mainAxisSize: isNarrow ? MainAxisSize.min : MainAxisSize.max,
+        crossAxisAlignment: isNarrow
+            ? CrossAxisAlignment.stretch
+            : CrossAxisAlignment.center,
+        spacing: gap,
+        children: <Widget>[
+          for (final Widget child in <Widget>[first, second])
+            if (isNarrow) child else Expanded(child: child),
+        ],
+      );
+    },
+  );
 }
 
 class _TypeChip extends StatelessWidget {
@@ -209,24 +248,48 @@ class _TypeChip extends StatelessWidget {
   }
 }
 
-/// How a date on a weekend or holiday resolves.
-class UncertaintyNote extends StatelessWidget {
-  const UncertaintyNote({this.weekday = false, super.key});
+/// How a date on a weekend or holiday resolves, with the way to the country
+/// until one is chosen: no public holiday counts before.
+class UncertaintyNote extends ConsumerWidget {
+  const UncertaintyNote({this.followsWeekday = false, super.key});
 
   /// The chosen weekday counts as worked; only days off move it.
-  final bool weekday;
+  final bool followsWeekday;
 
   @override
-  Widget build(BuildContext context) => TintBox(
-    child: NoteWithInfo(
-      tr(weekday ? 'schedule.weekdayNote' : 'schedule.uncertaintyNote'),
-      info: FigureInfo(
-        title: tr('holidays.title'),
-        what: tr(weekday ? 'schedule.weekdayInfo' : 'schedule.uncertaintyInfo'),
-        topic: HelpTopic.periods,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final String? country =
+        ref.watch(currentSpaceProvider)?.countryCode ??
+        ref.watch(defaultCountryProvider);
+    return TintBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          NoteWithInfo(
+            tr(
+              followsWeekday
+                  ? 'schedule.weekdayNote'
+                  : 'schedule.uncertaintyNote',
+            ),
+            info: FigureInfo(
+              title: tr('holidays.title'),
+              what: tr(
+                followsWeekday
+                    ? 'schedule.weekdayInfo'
+                    : 'schedule.uncertaintyInfo',
+              ),
+              topic: HelpTopic.periods,
+            ),
+          ),
+          if (country == null)
+            TextButton(
+              onPressed: () => pushPage<void>(context, const HolidaysPage()),
+              child: Text(tr('schedule.chooseCountry')),
+            ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// "The 26th of every month."
@@ -269,35 +332,29 @@ class _WeekdayFields extends StatelessWidget {
   final ValueChanged<ScheduleDraft> onChanged;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: <Widget>[
-      Expanded(
-        child: LabelledField(
-          label: tr('schedule.ordinal'),
-          child: ChoiceField<WeekdayOrdinal>(
-            value: draft.ordinal,
-            options: WeekdayOrdinal.values,
-            labelOf: (WeekdayOrdinal o) => tr('ordinal.${o.name}'),
-            title: tr('schedule.ordinal'),
-            onChanged: (WeekdayOrdinal o) =>
-                onChanged(draft.copyWith(ordinal: o)),
-          ),
-        ),
+  Widget build(BuildContext context) => _Pair(
+    minWidth: 340,
+    gap: SageSpace.md,
+    first: LabelledField(
+      label: tr('schedule.ordinal'),
+      child: ChoiceField<WeekdayOrdinal>(
+        value: draft.ordinal,
+        options: WeekdayOrdinal.values,
+        labelOf: (WeekdayOrdinal o) => tr('ordinal.${o.name}'),
+        title: tr('schedule.ordinal'),
+        onChanged: (WeekdayOrdinal o) => onChanged(draft.copyWith(ordinal: o)),
       ),
-      const SizedBox(width: SageSpace.md),
-      Expanded(
-        child: LabelledField(
-          label: tr('schedule.weekday'),
-          child: ChoiceField<Weekday>(
-            value: draft.weekday,
-            options: Weekday.values,
-            labelOf: (Weekday w) => tr('weekday.${w.name}'),
-            title: tr('schedule.weekday'),
-            onChanged: (Weekday w) => onChanged(draft.copyWith(weekday: w)),
-          ),
-        ),
+    ),
+    second: LabelledField(
+      label: tr('schedule.weekday'),
+      child: ChoiceField<Weekday>(
+        value: draft.weekday,
+        options: Weekday.values,
+        labelOf: (Weekday w) => tr('weekday.${w.name}'),
+        title: tr('schedule.weekday'),
+        onChanged: (Weekday w) => onChanged(draft.copyWith(weekday: w)),
       ),
-    ],
+    ),
   );
 }
 
@@ -441,11 +498,19 @@ class _Stepper extends StatelessWidget {
         children: <Widget>[
           IconButton(
             icon: const Icon(Icons.remove),
+            tooltip: tr('schedule.fewerDays'),
             onPressed: value > min ? () => onChanged(value - 1) : null,
           ),
-          Text('$value', style: Theme.of(context).textTheme.titleSmall),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '$value',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.add),
+            tooltip: tr('schedule.moreDays'),
             onPressed: value < max ? () => onChanged(value + 1) : null,
           ),
         ],

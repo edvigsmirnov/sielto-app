@@ -11,20 +11,40 @@ import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
-import 'package:sielto/features/categories/categories_page.dart';
 import 'package:sielto/features/categories/category_colors.dart';
 import 'package:sielto/features/categories/category_icons.dart';
 import 'package:sielto/features/categories/category_title.dart';
 import 'package:sielto/features/categories/emoji_sheet.dart';
 
-/// Add or edit a category.
-Future<void> openCategoryForm(BuildContext context, {Category? category}) =>
-    pushPage<void>(context, CategoryFormPage(category: category));
+/// Moves the entries of categories, or deletes them. True when they are gone.
+typedef CategoryAction = Future<bool> Function(
+  BuildContext context,
+  WidgetRef ref,
+  List<Category> categories,
+);
+
+/// Adds a category.
+Future<void> openCategoryForm(BuildContext context) =>
+    pushPage<void>(context, const CategoryFormPage());
 
 class CategoryFormPage extends ConsumerStatefulWidget {
-  const CategoryFormPage({this.category, super.key});
+  const CategoryFormPage({super.key})
+    : category = null,
+      onMoveRecords = null,
+      onDelete = null;
 
+  const CategoryFormPage.edit(
+    Category this.category, {
+    required CategoryAction this.onMoveRecords,
+    required CategoryAction this.onDelete,
+    super.key,
+  });
+
+  /// Null adds one.
   final Category? category;
+
+  final CategoryAction? onMoveRecords;
+  final CategoryAction? onDelete;
 
   @override
   ConsumerState<CategoryFormPage> createState() => _CategoryFormPageState();
@@ -40,6 +60,7 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
 
   /// Null until the freeze check runs; the title field stays disabled.
   bool? _canRename;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -68,23 +89,34 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
     try {
       await _write();
+      if (mounted) Navigator.of(context).pop();
     } on CategoryTitleTaken {
       if (!mounted) return;
       ScaffoldMessenger.of(context).say(tr('category.titleTaken'));
-      return;
+    } on CategoryTitleFrozen {
+      if (!mounted) return;
+      _title.text = widget.category!.shownTitle;
+      setState(() => _canRename = false);
+      ScaffoldMessenger.of(context).say(tr('category.titleFrozen'));
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _write() async {
     final CategoryRepository repo = ref.read(repositoriesProvider).categories;
     final Category? existing = widget.category;
+    final String spaceId =
+        existing?.spaceId ?? ref.read(currentSpaceProvider)!.id;
 
     if (existing == null) {
+      _refuseIfShown(await repo.inSpace(spaceId));
       await repo.create(
-        spaceId: ref.read(currentSpaceProvider)!.id,
+        spaceId: spaceId,
         title: _title.text,
         color: _color,
         icon: _icon,
@@ -94,6 +126,12 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
       // The title is editable only while no visible payment uses the category.
       final bool renamed =
           (_canRename ?? false) && _title.text.trim() != existing.shownTitle;
+      if (renamed) {
+        _refuseIfShown(<Category>[
+          for (final Category c in await repo.inSpace(spaceId))
+            if (c.id != existing.id) c,
+        ]);
+      }
       await repo.edit(
         existing.id,
         newTitle: renamed ? _title.text : null,
@@ -104,13 +142,25 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
     }
   }
 
+  /// The repository compares stored titles; the first categories of a Space
+  /// are shown translated.
+  void _refuseIfShown(List<Category> others) {
+    final String typed = _title.text.trim();
+    final String key = typed.toLowerCase();
+    if (others.any((Category c) => c.shownTitle.toLowerCase() == key)) {
+      throw CategoryTitleTaken(typed);
+    }
+  }
+
   Future<void> _moveRecords(Category from) async {
-    final bool deleted = await moveRecords(context, ref, <Category>[from]);
+    final bool deleted = await widget.onMoveRecords!(context, ref, <Category>[
+      from,
+    ]);
     if (deleted && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _delete(Category category) async {
-    final bool deleted = await deleteCategories(context, ref, <Category>[
+    final bool deleted = await widget.onDelete!(context, ref, <Category>[
       category,
     ]);
     if (deleted && mounted) Navigator.of(context).pop();
@@ -147,7 +197,7 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
       bottomNavigationBar: FormActionBar(
         onDelete: existing != null && wide ? () => _delete(existing) : null,
         child: FilledButton(
-          onPressed: _title.text.trim().isEmpty ? null : _save,
+          onPressed: _saving || _title.text.trim().isEmpty ? null : _save,
           child: Text(tr('common.save')),
         ),
       ),
@@ -240,7 +290,7 @@ class _CategoryFormPageState extends ConsumerState<CategoryFormPage> {
   }
 }
 
-/// Colour disc showing the chosen icon.
+/// A colour to choose.
 class _Swatch extends StatelessWidget {
   const _Swatch({
     required this.label,

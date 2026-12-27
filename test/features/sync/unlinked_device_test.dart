@@ -13,6 +13,8 @@ import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/devices/device_actions.dart';
+import 'package:sielto/features/members/member_actions.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
 import '../../support/test_app.dart';
@@ -137,7 +139,8 @@ void main() {
           return null;
         },
         body: (ProviderContainer container) async => (
-          (await container.read(syncProvider.notifier).devices()).result,
+          (await container.read(deviceActionsProvider.notifier).devices())
+              .result,
           container.read(syncProvider).unlinked,
         ),
       );
@@ -147,9 +150,11 @@ void main() {
   }
 
   test(
-    'a refused sign-in removes the cloud Spaces before the answer',
+    'a refused sign-in removes the cloud Spaces before the answer, but keeps '
+    'one that never reached the cloud',
     () async {
       final Space local = await createSpace(StorageMode.local);
+      final Space neverUploaded = await createSpace(StorageMode.cloud);
       final Space cloud = await createSpace(StorageMode.cloud);
       await (db.update(
         db.spaces,
@@ -160,7 +165,7 @@ void main() {
         ),
       );
 
-      final (CloudResult, List<String>) seen = await _withServer(
+      final (CloudResult, Map<String, StorageMode>) seen = await _withServer(
         db,
         settings,
         server: (String call, http.Request request) => call == 'token'
@@ -182,20 +187,101 @@ void main() {
                   session: _session(validFor: const Duration(hours: -1)),
                 ),
               );
-          final CloudResult answer = (await sync.devices()).result;
+          final CloudResult answer =
+              (await container.read(deviceActionsProvider.notifier).devices())
+                  .result;
           return (
             answer,
-            <String>[
-              for (final Space s in await db.select(db.spaces).get()) s.id,
-            ],
+            <String, StorageMode>{
+              for (final Space s in await db.select(db.spaces).get())
+                s.id: s.storageMode,
+            },
           );
         },
       );
 
       expect(seen.$1, CloudResult.unlinked);
-      expect(seen.$2, <String>[local.id]);
+      expect(seen.$2, <String, StorageMode>{
+        local.id: StorageMode.local,
+        neverUploaded.id: StorageMode.local,
+      });
     },
   );
+
+  test('a member keeps the name given on this device', () async {
+    final Space space = await createSpace(StorageMode.local);
+
+    final Map<String, MemberLabel> labels = await _withServer(
+      db,
+      settings,
+      server: (String call, http.Request request) =>
+          request.method == 'GET' ? _answer(request, <Object>[]) : null,
+      body: (ProviderContainer container) async {
+        final MemberActions members = container.read(
+          memberActionsProvider.notifier,
+        );
+        await members.setLabel(space.id, 'tatiana', (
+          name: ' Tatiana ',
+          role: ' ',
+        ));
+        return members.labels(space.id);
+      },
+    );
+
+    expect(labels, <String, MemberLabel>{
+      'tatiana': (name: 'Tatiana', role: null),
+    });
+  });
+
+  test('a member is reported as away after 90 days', () async {
+    final Space space = await createSpace(StorageMode.cloud);
+    String daysAgo(int days) =>
+        DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String();
+    Map<String, dynamic> uploaded = <String, dynamic>{};
+
+    final List<RetentionNotice> notices = await _withServer(
+      db,
+      settings,
+      server: (String call, http.Request request) {
+        switch (call) {
+          case 'register_new_user':
+            return null;
+          case 'touch_device':
+            return _answer(request, true);
+          case 'spaces' when request.method == 'POST':
+            uploaded = <String, dynamic>{
+              ...jsonDecode(request.body) as Map<String, dynamic>,
+              'server_received_at': daysAgo(0),
+            };
+            return null;
+          case 'spaces' when request.method == 'GET':
+            return _answer(request, <Object>[uploaded]);
+          case 'member_activity':
+            return _answer(request, <Object>[
+              <String, String>{'user_id': 'tatiana', 'last_seen': daysAgo(91)},
+              <String, String>{'user_id': 'max', 'last_seen': daysAgo(89)},
+            ]);
+          case 'user_profiles' when request.method == 'GET':
+            return _answer(request, <Object>[
+              <String, String>{'user_id': 'tatiana', 'nickname': 'Tatiana'},
+            ]);
+        }
+        return _answer(request, <Object>[]);
+      },
+      body: (ProviderContainer container) async {
+        final SyncController sync = container.read(syncProvider.notifier);
+        // Only a cloud action registers the device, and only a registered
+        // device syncs.
+        await sync.syncAgain(space.id);
+        await sync.syncNow();
+        return container.read(retentionNoticeProvider);
+      },
+    );
+
+    expect(notices, <RetentionNotice>[
+      (spaceId: space.id, spaceTitle: 'cloud', name: 'Tatiana'),
+    ]);
+  });
 
   test('a device linked to an account hands its own Spaces to it', () async {
     final Space own = await createSpace(StorageMode.local);
@@ -216,7 +302,7 @@ void main() {
       },
       body: (ProviderContainer container) async =>
           (await container
-                  .read(syncProvider.notifier)
+                  .read(deviceActionsProvider.notifier)
                   .join('ABCD2345', keepGoing: () => true))
               .result,
     );

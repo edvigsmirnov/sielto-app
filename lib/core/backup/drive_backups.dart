@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:sielto/core/backup/backup_file.dart';
+import 'package:sielto/core/log/error_log.dart';
 
 class DriveSnapshot {
   const DriveSnapshot({
@@ -128,7 +129,8 @@ class DriveBackups {
       for (final DriveSnapshot old in own.skip(keep)) {
         _check(await client.delete(Uri.parse('$_api/files/${old.id}')));
       }
-    } on Exception {
+    } on Exception catch (e) {
+      logFailure('delete old Drive backups', e);
       // The snapshot is stored; the next upload deletes what is left over.
     }
   }

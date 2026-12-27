@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:sielto/app/providers.dart';
+import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 
 /// The date range the Feed renders: three months either side of today,
@@ -21,6 +22,12 @@ class FeedWindow {
 
   FeedWindow later() => FeedWindow(from: from, to: to.addMonths(stepMonths));
 
+  /// The smallest range that holds this one and [other].
+  FeedWindow including(FeedWindow other) => FeedWindow(
+    from: other.from.isBefore(from) ? other.from : from,
+    to: other.to.isAfter(to) ? other.to : to,
+  );
+
   static FeedWindow around(CalendarDate today) => FeedWindow(
     from: today.addMonths(-stepMonths),
     to: today.addMonths(stepMonths),
@@ -29,8 +36,17 @@ class FeedWindow {
 
 class FeedWindowController extends Notifier<FeedWindow> {
   @override
-  FeedWindow build() =>
-      FeedWindow.around(ref.watch(spaceClockProvider).today());
+  FeedWindow build() {
+    ref.watch(currentSpaceIdProvider);
+    // A new day only widens the range: rows dropped above the open place
+    // would move the list.
+    ref.listen(
+      spaceClockProvider,
+      (_, SpaceClock clock) =>
+          state = state.including(FeedWindow.around(clock.today())),
+    );
+    return FeedWindow.around(ref.read(spaceClockProvider).today());
+  }
 
   void extendBackwards() => state = state.earlier();
 

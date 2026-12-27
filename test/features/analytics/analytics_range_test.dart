@@ -80,6 +80,19 @@ void main() {
         );
       });
     }
+
+    test('from the last day of a period the unit goes to that period', () {
+      final AnalyticsRange lastDay = AnalyticsRange.between(
+        RangeUnit.custom,
+        first.endDate!,
+        const CalendarDate(2026, 4, 10),
+      );
+
+      expect(
+        rangeInUnit(lastDay, RangeUnit.period, periods: periods, today: today),
+        periodRange(first, today),
+      );
+    });
   });
 
   test('the label names the year unless it is this year', () {
@@ -205,15 +218,30 @@ void main() {
     });
   });
 
-  test('changing the unit keeps the anchor', () {
-    // Switching unit keeps the anchor's quarter.
-    final AnalyticsRange month = range(
-      RangeUnit.month,
-      const CalendarDate(2026, 3, 20),
+  group('another unit', () {
+    final AnalyticsRange shown = AnalyticsRange.between(
+      RangeUnit.period,
+      const CalendarDate(2026, 11, 25),
+      const CalendarDate(2026, 12, 24),
     );
-    final AnalyticsRange quarter = month.withUnit(RangeUnit.quarter);
-    expect(quarter.from, const CalendarDate(2026, 1, 1));
-    expect(quarter.to, const CalendarDate(2026, 3, 31));
+    AnalyticsRange month(CalendarDate today) => rangeInUnit(
+      shown,
+      RangeUnit.month,
+      periods: const <BudgetPeriod>[],
+      today: today,
+    );
+
+    test('is the one around today while the range holds today', () {
+      final AnalyticsRange december = month(const CalendarDate(2026, 12, 10));
+      expect(december.from, const CalendarDate(2026, 12, 1));
+      expect(december.to, const CalendarDate(2026, 12, 31));
+    });
+
+    test('is the one around the first day of any other range', () {
+      final AnalyticsRange november = month(const CalendarDate(2027, 2, 10));
+      expect(november.from, const CalendarDate(2026, 11, 1));
+      expect(november.to, const CalendarDate(2026, 11, 30));
+    });
   });
 
   group('custom', () {
@@ -229,11 +257,16 @@ void main() {
     });
 
     test('switching to a month keeps the first day\'s month', () {
-      final AnalyticsRange r = AnalyticsRange.between(
-        RangeUnit.custom,
-        const CalendarDate(2026, 9, 14),
-        const CalendarDate(2026, 10, 3),
-      ).withUnit(RangeUnit.month);
+      final AnalyticsRange r = rangeInUnit(
+        AnalyticsRange.between(
+          RangeUnit.custom,
+          const CalendarDate(2026, 9, 14),
+          const CalendarDate(2026, 10, 3),
+        ),
+        RangeUnit.month,
+        periods: const <BudgetPeriod>[],
+        today: const CalendarDate(2026, 12, 22),
+      );
       expect(r.from, const CalendarDate(2026, 9, 1));
       expect(r.to, const CalendarDate(2026, 9, 30));
     });

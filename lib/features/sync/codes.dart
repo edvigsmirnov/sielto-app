@@ -179,15 +179,16 @@ class _CodeCardState extends State<CodeCard> {
           style: text.bodySmall,
         ),
         const SizedBox(height: SageSpace.lg),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: SageSpace.sm,
+          runSpacing: SageSpace.sm,
           children: <Widget>[
             OutlinedButton.icon(
               icon: const Icon(Icons.copy_outlined, size: 18),
               label: Text(tr('devices.copy')),
               onPressed: _copy,
             ),
-            const SizedBox(width: SageSpace.sm),
             OutlinedButton.icon(
               icon: const Icon(Icons.share_outlined, size: 18),
               label: Text(tr('devices.share')),

@@ -5355,7 +5355,7 @@ class IncomeRecurrenceRule extends DataClass
   final BoundaryAnchor? boundaryAnchor;
   final int? boundaryCount;
 
-  /// Overrides the Space country for holidays.
+  /// Unused: holidays follow the country of the Space.
   final String? countryCode;
   final DateTime createdAt;
   const IncomeRecurrenceRule({
@@ -7276,6 +7276,15 @@ class $PaymentsTable extends Payments with TableInfo<$PaymentsTable, Payment> {
     ),
     defaultValue: const Constant<bool>(false),
   );
+  static const VerificationMeta _paidAtMeta = const VerificationMeta('paidAt');
+  @override
+  late final GeneratedColumn<DateTime> paidAt = GeneratedColumn<DateTime>(
+    'paid_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _notesMeta = const VerificationMeta('notes');
   @override
   late final GeneratedColumn<String> notes = GeneratedColumn<String>(
@@ -7315,6 +7324,7 @@ class $PaymentsTable extends Payments with TableInfo<$PaymentsTable, Payment> {
     expenseType,
     sortOrder,
     isPaid,
+    paidAt,
     notes,
     createdAt,
   ];
@@ -7422,6 +7432,12 @@ class $PaymentsTable extends Payments with TableInfo<$PaymentsTable, Payment> {
         isPaid.isAcceptableOrUnknown(data['is_paid']!, _isPaidMeta),
       );
     }
+    if (data.containsKey('paid_at')) {
+      context.handle(
+        _paidAtMeta,
+        paidAt.isAcceptableOrUnknown(data['paid_at']!, _paidAtMeta),
+      );
+    }
     if (data.containsKey('notes')) {
       context.handle(
         _notesMeta,
@@ -7523,6 +7539,10 @@ class $PaymentsTable extends Payments with TableInfo<$PaymentsTable, Payment> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_paid'],
       )!,
+      paidAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}paid_at'],
+      ),
       notes: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
@@ -7579,6 +7599,10 @@ class Payment extends DataClass implements Insertable<Payment> {
   /// See [Incomes.sortOrder].
   final int sortOrder;
   final bool isPaid;
+
+  /// When it was marked as paid; for one added as already paid, its date. Null
+  /// while unpaid, and for a payment that an app without this column marked.
+  final DateTime? paidAt;
   final String? notes;
   final DateTime createdAt;
   const Payment({
@@ -7599,6 +7623,7 @@ class Payment extends DataClass implements Insertable<Payment> {
     required this.expenseType,
     required this.sortOrder,
     required this.isPaid,
+    this.paidAt,
     this.notes,
     required this.createdAt,
   });
@@ -7652,6 +7677,9 @@ class Payment extends DataClass implements Insertable<Payment> {
     }
     map['sort_order'] = Variable<int>(sortOrder);
     map['is_paid'] = Variable<bool>(isPaid);
+    if (!nullToAbsent || paidAt != null) {
+      map['paid_at'] = Variable<DateTime>(paidAt);
+    }
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
     }
@@ -7688,6 +7716,9 @@ class Payment extends DataClass implements Insertable<Payment> {
       expenseType: Value(expenseType),
       sortOrder: Value(sortOrder),
       isPaid: Value(isPaid),
+      paidAt: paidAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidAt),
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
@@ -7730,6 +7761,7 @@ class Payment extends DataClass implements Insertable<Payment> {
       ),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       isPaid: serializer.fromJson<bool>(json['isPaid']),
+      paidAt: serializer.fromJson<DateTime?>(json['paidAt']),
       notes: serializer.fromJson<String?>(json['notes']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -7765,6 +7797,7 @@ class Payment extends DataClass implements Insertable<Payment> {
       ),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'isPaid': serializer.toJson<bool>(isPaid),
+      'paidAt': serializer.toJson<DateTime?>(paidAt),
       'notes': serializer.toJson<String?>(notes),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -7788,6 +7821,7 @@ class Payment extends DataClass implements Insertable<Payment> {
     ExpenseType? expenseType,
     int? sortOrder,
     bool? isPaid,
+    Value<DateTime?> paidAt = const Value.absent(),
     Value<String?> notes = const Value.absent(),
     DateTime? createdAt,
   }) => Payment(
@@ -7816,6 +7850,7 @@ class Payment extends DataClass implements Insertable<Payment> {
     expenseType: expenseType ?? this.expenseType,
     sortOrder: sortOrder ?? this.sortOrder,
     isPaid: isPaid ?? this.isPaid,
+    paidAt: paidAt.present ? paidAt.value : this.paidAt,
     notes: notes.present ? notes.value : this.notes,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -7856,6 +7891,7 @@ class Payment extends DataClass implements Insertable<Payment> {
           : this.expenseType,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       isPaid: data.isPaid.present ? data.isPaid.value : this.isPaid,
+      paidAt: data.paidAt.present ? data.paidAt.value : this.paidAt,
       notes: data.notes.present ? data.notes.value : this.notes,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -7881,6 +7917,7 @@ class Payment extends DataClass implements Insertable<Payment> {
           ..write('expenseType: $expenseType, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('isPaid: $isPaid, ')
+          ..write('paidAt: $paidAt, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -7906,6 +7943,7 @@ class Payment extends DataClass implements Insertable<Payment> {
     expenseType,
     sortOrder,
     isPaid,
+    paidAt,
     notes,
     createdAt,
   );
@@ -7930,6 +7968,7 @@ class Payment extends DataClass implements Insertable<Payment> {
           other.expenseType == this.expenseType &&
           other.sortOrder == this.sortOrder &&
           other.isPaid == this.isPaid &&
+          other.paidAt == this.paidAt &&
           other.notes == this.notes &&
           other.createdAt == this.createdAt);
 }
@@ -7952,6 +7991,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
   final Value<ExpenseType> expenseType;
   final Value<int> sortOrder;
   final Value<bool> isPaid;
+  final Value<DateTime?> paidAt;
   final Value<String?> notes;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
@@ -7973,6 +8013,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     this.expenseType = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.isPaid = const Value.absent(),
+    this.paidAt = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -7995,6 +8036,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     required ExpenseType expenseType,
     this.sortOrder = const Value.absent(),
     this.isPaid = const Value.absent(),
+    this.paidAt = const Value.absent(),
     this.notes = const Value.absent(),
     required DateTime createdAt,
     this.rowid = const Value.absent(),
@@ -8024,6 +8066,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     Expression<String>? expenseType,
     Expression<int>? sortOrder,
     Expression<bool>? isPaid,
+    Expression<DateTime>? paidAt,
     Expression<String>? notes,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
@@ -8046,6 +8089,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
       if (expenseType != null) 'expense_type': expenseType,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (isPaid != null) 'is_paid': isPaid,
+      if (paidAt != null) 'paid_at': paidAt,
       if (notes != null) 'notes': notes,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
@@ -8070,6 +8114,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     Value<ExpenseType>? expenseType,
     Value<int>? sortOrder,
     Value<bool>? isPaid,
+    Value<DateTime?>? paidAt,
     Value<String?>? notes,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
@@ -8092,6 +8137,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
       expenseType: expenseType ?? this.expenseType,
       sortOrder: sortOrder ?? this.sortOrder,
       isPaid: isPaid ?? this.isPaid,
+      paidAt: paidAt ?? this.paidAt,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
@@ -8162,6 +8208,9 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
     if (isPaid.present) {
       map['is_paid'] = Variable<bool>(isPaid.value);
     }
+    if (paidAt.present) {
+      map['paid_at'] = Variable<DateTime>(paidAt.value);
+    }
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
@@ -8194,6 +8243,7 @@ class PaymentsCompanion extends UpdateCompanion<Payment> {
           ..write('expenseType: $expenseType, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('isPaid: $isPaid, ')
+          ..write('paidAt: $paidAt, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
@@ -14410,6 +14460,7 @@ typedef $$PaymentsTableCreateCompanionBuilder = PaymentsCompanion Function({
   required ExpenseType expenseType,
   Value<int> sortOrder,
   Value<bool> isPaid,
+  Value<DateTime?> paidAt,
   Value<String?> notes,
   required DateTime createdAt,
   Value<int> rowid,
@@ -14432,6 +14483,7 @@ typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
   Value<ExpenseType> expenseType,
   Value<int> sortOrder,
   Value<bool> isPaid,
+  Value<DateTime?> paidAt,
   Value<String?> notes,
   Value<DateTime> createdAt,
   Value<int> rowid,
@@ -14575,6 +14627,11 @@ class $$PaymentsTableFilterComposer
 
   ColumnFilters<bool> get isPaid => $composableBuilder(
     column: $table.isPaid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get paidAt => $composableBuilder(
+    column: $table.paidAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14737,6 +14794,11 @@ class $$PaymentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get paidAt => $composableBuilder(
+    column: $table.paidAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get notes => $composableBuilder(
     column: $table.notes,
     builder: (column) => ColumnOrderings(column),
@@ -14885,6 +14947,9 @@ class $$PaymentsTableAnnotationComposer
   GeneratedColumn<bool> get isPaid =>
       $composableBuilder(column: $table.isPaid, builder: (column) => column);
 
+  GeneratedColumn<DateTime> get paidAt =>
+      $composableBuilder(column: $table.paidAt, builder: (column) => column);
+
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
 
@@ -15010,6 +15075,7 @@ class $$PaymentsTableTableManager
                 Value<ExpenseType> expenseType = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<bool> isPaid = const Value.absent(),
+                Value<DateTime?> paidAt = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -15031,6 +15097,7 @@ class $$PaymentsTableTableManager
                 expenseType: expenseType,
                 sortOrder: sortOrder,
                 isPaid: isPaid,
+                paidAt: paidAt,
                 notes: notes,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -15054,6 +15121,7 @@ class $$PaymentsTableTableManager
                 required ExpenseType expenseType,
                 Value<int> sortOrder = const Value.absent(),
                 Value<bool> isPaid = const Value.absent(),
+                Value<DateTime?> paidAt = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> rowid = const Value.absent(),
@@ -15075,6 +15143,7 @@ class $$PaymentsTableTableManager
                 expenseType: expenseType,
                 sortOrder: sortOrder,
                 isPaid: isPaid,
+                paidAt: paidAt,
                 notes: notes,
                 createdAt: createdAt,
                 rowid: rowid,

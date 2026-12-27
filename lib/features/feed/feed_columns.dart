@@ -23,8 +23,6 @@ enum FeedColumn {
 
   /// Its edge to drag sits on the title's side.
   bool get dragsLeftEdge => this != FeedColumn.date;
-
-  bool get endAligned => this == FeedColumn.amount || this == FeedColumn.left;
 }
 
 /// Widths and hidden columns, kept on this device.
@@ -178,8 +176,11 @@ class FeedColumnsController extends Notifier<FeedColumnLayout> {
   FeedColumnLayout build() =>
       FeedColumnLayout.decode(ref.watch(localSettingsProvider).feedColumns);
 
-  /// While dragging; [save] keeps it.
   void resize(FeedColumn c, double width) => state = state.withWidth(c, width);
+
+  /// Widens [c] by [dx] while its edge is dragged; [save] keeps it. Adds to
+  /// the stored width, since several moves can come before the next frame.
+  void widen(FeedColumn c, double dx) => resize(c, state.widthOf(c) + dx);
 
   Future<void> toggle(FeedColumn c) async {
     state = state.toggled(c);

@@ -14,6 +14,8 @@ import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/main.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../support/test_app.dart';
+
 void main() {
   testWidgets('data saved by a newer app asks for the latest version', (
     WidgetTester t,
@@ -45,17 +47,18 @@ void main() {
         settings: settings,
       ),
     );
-    for (int i = 0; i < 20; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 25)),
-      );
-      await t.pump(const Duration(milliseconds: 100));
-    }
-
-    expect(
-      find.textContaining('saved by a newer version of the app'),
-      findsOneWidget,
+    final Finder message = find.textContaining(
+      'saved by a newer version of the app',
     );
+    await t.runAsync(
+      () => pumpUntil(
+        t,
+        () => message.evaluate().isNotEmpty,
+        awaited: 'the message about the newer data',
+      ),
+    );
+
+    expect(message, findsOneWidget);
 
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 30));

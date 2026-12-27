@@ -11,14 +11,12 @@ class TitleField extends ConsumerStatefulWidget {
   const TitleField({
     required this.controller,
     required this.spaceId,
-    this.enabled = true,
     this.autofocus = false,
     super.key,
   });
 
   final TextEditingController controller;
   final String spaceId;
-  final bool enabled;
   final bool autofocus;
 
   static const int minimumPrefix = 2;
@@ -66,19 +64,21 @@ class _TitleFieldState extends ConsumerState<TitleField> {
         }
         // Debounce: a newer keystroke makes this call stale.
         await Future<void>.delayed(TitleField.debounce);
-        if (widget.controller.text.trim() != prefix) {
+        if (!mounted || widget.controller.text.trim() != prefix) {
           return const Iterable<String>.empty();
         }
         final List<String> matches = await ref
             .read(repositoriesProvider)
             .payments
             .titleSuggestions(widget.spaceId, prefix);
-        // The exact typed text is not suggested.
-        return matches.where(
-          (String m) => m.toLowerCase() != prefix.toLowerCase(),
-        );
+        // Enter takes the marked option, at first the one in front. The typed
+        // text stands there, unlisted, so only an arrow key marks a name.
+        return <String>[
+          value.text,
+          for (final String match in matches)
+            if (match.toLowerCase() != prefix.toLowerCase()) match,
+        ];
       },
-      onSelected: (String selection) => widget.controller.text = selection,
       fieldViewBuilder:
           (
             BuildContext context,
@@ -88,7 +88,6 @@ class _TitleFieldState extends ConsumerState<TitleField> {
           ) => TextField(
             controller: field,
             focusNode: focus,
-            enabled: widget.enabled,
             inputFormatters: titleLimit,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
@@ -108,26 +107,58 @@ class _TitleFieldState extends ConsumerState<TitleField> {
               child: ListView.separated(
                 padding: EdgeInsets.zero,
                 shrinkWrap: true,
-                itemCount: options.length,
+                // Without the typed text in front.
+                itemCount: options.length - 1,
                 separatorBuilder: (BuildContext _, int _) => const Hairline(),
                 itemBuilder: (BuildContext context, int index) {
-                  final String option = options.elementAt(index);
-                  return InkWell(
-                    onTap: () => onSelected(option),
-                    child: Padding(
-                      padding: const EdgeInsets.all(SageSpace.md),
-                      child: Text(
-                        option,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ),
+                  final String name = options.elementAt(index + 1);
+                  return _Suggestion(
+                    name,
+                    isMarked:
+                        AutocompleteHighlightedOption.of(context) == index + 1,
+                    onTap: () => onSelected(name),
                   );
                 },
               ),
             ),
           ),
+    );
+  }
+}
+
+/// Scrolls into view while the arrow keys mark it.
+class _Suggestion extends StatelessWidget {
+  const _Suggestion(this.name, {required this.isMarked, required this.onTap});
+
+  final String name;
+  final bool isMarked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isMarked) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.5);
+      });
+    }
+    return Semantics(
+      button: true,
+      selected: isMarked,
+      child: Ink(
+        color: isMarked ? context.sage.accentTint : null,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(SageSpace.md),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

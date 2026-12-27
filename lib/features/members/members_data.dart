@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sielto/features/members/member_actions.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
 /// Everyone in a Space, the owner first, and this user's labels for them.
@@ -13,14 +14,14 @@ final membersProvider = FutureProvider.autoDispose.family<MemberList, String>((
   Ref ref,
   String spaceId,
 ) async {
-  final SyncController sync = ref.read(syncProvider.notifier);
-  final ({CloudResult result, List<Member> members}) loaded = await sync
+  final MemberActions actions = ref.read(memberActionsProvider.notifier);
+  final ({CloudResult result, List<Member> members}) loaded = await actions
       .members(spaceId);
   return (
     result: loaded.result,
     members: loaded.members,
     labels: loaded.result == CloudResult.done
-        ? await sync.labels(spaceId)
+        ? await actions.labels(spaceId)
         : const <String, MemberLabel>{},
   );
 });

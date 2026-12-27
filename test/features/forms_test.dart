@@ -237,9 +237,9 @@ void main() {
           amount: Decimal.parse('22.50'),
           dueDate: CalendarDate(2026, 8, 10),
           expenseType: ExpenseType.variable,
-          budgetPeriodId: await createClosedPeriod(),
           notes: 'Market',
         );
+        await repos.payments.rebind(expense.id, await createClosedPeriod());
         await openForm(
           tester,
           (BuildContext context) =>
@@ -399,8 +399,8 @@ void main() {
           title: 'Bonus',
           amount: Decimal.fromInt(300),
           expectedDate: CalendarDate(2026, 8, 10),
-          budgetPeriodId: await createClosedPeriod(),
         );
+        await repos.incomes.rebind(income.id, await createClosedPeriod());
         await openForm(
           tester,
           (BuildContext context) =>

@@ -40,9 +40,6 @@ class BudgetPeriodRepository
   Future<BudgetPeriod> ensureContinuous({
     required String spaceId,
     required CalendarDate startDate,
-    Decimal? budgetTarget,
-    CalendarDate? deadlineDate,
-    bool deadlineIsHard = false,
   }) async {
     final BudgetPeriod? existing = await continuousFor(spaceId);
     if (existing != null) return existing;
@@ -56,9 +53,6 @@ class BudgetPeriodRepository
             spaceId: spaceId,
             periodType: PeriodType.continuous,
             startDate: startDate,
-            budgetTarget: Value<Decimal?>(budgetTarget),
-            deadlineDate: Value<CalendarDate?>(deadlineDate),
-            deadlineIsHard: Value<bool>(deadlineIsHard),
             syncStatus: const Value<SyncStatus>(SyncStatus.pending),
             lastModifiedBy: Value<String?>(s.author),
             clientEditedAt: s.editedAt,

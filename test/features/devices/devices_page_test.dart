@@ -5,23 +5,30 @@ import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
+import 'package:sielto/features/devices/device_actions.dart';
 import 'package:sielto/features/devices/devices_page.dart';
 import 'package:sielto/features/devices/join_page.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
 import '../../support/test_app.dart';
 
-/// A cloud whose device list ends with [listResult] and whose account hands
-/// over [accountKey].
-class _Cloud extends SyncController {
-  _Cloud({required this.listResult, this.accountKey});
+/// Reaches no server.
+class _IdleSync extends SyncController {
+  @override
+  SyncState build() => (unlinked: false);
+
+  @override
+  Future<void> syncNow() async {}
+}
+
+/// A device list that ends with [listResult], and an account that hands over
+/// [accountKey].
+class _Devices extends DeviceActions {
+  _Devices({required this.listResult, this.accountKey});
 
   final CloudResult listResult;
   final String? accountKey;
-
-  @override
-  SyncState build() => (unlinked: false, lastSync: null);
 
   @override
   Future<({CloudResult result, List<LinkedDevice> devices})> devices() async =>
@@ -33,9 +40,6 @@ class _Cloud extends SyncController {
     required bool Function() keepGoing,
     VoidCallback? onClaimed,
   }) async => (result: JoinResult.joined, recoveryKey: accountKey);
-
-  @override
-  Future<void> syncNow() async {}
 }
 
 /// Keeps its key in the given list; an empty one means no key is set.
@@ -74,7 +78,7 @@ void main() {
   Future<void> show(
     WidgetTester tester,
     Widget page, {
-    required _Cloud cloud,
+    required _Devices devices,
     List<String>? storedKey,
   }) async {
     await tester.pumpWidget(
@@ -82,7 +86,8 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           localSettingsProvider.overrideWithValue(settings),
-          syncProvider.overrideWith(() => cloud),
+          syncProvider.overrideWith(_IdleSync.new),
+          deviceActionsProvider.overrideWith(() => devices),
           recoveryKeySetProvider.overrideWith(
             () => _Key(storedKey ?? <String>[]),
           ),
@@ -110,7 +115,7 @@ void main() {
         () => show(
           tester,
           const DevicesPage(),
-          cloud: _Cloud(listResult: result),
+          devices: _Devices(listResult: result),
         ),
       );
 
@@ -127,7 +132,7 @@ void main() {
       await show(
         tester,
         const DevicesPage(),
-        cloud: _Cloud(listResult: CloudResult.unlinked),
+        devices: _Devices(listResult: CloudResult.unlinked),
       );
       await tester.tap(find.text('Link this device'));
       await pumpUntilIdle(tester);
@@ -152,7 +157,7 @@ void main() {
         await show(
           tester,
           const JoinPage(),
-          cloud: _Cloud(listResult: CloudResult.done, accountKey: account),
+          devices: _Devices(listResult: CloudResult.done, accountKey: account),
           storedKey: storedKey,
         );
         await tester.enterText(find.byType(TextField), 'ABCD2345');

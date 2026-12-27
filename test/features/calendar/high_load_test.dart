@@ -48,8 +48,8 @@ void main() {
     expect(highLoadThreshold(List<Decimal>.filled(30, Decimal.zero)), isNull);
   });
 
-  test('the threshold is exact money, not a float', () {
-    // Median 0.015, threshold 0.0225, exact.
+  test('the threshold is rounded to cents', () {
+    // Median 0.015, times 1.5 is 0.0225.
     expect(
       highLoadThreshold(
         of(<String>['0.01', '0.01', '0.01', '0.02', '0.02', '0.02']),

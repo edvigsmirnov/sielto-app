@@ -8,7 +8,7 @@ import 'package:meta/meta.dart';
 class DatabaseKey {
   const DatabaseKey(this.bytes);
 
-  /// Generated once, at first install.
+  /// 256 bits from the system's secure random source.
   factory DatabaseKey.generate() {
     final Random rng = Random.secure();
     return DatabaseKey(

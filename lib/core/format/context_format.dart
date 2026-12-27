@@ -13,6 +13,7 @@ extension ContextFormat on BuildContext {
   MoneyFormat moneyIn(String currencyCode) => MoneyFormat(
     locale: DeviceRegion.numberLocale(locale),
     currencyCode: currencyCode,
+    language: locale.languageCode,
   );
 
   /// "Title, amount, day" for a message about an entry; no amount without

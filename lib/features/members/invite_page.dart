@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
-import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
+import 'package:sielto/core/ui/setup_scaffold.dart';
+import 'package:sielto/features/members/member_actions.dart';
 import 'package:sielto/features/sync/codes.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
@@ -36,7 +37,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
   Future<void> _start() async {
     setState(() => _invite = null);
     final ({CloudResult result, String? code, bool full}) invite = await ref
-        .read(syncProvider.notifier)
+        .read(memberActionsProvider.notifier)
         .createInvite(widget.spaceId);
     if (!mounted) return;
     setState(() {
@@ -48,7 +49,7 @@ class _InvitePageState extends ConsumerState<InvitePage> {
   Future<void> _revoke() async {
     setState(() => _revoking = true);
     final bool done = await ref
-        .read(syncProvider.notifier)
+        .read(memberActionsProvider.notifier)
         .revokeInvites(widget.spaceId);
     if (!mounted) return;
     if (done) {

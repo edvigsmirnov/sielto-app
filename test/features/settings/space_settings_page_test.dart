@@ -1,39 +1,27 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/members/member_actions.dart';
 import 'package:sielto/features/members/members_data.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/settings/space_settings_page.dart';
 import 'package:sielto/features/spaces/space_form_page.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 /// A cloud that answers when the test says so.
 class _Cloud extends SyncController {
@@ -42,7 +30,7 @@ class _Cloud extends SyncController {
   final Completer<CloudResult> answer;
 
   @override
-  SyncState build() => (unlinked: false, lastSync: null);
+  SyncState build() => (unlinked: false);
 
   @override
   Future<void> syncNow() async {}
@@ -78,16 +66,10 @@ void main() {
   const String limitHint = 'Including you';
   const String noNetwork = 'Can’t reach the cloud';
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
     repos = Repositories(
       db: db,
@@ -118,60 +100,32 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness(Widget page) => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-        userIdProvider.overrideWithValue(user),
-        syncProvider.overrideWith(() => _Cloud(cloudAnswer)),
-        membersProvider.overrideWith((Ref _, String _) => members.future),
-        keyManagerProvider.overrideWithValue(
-          DatabaseKeyManager(directory: Directory.systemTemp),
-        ),
-        recoveryKeySetProvider.overrideWithBuild((_, _) => true),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: Scaffold(
-            body: Builder(
-              builder: (BuildContext context) => TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (BuildContext _) => page),
-                ),
-                child: const Text('Open'),
-              ),
-            ),
-          ),
+  Widget harness(Widget page) => testApp(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+      userIdProvider.overrideWithValue(user),
+      syncProvider.overrideWith(() => _Cloud(cloudAnswer)),
+      membersProvider.overrideWith((Ref _, String _) => members.future),
+      keyManagerProvider.overrideWithValue(
+        DatabaseKeyManager(directory: Directory.systemTemp),
+      ),
+      recoveryKeySetProvider.overrideWithBuild((_, _) => true),
+    ],
+    home: Scaffold(
+      body: Builder(
+        builder: (BuildContext context) => TextButton(
+          onPressed: () => Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (BuildContext _) => page)),
+          child: const Text('Open'),
         ),
       ),
     ),
   );
 
   /// Lets the database answer in real time.
-  Future<void> settle(WidgetTester tester) => tester.runAsync(() async {
-    for (int i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  });
-
-  /// Closes the database streams, whose timers would outlive the test.
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
+  Future<void> settle(WidgetTester tester) =>
+      tester.runAsync(() => pumpUntilIdle(tester));
 
   Future<void> open(WidgetTester tester, Widget page) async {
     tester.view
@@ -204,6 +158,27 @@ void main() {
     expect((await stored(tester)).title, 'Our home');
     await unmount(tester);
   });
+
+  for (final (String typed, String kept) in <(String, String)>[
+    ('', 'Our flat'),
+    ('My home', 'My home'),
+  ]) {
+    testWidgets('with "$typed" typed, a name from another device leaves $kept '
+        'after Back', (WidgetTester tester) async {
+      await open(tester, SpaceSettingsPage(space: space));
+      final Finder field = find.byType(TextField).first;
+      if (typed.isNotEmpty) await tester.enterText(field, typed);
+      await tester.runAsync(() => repos.spaces.setTitle(space.id, 'Our flat'));
+      await settle(tester);
+      expect(tester.widget<TextField>(field).controller!.text, kept);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+
+      expect((await stored(tester)).title, kept);
+      await unmount(tester);
+    });
+  }
 
   testWidgets('an emptied name keeps the stored one after Back', (
     WidgetTester tester,
@@ -295,7 +270,15 @@ void main() {
     await tester.enterText(inDialog(find.byType(TextField)), 'Home');
     await settle(tester);
     await tester.tap(inDialog(find.text('Delete')));
-    await settle(tester);
+    await tester.runAsync(
+      () => pumpUntil(
+        tester,
+        () =>
+            find.byType(LeafLoader).evaluate().isNotEmpty &&
+            find.byType(Dialog).evaluate().isEmpty,
+        awaited: 'the progress',
+      ),
+    );
 
     expect(find.byType(LeafLoader), findsOneWidget);
     final Iterable<FilledButton> buttons = tester.widgetList(
@@ -320,7 +303,13 @@ void main() {
     await tester.tap(find.text('Cloud'));
     await settle(tester);
     await tester.tap(find.byType(FilledButton));
-    await settle(tester);
+    await tester.runAsync(
+      () => pumpUntil(
+        tester,
+        () => find.byType(LeafLoader).evaluate().isNotEmpty,
+        awaited: 'the progress',
+      ),
+    );
     expect(find.byType(LeafLoader), findsOneWidget);
 
     cloudAnswer.complete(CloudResult.done);

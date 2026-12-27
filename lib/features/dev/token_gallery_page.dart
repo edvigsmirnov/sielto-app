@@ -8,9 +8,11 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/theme/theme_mode_controller.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
+import 'package:sielto/core/ui/sage_widgets.dart';
+import 'package:sielto/domain/ledger/ledger_walker.dart';
 
-/// Every token and primitive, with theme and locale switches. Development
-/// only. Labels are fixtures, not localized.
+/// The colours, the text styles and the basic parts, with theme and locale
+/// switches. Development only. Labels are fixtures, not localized.
 class TokenGalleryPage extends ConsumerWidget {
   const TokenGalleryPage({super.key});
 
@@ -52,10 +54,10 @@ class TokenGalleryPage extends ConsumerWidget {
           SageSpace.xl * 2,
         ),
         children: <Widget>[
-          const _SectionLabel('Loader'),
+          const SectionLabel('Loader'),
           const _LoaderPreview(),
 
-          const _SectionLabel('Grounds'),
+          const SectionLabel('Grounds'),
           _Swatches(<_Token>[
             _Token('canvas', c.canvas, 'Outer canvas, sheet backdrop'),
             _Token('surface', c.surface, 'App background'),
@@ -67,7 +69,7 @@ class TokenGalleryPage extends ConsumerWidget {
             ),
           ]),
 
-          const _SectionLabel('Ink'),
+          const SectionLabel('Ink'),
           _Swatches(<_Token>[
             _Token('ink', c.ink, 'Primary text'),
             _Token('inkHeading', c.inkHeading, 'Section headings'),
@@ -77,7 +79,7 @@ class TokenGalleryPage extends ConsumerWidget {
             _Token('border', c.border, 'Input borders'),
           ]),
 
-          const _SectionLabel('Accent'),
+          const SectionLabel('Accent'),
           _Swatches(<_Token>[
             _Token('accent', c.accent, 'Solid fills, the brand pair'),
             _Token(
@@ -90,33 +92,38 @@ class TokenGalleryPage extends ConsumerWidget {
             _Token('accentTintAlt', c.accentTintAlt, 'Icon chips'),
           ]),
 
-          const _SectionLabel('Semantic'),
+          const SectionLabel('Semantic'),
           _Swatches(<_Token>[
             _Token('danger', c.danger, 'Overspend, destructive'),
             _Token('dangerTint', c.dangerTint, 'Overdue section'),
-            _Token('warning', c.warning, 'Warning text'),
-            _Token('warningAccent', c.warningAccent, 'Invariant: orange icon'),
+            _Token('warning', c.warning, 'Warning text and icons'),
             _Token('warningTint', c.warningTint, 'Warning wash'),
             _Token('sand', c.sand, 'Uncertainty band'),
-            _Token('sandTint', c.sandTint, 'Band fill'),
           ]),
 
-          const _SectionLabel('Coverage indicator'),
-          _Card(
+          const SectionLabel('Coverage indicator'),
+          SageCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: SageSpace.md,
               children: <Widget>[
-                const _Dot(_Coverage.covered),
-                const SizedBox(height: SageSpace.md),
-                const _Dot(_Coverage.exact),
-                const SizedBox(height: SageSpace.md),
-                const _Dot(_Coverage.short),
+                for (final Coverage coverage in Coverage.values)
+                  Row(
+                    spacing: SageSpace.md,
+                    children: <Widget>[
+                      CoverageDot(coverage),
+                      Text(
+                        tr('coverage.${coverage.name}'),
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
 
-          const _SectionLabel('Plurals'),
-          _Card(
+          const SectionLabel('Plurals'),
+          SageCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: SageSpace.sm,
@@ -133,8 +140,8 @@ class TokenGalleryPage extends ConsumerWidget {
             ),
           ),
 
-          const _SectionLabel('Type ramp'),
-          _Card(
+          const SectionLabel('Type ramp'),
+          SageCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: SageSpace.sm,
@@ -164,8 +171,8 @@ class TokenGalleryPage extends ConsumerWidget {
             ),
           ),
 
-          const _SectionLabel('Primitives'),
-          _Card(
+          const SectionLabel('Primitives'),
+          SageCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: SageSpace.md,
@@ -192,45 +199,7 @@ class TokenGalleryPage extends ConsumerWidget {
                       label: Text(tr('payment.overdue')),
                       backgroundColor: c.dangerTint,
                     ),
-                    Chip(
-                      label: Text(tr('payment.uncertain')),
-                      backgroundColor: c.sandTint,
-                    ),
                   ],
-                ),
-              ],
-            ),
-          ),
-
-          const _SectionLabel('Row rhythm'),
-          _Card(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: <Widget>[
-                _Row(
-                  label: 'Rent',
-                  amount: '-1 200,00',
-                  paid: true,
-                  mandatory: true,
-                ),
-                _Row(
-                  label: 'Internet',
-                  amount: '-39,90',
-                  paid: true,
-                  mandatory: true,
-                ),
-                _Row(
-                  label: 'Groceries',
-                  amount: '-85,00',
-                  paid: false,
-                  mandatory: false,
-                ),
-                _Row(
-                  label: 'Salary',
-                  amount: '+2 400,00',
-                  paid: false,
-                  mandatory: false,
-                  income: true,
                 ),
               ],
             ),
@@ -246,100 +215,6 @@ Future<void> _cycleLocale(BuildContext context) {
   final List<Locale> locales = context.supportedLocales;
   final int next = (locales.indexOf(context.locale) + 1) % locales.length;
   return context.setLocale(locales[next]);
-}
-
-enum _Coverage { covered, exact, short }
-
-class _Dot extends StatelessWidget {
-  const _Dot(this.coverage);
-
-  final _Coverage coverage;
-
-  @override
-  Widget build(BuildContext context) {
-    final SageColors c = context.sage;
-    final (Color color, String label) = switch (coverage) {
-      _Coverage.covered => (c.accentStrong, tr('coverage.covered')),
-      _Coverage.exact => (c.warning, tr('coverage.exact')),
-      _Coverage.short => (c.danger, tr('coverage.short')),
-    };
-    return Row(
-      children: <Widget>[
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: SageSpace.md),
-        Text(label, style: Theme.of(context).textTheme.bodyLarge),
-      ],
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.label,
-    required this.amount,
-    required this.paid,
-    required this.mandatory,
-    this.income = false,
-  });
-
-  final String label;
-  final String amount;
-  final bool paid;
-  final bool mandatory;
-  final bool income;
-
-  @override
-  Widget build(BuildContext context) {
-    final SageColors c = context.sage;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: SageSpace.gutter,
-        vertical: SageSpace.row,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.hairline)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: paid ? c.accentStrong : Colors.transparent,
-              border: paid ? null : Border.all(color: c.border, width: 1.5),
-            ),
-            child: paid ? Icon(Icons.check, size: 14, color: c.accentOn) : null,
-          ),
-          const SizedBox(width: SageSpace.md),
-          Container(
-            width: 3,
-            height: 18,
-            decoration: BoxDecoration(
-              color: mandatory ? c.accent : Colors.transparent,
-              border: mandatory ? null : Border.all(color: c.accent, width: 1),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: SageSpace.md),
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
-          ),
-          Text(
-            amount,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: income ? c.accentStrong : c.ink,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Token {
@@ -403,40 +278,6 @@ class _Swatches extends StatelessWidget {
     return a == 255
         ? '#${two(r)}${two(g)}${two(b)}'
         : '#${two(a)}${two(r)}${two(g)}${two(b)}';
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, SageSpace.xl, 0, SageSpace.md),
-      child: Text(
-        text.toUpperCase(),
-        style: Theme.of(context).textTheme.labelSmall,
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child, this.padding});
-
-  final Widget child;
-  final EdgeInsetsGeometry? padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: padding ?? const EdgeInsets.all(SageSpace.gutter),
-        child: child,
-      ),
-    );
   }
 }
 

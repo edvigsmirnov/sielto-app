@@ -16,6 +16,8 @@ import 'package:sielto/features/onboarding/onboarding_page.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
 import 'package:sielto/main.dart';
 
+import '../support/test_app.dart';
+
 void main() {
   testWidgets('with archived Spaces only, the app opens the Space list', (
     WidgetTester t,
@@ -56,12 +58,13 @@ void main() {
         settings: settings,
       ),
     );
-    for (int i = 0; i < 20; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 25)),
-      );
-      await t.pump(const Duration(milliseconds: 100));
-    }
+    await t.runAsync(
+      () => pumpUntil(
+        t,
+        () => find.text('Household').evaluate().isNotEmpty,
+        awaited: 'the Space list',
+      ),
+    );
 
     expect(find.byType(OnboardingPage), findsNothing);
     expect(find.byType(ChooseSpacePage), findsOneWidget);

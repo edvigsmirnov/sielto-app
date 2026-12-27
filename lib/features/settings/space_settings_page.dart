@@ -22,9 +22,11 @@ import 'package:sielto/features/categories/categories_page.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/incomes/income_rules_page.dart';
+import 'package:sielto/features/members/member_actions.dart';
 import 'package:sielto/features/members/members_data.dart';
 import 'package:sielto/features/members/members_page.dart';
 import 'package:sielto/features/security/security_page.dart';
+import 'package:sielto/features/spaces/space_actions.dart';
 import 'package:sielto/features/spaces/space_avatar.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
@@ -43,6 +45,9 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
   late final TextEditingController _title = TextEditingController(
     text: widget.space.title,
   );
+
+  /// The stored name that the field was last filled with.
+  late String _filledTitle = widget.space.title;
 
   /// Waits for the cloud. Null while nothing does.
   _CloudAction? _running;
@@ -104,6 +109,11 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
     // Re-read so edits show immediately.
     final Space space =
         ref.watch(spaceByIdProvider(widget.space.id)) ?? widget.space;
+    // A name from another device shows unless one is being typed here.
+    ref.listen<Space?>(spaceByIdProvider(widget.space.id), (_, Space? next) {
+      if (next == null || _title.text != _filledTitle) return;
+      _title.text = _filledTitle = next.title;
+    });
     final bool isCurrent = ref.watch(currentSpaceProvider)?.id == space.id;
     final SpaceRepository repo = ref.watch(repositoriesProvider).spaces;
     final bool owner = space.ownerId == ref.watch(userIdProvider);
@@ -147,8 +157,8 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
                     inputFormatters: titleLimit,
                     textCapitalization: TextCapitalization.sentences,
                     style: Theme.of(context).textTheme.bodyLarge,
-                    onSubmitted: (String _) => _leaveTitle(space),
-                    onTapOutside: (PointerDownEvent _) => _leaveTitle(space),
+                    onSubmitted: (String _) => _finishTitle(space),
+                    onTapOutside: (PointerDownEvent _) => _finishTitle(space),
                   ),
                 ),
               ),
@@ -323,15 +333,17 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
   }
 
   /// An empty title reverts.
-  Future<void> _leaveTitle(Space space) async {
+  Future<void> _finishTitle(Space space) async {
     if (_title.text.trim().isEmpty) _title.text = space.title;
     await _saveTitle(space);
   }
 
-  /// Writes nothing for an empty or unchanged title.
+  /// Writes nothing for an empty title, and nothing for one that nobody typed:
+  /// the stored name may have changed on another device meanwhile.
   Future<void> _saveTitle(Space space) async {
     final String title = _title.text.trim();
-    if (title.isEmpty || title == space.title) return;
+    if (title.isEmpty || title == _filledTitle) return;
+    _filledTitle = title;
     await ref.read(repositoriesProvider).spaces.setTitle(space.id, title);
   }
 
@@ -380,34 +392,8 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
     if (!confirmed || !mounted) return;
     if (!await confirmIdentity(context, ref) || !mounted) return;
 
-    // Read first: closing the Space can close this page.
-    final SyncController sync = ref.read(syncProvider.notifier);
-    final SpaceRepository spaces = ref.read(repositoriesProvider).spaces;
-    _done(
-      await _run(
-        _CloudAction.delete,
-        () => _closedWhile(space, () async {
-          if (cloud) return sync.deleteEverywhere(space.id);
-          await spaces.deleteForever(space.id);
-          return CloudResult.done;
-        }),
-      ),
-    );
-  }
-
-  /// Closes [space] while [action] runs; reopens it if [action] fails.
-  Future<CloudResult> _closedWhile(
-    Space space,
-    Future<CloudResult> Function() action,
-  ) async {
-    final CurrentSpaceIdController current = ref.read(
-      currentSpaceIdProvider.notifier,
-    );
-    final bool wasOpen = ref.read(currentSpaceIdProvider) == space.id;
-    if (wasOpen) await current.select(null);
-    final CloudResult result = await action();
-    if (result != CloudResult.done && wasOpen) await current.select(space.id);
-    return result;
+    final SpaceActions actions = ref.read(spaceActionsProvider.notifier);
+    _done(await _run(_CloudAction.delete, () => actions.delete(space)));
   }
 
   /// Closes the page, or says why the action failed.
@@ -449,7 +435,6 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
 
   /// The creator names a successor first; alone, leaving is deleting.
   Future<void> _leaveAsOwner(Space space) async {
-    final SyncController sync = ref.read(syncProvider.notifier);
     final MemberList loaded = await _run(
       _CloudAction.leave,
       () => ref.refresh(membersProvider(space.id).future),
@@ -478,30 +463,15 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
     );
     if (successor == null || !mounted) return;
     if (!await confirmIdentity(context, ref) || !mounted) return;
-    final bool transferred = await _run(
-      _CloudAction.leave,
-      () => sync.transferOwnership(space.id, successor.userId),
-    );
-    if (!mounted) return;
-    if (!transferred) {
-      _tellIfFailed(CloudResult.noNetwork);
-      return;
-    }
-    await _leaveNow(space);
+    await _leaveNow(space, newOwnerId: successor.userId);
   }
 
-  Future<void> _leaveNow(Space space) async {
-    // Read first: closing the Space can close this page.
-    final SyncController sync = ref.read(syncProvider.notifier);
+  Future<void> _leaveNow(Space space, {String? newOwnerId}) async {
+    final SpaceActions actions = ref.read(spaceActionsProvider.notifier);
     _done(
       await _run(
         _CloudAction.leave,
-        () => _closedWhile(
-          space,
-          () async => await sync.leaveSpace(space.id)
-              ? CloudResult.done
-              : CloudResult.noNetwork,
-        ),
+        () => actions.leave(space, newOwnerId: newOwnerId),
       ),
     );
   }
@@ -518,14 +488,8 @@ class _SpaceSettingsPageState extends ConsumerState<SpaceSettingsPage> {
     );
     if (!confirmed) return;
 
-    await ref
-        .read(repositoriesProvider)
-        .spaces
-        .setArchived(space.id, isArchived: true);
-    if (ref.read(currentSpaceIdProvider) == space.id) {
-      await ref.read(currentSpaceIdProvider.notifier).select(null);
-    }
-    if (mounted) Navigator.of(context).pop();
+    await ref.read(spaceActionsProvider.notifier).archive(space);
+    if (mounted) closeOwnRoute(context);
   }
 }
 
@@ -556,6 +520,8 @@ class _LimitStepper extends StatelessWidget {
             title: tr('members.limit'),
             initial: '$value',
             maxLength: _maxDigits,
+            digitsOnly: true,
+            allowEmpty: false,
             keyboardType: TextInputType.number,
           )) ??
           '',

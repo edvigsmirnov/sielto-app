@@ -43,6 +43,7 @@ class SyncWorker {
     this.deviceName,
     this.userId,
     this.onRemote,
+    this.newStopwatch = Stopwatch.new,
   });
 
   final AppDatabase db;
@@ -53,6 +54,9 @@ class SyncWorker {
 
   /// Fires before such a change is written.
   final void Function(String spaceId)? onRemote;
+
+  /// Measures how long a download takes.
+  final Stopwatch Function() newStopwatch;
 
   /// What other members changed during the last [syncAll].
   final List<RemoteChange> changes = <RemoteChange>[];
@@ -79,7 +83,7 @@ class SyncWorker {
     'synced_until',
   };
 
-  /// The server grants updates to these `spaces` columns only.
+  /// The `spaces` columns that an update sends to the server.
   static const List<String> _spaceEditable = <String>[
     'title',
     'space_type',
@@ -98,6 +102,12 @@ class SyncWorker {
   /// Rows committed out of order carry an earlier receipt time.
   static const Duration _overlap = Duration(minutes: 1);
 
+  /// A download longer than this is read again by the next one.
+  static const Duration _shortDownload = Duration(seconds: 30);
+
+  /// Ids in one request; more would make its address too long.
+  static const int _idsPerRequest = 100;
+
   /// False when this device has been unlinked; nothing is synced then.
   Future<bool> syncAll() async {
     if (!await touch()) return false;
@@ -110,13 +120,16 @@ class SyncWorker {
     await _archiveVanished(<String>{
       for (final Map<String, dynamic> r in remote) r['id'] as String,
     });
-    PostgrestException? refusal;
+    Exception? refusal;
     for (final Space space in await cloudSpaces()) {
       if (space.isArchived) continue;
       try {
         await syncSpace(space.id);
       } on PostgrestException catch (e) {
         // One refused Space must not hold back the rest.
+        refusal ??= e;
+      } on FormatException catch (e) {
+        // Nor must one with a value this app cannot read.
         refusal ??= e;
       }
     }
@@ -303,6 +316,29 @@ class SyncWorker {
       }
     }
     await _mark('spaces', rows, SyncStatus.synced);
+    if (rows.single.data['server_received_at'] == null) {
+      await _rememberReceipt(spaceId);
+    }
+  }
+
+  /// From here on the Space counts as uploaded, so that a deletion on another
+  /// device is noticed before this device has downloaded the Space.
+  Future<void> _rememberReceipt(String spaceId) async {
+    final Map<String, dynamic>? remote = await client
+        .from('spaces')
+        .select('server_received_at')
+        .eq('id', spaceId)
+        .maybeSingle();
+    if (remote == null) return;
+    await (db.update(
+      db.spaces,
+    )..where(($SpacesTable t) => t.id.equals(spaceId))).write(
+      SpacesCompanion(
+        serverReceivedAt: Value<DateTime?>(
+          DateTime.parse(remote['server_received_at'] as String),
+        ),
+      ),
+    );
   }
 
   /// Rows the app filled in by itself are insert-only: they never overwrite.
@@ -310,6 +346,20 @@ class SyncWorker {
     final List<QueryRow> rows = await _pending(table, 'space_id', spaceId);
     final List<QueryRow> sent = <QueryRow>[];
     final List<QueryRow> rejected = <QueryRow>[];
+    final Set<String> stored = <String>{};
+    Future<void> upload(List<QueryRow> batch, {required bool generated}) async {
+      final List<Map<String, dynamic>> written = await client
+          .from(table)
+          .upsert(<Map<String, Object?>>[
+            for (final QueryRow r in batch) _toServer(table, r),
+          ], ignoreDuplicates: generated)
+          .select('id');
+      stored.addAll(<String>[
+        for (final Map<String, dynamic> r in written) r['id'] as String,
+      ]);
+      sent.addAll(batch);
+    }
+
     for (final bool generated in <bool>[false, true]) {
       final List<QueryRow> group = <QueryRow>[
         for (final QueryRow r in rows)
@@ -321,18 +371,12 @@ class SyncWorker {
           i + _page > group.length ? group.length : i + _page,
         );
         try {
-          await client.from(table).upsert(<Map<String, Object?>>[
-            for (final QueryRow r in chunk) _toServer(table, r),
-          ], ignoreDuplicates: generated);
-          sent.addAll(chunk);
+          await upload(chunk, generated: generated);
         } on PostgrestException {
           // One refused row must not hold back the rest.
           for (final QueryRow r in chunk) {
             try {
-              await client
-                  .from(table)
-                  .upsert(_toServer(table, r), ignoreDuplicates: generated);
-              sent.add(r);
+              await upload(<QueryRow>[r], generated: generated);
             } on PostgrestException catch (e) {
               if (e.message == 'period_frozen') rejected.add(r);
             }
@@ -347,7 +391,17 @@ class SyncWorker {
     }
     await _mark(table, sent, SyncStatus.synced);
     await _mark(table, rejected, SyncStatus.rejected);
+    await _fetchLaterEdits(table, spaceId, <String>[
+      for (final QueryRow r in sent)
+        if (!_isGenerated(r) && !stored.contains(r.data['id']))
+          r.data['id'] as String,
+    ]);
     for (final QueryRow r in rejected) {
+      if (table != 'payments' && table != 'incomes') {
+        // No screen shows a refused edit of the other tables.
+        await takeServer(table, r.data['id'] as String);
+        continue;
+      }
       final bool deletion = r.read<bool>('is_deleted');
       final DateTime? mine = _editedAt(r.data['client_edited_at']);
       changes.add(
@@ -365,6 +419,22 @@ class SyncWorker {
       );
       // A deleted entry shows no row that could carry the mark.
       if (deletion) await takeServer(table, r.data['id'] as String);
+    }
+  }
+
+  /// Downloads the rows the server kept because it holds a later edit.
+  Future<void> _fetchLaterEdits(
+    String table,
+    String spaceId,
+    List<String> ids,
+  ) async {
+    for (int i = 0; i < ids.length; i += _idsPerRequest) {
+      final List<Map<String, dynamic>> rows = await client
+          .from(table)
+          .select()
+          .eq('space_id', spaceId)
+          .inFilter('id', ids.skip(i).take(_idsPerRequest).toList());
+      await _apply(table, rows, notice: true);
     }
   }
 
@@ -406,10 +476,17 @@ class SyncWorker {
     String? note,
     CalendarDate? on,
   }) async {
+    final QueryRow local = await db
+        .customSelect(
+          'SELECT space_id FROM $table WHERE id = ?',
+          variables: <Variable<Object>>[Variable<String>(id)],
+        )
+        .getSingle();
     final Map<String, dynamic>? remote = await client
         .from(table)
         .select()
         .eq('id', id)
+        .eq('space_id', local.read<String>('space_id'))
         .maybeSingle();
     if (remote == null) {
       await db.customUpdate(
@@ -428,7 +505,8 @@ class SyncWorker {
     });
     if (note != null && on != null) {
       await db.customUpdate(
-        'UPDATE $table SET notes = ?, client_edited_at = ?, '
+        'UPDATE $table SET notes = ?, '
+        'client_edited_at = max(?, ${SyncedRepository.editTimeAfterStored}), '
         "sync_status = 'pending' WHERE id = ?",
         variables: <Variable<Object>>[
           Variable<String>(
@@ -456,6 +534,7 @@ class SyncWorker {
     // The first download is everything, not news.
     final bool notice = since != null;
     DateTime? newest = space.syncedUntil;
+    final Stopwatch took = newStopwatch()..start();
 
     for (final String table in records) {
       // Pages continue after the last row read, not at an offset: a row
@@ -496,6 +575,16 @@ class SyncWorker {
       }
     }
 
+    // A row changed after its table was read, but before the last row of the
+    // others arrived, would fall between two downloads.
+    if (newest != null && took.elapsed > _shortDownload) {
+      newest = newest.subtract(took.elapsed);
+      if (space.syncedUntil case final DateTime before
+          when newest.isBefore(before)) {
+        newest = before;
+      }
+    }
+
     if (newest != space.syncedUntil) {
       await (db.update(db.spaces)
             ..where(($SpacesTable t) => t.id.equals(spaceId)))
@@ -503,7 +592,8 @@ class SyncWorker {
     }
   }
 
-  /// Writes [rows] unless the local row is pending with a later edit.
+  /// Writes [rows] unless the local row is pending with a later edit or
+  /// belongs to another Space: the server accepts the same id once per Space.
   Future<void> _apply(
     String table,
     List<Map<String, dynamic>> rows, {
@@ -519,6 +609,11 @@ class SyncWorker {
             ],
           )
           .getSingleOrNull();
+      if (local != null &&
+          table != 'spaces' &&
+          local.read<String>('space_id') != remote['space_id']) {
+        continue;
+      }
       if (local?.read<String>('sync_status') == 'rejected') continue;
       if (local != null && local.read<String>('sync_status') == 'pending') {
         final DateTime? mine = local.readNullable<DateTime>('client_edited_at');

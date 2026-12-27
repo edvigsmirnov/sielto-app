@@ -12,7 +12,7 @@ import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/dashboard_page.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
 
 import '../../support/test_app.dart';
 
@@ -286,6 +286,33 @@ void main() {
       expect(find.text('€1,400.00'), findsOneWidget);
       expect(amountOf(tester, 'Planned'), '€600.00');
 
+      await unmount(tester);
+    });
+
+    testWidgets('stores a date as fixed when asked', (
+      WidgetTester tester,
+    ) async {
+      late BudgetPeriod stored;
+      await tester.runAsync(() async {
+        await repos.periods.setDeadline(
+          period.id,
+          date: CalendarDate(2026, 10, 31),
+          isHard: false,
+        );
+        await openDashboard(tester);
+        await tester.tap(find.textContaining('31').first);
+        await pumpUntilIdle(tester);
+        await tester.tap(find.widgetWithText(SwitchListTile, 'Fixed date'));
+        await tester.pump();
+        await tester.tap(find.text('Save'));
+        await pumpUntilIdle(tester);
+        stored = (await repos.periods.continuousFor(space.id))!;
+      });
+
+      expect(
+        (stored.deadlineDate, stored.deadlineIsHard),
+        (CalendarDate(2026, 10, 31), true),
+      );
       await unmount(tester);
     });
 

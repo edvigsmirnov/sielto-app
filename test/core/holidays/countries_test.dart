@@ -51,6 +51,36 @@ void main() {
     });
   }
 
+  for (final (String language, String query, String found)
+      in <(String, String, String)>[
+        ('en', 'cote', 'Côte d’Ivoire'),
+        ('en', ' Curacao ', 'Curaçao'),
+        ('en', 'turkey', 'Türkiye'),
+        ('en', 'tr', 'Türkiye'),
+        ('de', 'osterreich', 'Österreich'),
+        ('de', 'Öster', 'Österreich'),
+        ('ru', 'турция', 'Турция'),
+      ]) {
+    test('"$query" finds $found in "$language"', () async {
+      final List<HolidayCountry> all = await container.read(
+        holidayCountriesProvider(language).future,
+      );
+
+      expect(
+        all.matching(query).map((HolidayCountry c) => c.name),
+        contains(found),
+      );
+    });
+  }
+
+  test('an empty query finds every country', () async {
+    final List<HolidayCountry> all = await container.read(
+      holidayCountriesProvider('en').future,
+    );
+
+    expect(all.matching(' '), all);
+  });
+
   test('every shipped language has its own country names', () async {
     final List<String> english = await countries('en');
     for (final AppLocale shipped in AppLocales.shipped) {

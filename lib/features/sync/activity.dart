@@ -5,26 +5,15 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/sync/sync_worker.dart';
+import 'package:sielto/core/ui/posted.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 
 /// A change by another member; [who] is the name this user sees.
 typedef Activity = ({RemoteChange change, String? who});
 
-/// The latest batch of messages for the shell to show.
-class Posted<T> extends Notifier<List<T>> {
-  @override
-  List<T> build() => <T>[];
-
-  void post(List<T> batch) => state = batch;
-}
-
 /// What other members changed in the last sync.
 final NotifierProvider<Posted<Activity>, List<Activity>> activityProvider =
     NotifierProvider<Posted<Activity>, List<Activity>>(Posted<Activity>.new);
-
-/// Titles of the payments that lost the period chosen for them.
-final NotifierProvider<Posted<String>, List<String>> releasedPinsProvider =
-    NotifierProvider<Posted<String>, List<String>>(Posted<String>.new);
 
 typedef RemoteEdit = ({String spaceId, DateTime at});
 

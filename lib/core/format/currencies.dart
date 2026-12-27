@@ -32,7 +32,7 @@ abstract final class Currencies {
   ];
 
   /// National currencies beside the one [regionDefaults] names.
-  static const List<String> _second = <String>['BTN', 'LSL', 'NAD'];
+  static const List<String> _secondNational = <String>['BTN', 'LSL', 'NAD'];
 
   /// By ISO 4217. The table in intl also lists currencies whose prices have
   /// cents, such as RSD.
@@ -91,7 +91,7 @@ abstract final class Currencies {
   static List<String> offered(String current) {
     final List<String> others = <String>{
       for (final (String _, String code) in regionDefaults.values) code,
-      ..._second,
+      ..._secondNational,
     }.toList()..sort();
     return <String>{current, ...common, ...others}.toList();
   }

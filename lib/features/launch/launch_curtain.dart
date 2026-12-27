@@ -40,9 +40,17 @@ final Provider<bool> launchReadyProvider = Provider<bool>((Ref ref) {
 /// Continues the Android splash until the first screen is ready. Cold start
 /// only.
 class LaunchCurtain extends ConsumerStatefulWidget {
-  const LaunchCurtain({required this.child, super.key});
+  const LaunchCurtain({
+    required this.child,
+    this.databaseOpen = true,
+    super.key,
+  });
 
   final Widget child;
+
+  /// False on the pages before the database opens: they have nothing to wait
+  /// for, and reading a Space there fails.
+  final bool databaseOpen;
 
   /// Set by [arm]. Tests do not call it and get no curtain.
   static bool armed = false;
@@ -102,6 +110,10 @@ class _LaunchCurtainState extends ConsumerState<LaunchCurtain> {
     );
     // Reveals after 6 s at the latest.
     _timers.add(Timer(const Duration(seconds: 6), _reveal));
+    if (!widget.databaseOpen) {
+      _reveal();
+      return;
+    }
     _ready = ref.listenManual<bool>(launchReadyProvider, (bool? _, bool ready) {
       if (ready) _reveal();
     }, fireImmediately: true);
@@ -126,11 +138,12 @@ class _LaunchCurtainState extends ConsumerState<LaunchCurtain> {
   Future<void> _reveal() async {
     if (_phase != _Phase.covering) return;
     _stopWatching();
-    final bool firstRun = ref.read(currentSpaceProvider) == null;
+    final bool hasSpace =
+        widget.databaseOpen && ref.read(currentSpaceProvider) != null;
     // Lets the screen underneath paint.
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    if (firstRun) {
+    if (!hasSpace) {
       setState(() => _phase = _Phase.fading);
       return;
     }

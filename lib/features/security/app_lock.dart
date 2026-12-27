@@ -3,20 +3,27 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/security/pin_store.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 
 const int pinMinLength = 4;
 const int pinMaxLength = 6;
+
+/// The clock that measures [lockGraceProvider].
+final Provider<DateTime Function()> lockNowProvider =
+    Provider<DateTime Function()>((Ref ref) => DateTime.now);
 
 /// Time in the background before the lock returns.
 final Provider<Duration> lockGraceProvider = Provider<Duration>(
@@ -29,12 +36,19 @@ final Provider<PinStore> pinStoreProvider = Provider<PinStore>(
 
 class AppLockEnabledController extends Notifier<bool> {
   @override
-  bool build() => ref.watch(localSettingsProvider).appLockEnabled;
+  bool build() =>
+      ref.watch(localSettingsProvider).appLockEnabled &&
+      // The PIN needs the keyring; the start password already guards the app.
+      !ref.watch(keyManagerProvider).usesPassphrase;
 
+  /// With biometrics too, where the device has them.
   Future<void> enable(String pin) async {
     await ref.read(pinStoreProvider).set(pin);
     await ref.read(localSettingsProvider).setAppLockEnabled(value: true);
     state = true;
+    if (await ref.read(biometricAvailableProvider.future)) {
+      await ref.read(biometricUnlockProvider.notifier).set(value: true);
+    }
   }
 
   Future<void> disable() async {
@@ -65,11 +79,16 @@ biometricUnlockProvider = NotifierProvider<BiometricUnlockController, bool>(
   BiometricUnlockController.new,
 );
 
-/// local_auth has no Linux backend.
+/// local_auth has no Linux backend. Asked again whenever the app returns, since
+/// a fingerprint can be added in the settings of the phone.
 final FutureProvider<bool> biometricAvailableProvider = FutureProvider<bool>((
   Ref ref,
 ) async {
   if (Platform.isLinux) return false;
+  final AppLifecycleListener lifecycle = AppLifecycleListener(
+    onResume: ref.invalidateSelf,
+  );
+  ref.onDispose(lifecycle.dispose);
   final LocalAuthentication auth = LocalAuthentication();
   try {
     // On Android a screen PIN alone counts as supported.
@@ -91,13 +110,18 @@ enum BiometricResult {
   unavailable,
 }
 
-/// Never falls back to the PIN of the device. [retries] more tries after a
-/// system cancel while in the foreground.
-Future<BiometricResult> authenticateBiometric({int retries = 0}) async {
+/// Never falls back to the PIN of the device, except on Windows, where Windows
+/// Hello always takes its own PIN too. The prompt shows [reason]. [retries]
+/// more tries after a system cancel while in the foreground.
+Future<BiometricResult> authenticateBiometric({
+  required String reason,
+  int retries = 0,
+}) async {
   try {
     return await LocalAuthentication().authenticate(
-          localizedReason: tr('lock.biometricReason'),
-          biometricOnly: true,
+          localizedReason: reason,
+          // The Windows plugin throws an UnsupportedError on true.
+          biometricOnly: defaultTargetPlatform != TargetPlatform.windows,
         )
         ? BiometricResult.passed
         : BiometricResult.notPassed;
@@ -107,7 +131,7 @@ Future<BiometricResult> authenticateBiometric({int retries = 0}) async {
         (e.code == LocalAuthExceptionCode.systemCanceled ||
             e.code == LocalAuthExceptionCode.uiUnavailable)) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
-      return authenticateBiometric(retries: retries - 1);
+      return authenticateBiometric(reason: reason, retries: retries - 1);
     }
     return switch (e.code) {
       LocalAuthExceptionCode.authInProgress ||
@@ -117,7 +141,8 @@ Future<BiometricResult> authenticateBiometric({int retries = 0}) async {
       LocalAuthExceptionCode.userRequestedFallback => BiometricResult.notPassed,
       _ => BiometricResult.unavailable,
     };
-  } on Exception {
+  } on Exception catch (e) {
+    logFailure('ask for biometrics', e);
     return BiometricResult.unavailable;
   }
 }
@@ -131,6 +156,10 @@ final GlobalKey<NavigatorState> _lockNavigator = GlobalKey<NavigatorState>();
 class AppLockController extends Notifier<bool> with WidgetsBindingObserver {
   DateTime? _hiddenAt;
 
+  /// Runs on when the clock is set back, but stands still while a phone
+  /// sleeps, so the time away is measured both ways.
+  final Stopwatch _sinceHidden = Stopwatch();
+
   @override
   bool build() {
     WidgetsBinding.instance.addObserver(this);
@@ -142,24 +171,46 @@ class AppLockController extends Notifier<bool> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.hidden || AppLifecycleState.paused:
-        _hiddenAt ??= DateTime.now();
+        _startCounting();
+      case AppLifecycleState.inactive:
+        // Also a window that is visible again without the focus.
+        _lockAfterGrace();
+        // Wayland reports a minimised window as one without the focus.
+        Platform.isLinux ? _startCounting() : _stopCounting();
       case AppLifecycleState.resumed:
-        final DateTime? hiddenAt = _hiddenAt;
-        _hiddenAt = null;
-        if (hiddenAt != null &&
-            DateTime.now().difference(hiddenAt) >=
-                ref.read(lockGraceProvider) &&
-            ref.read(appLockEnabledProvider)) {
-          this.state = true;
-          // A confirmed Recovery Key counts no longer. Its prompt stays, since
-          // the key may come from another app.
-          _lockNavigator.currentState?.popUntil(
-            (Route<dynamic> r) => r.isFirst || r is! PageRoute<dynamic>,
-          );
-        }
-      case AppLifecycleState.inactive || AppLifecycleState.detached:
+        _lockAfterGrace();
+        _stopCounting();
+      case AppLifecycleState.detached:
         break;
     }
+  }
+
+  void _startCounting() {
+    _hiddenAt ??= ref.read(lockNowProvider)();
+    _sinceHidden.start();
+  }
+
+  void _stopCounting() {
+    _hiddenAt = null;
+    _sinceHidden
+      ..stop()
+      ..reset();
+  }
+
+  void _lockAfterGrace() {
+    final DateTime? hiddenAt = _hiddenAt;
+    if (hiddenAt == null || !ref.read(appLockEnabledProvider)) return;
+    final Duration grace = ref.read(lockGraceProvider);
+    final Duration away = ref.read(lockNowProvider)().difference(hiddenAt);
+    if (!away.isNegative && away < grace && _sinceHidden.elapsed < grace) {
+      return;
+    }
+    state = true;
+    // A confirmed Recovery Key counts no longer. Its prompt stays, since the
+    // key may come from another app.
+    _lockNavigator.currentState?.popUntil(
+      (Route<dynamic> r) => r.isFirst || r is! PageRoute<dynamic>,
+    );
   }
 
   /// Back closes what the lock screen opened, else leaves the app. It never
@@ -251,7 +302,10 @@ class _LockScreen extends ConsumerStatefulWidget {
 class _LockScreenState extends ConsumerState<_LockScreen> {
   late final AppLifecycleListener _lifecycle;
   final FocusScopeNode _focus = FocusScopeNode();
-  bool _hidden = false;
+
+  /// Locked in a window without the focus: the prompt waits for it.
+  bool _hidden =
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.inactive;
   bool _authenticating = false;
   bool _promptAgain = false;
 
@@ -319,6 +373,7 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
     if (_authenticating) return BiometricResult.notPassed;
     _authenticating = true;
     final BiometricResult result = await authenticateBiometric(
+      reason: tr('lock.biometricReason'),
       retries: retries,
     );
     _authenticating = false;
@@ -376,7 +431,8 @@ class _UnlockPageState extends ConsumerState<_UnlockPage> {
     if (pin == null || !mounted) return;
     try {
       await ref.read(pinStoreProvider).set(pin);
-    } on Exception {
+    } on Exception catch (e) {
+      logFailure('save the PIN', e);
       if (mounted) setState(() => _error = tr('common.saveFailed'));
       return;
     }
@@ -545,7 +601,8 @@ class _PinEntryState extends State<PinEntry>
     final DateTime? retryAt;
     try {
       retryAt = await check(pin);
-    } on Exception {
+    } on Exception catch (e) {
+      logFailure('check the PIN', e);
       // Secure storage can fail after start; the keypad must stay usable.
       if (mounted) {
         setState(() {

@@ -11,13 +11,15 @@ import 'package:sielto/core/format/money_input.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/amount_formatter.dart';
 import 'package:sielto/core/ui/character_limit.dart';
+import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 
-/// Text limits, mirrored by the server's CHECKs.
+/// Text limits. The server's CHECKs mirror all but [dayTitle], which stays on
+/// the device.
 abstract final class TextLimits {
   static const int title = 100;
   static const int name = 40;
@@ -273,6 +275,7 @@ class TapField extends StatelessWidget {
     super.key,
   });
 
+  /// Null turns the field off.
   final VoidCallback? onTap;
   final InputDecoration decoration;
   final Widget child;
@@ -280,10 +283,14 @@ class TapField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
+    enabled: onTap != null,
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(SageRadius.input),
-      child: InputDecorator(decoration: decoration, child: child),
+      child: InputDecorator(
+        decoration: decoration.copyWith(enabled: onTap != null),
+        child: child,
+      ),
     ),
   );
 }
@@ -307,13 +314,14 @@ class DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
+    final bool enabled = onTap != null;
     return TapField(
       onTap: onTap,
       decoration: InputDecoration(
         suffixIcon: Icon(
           Icons.calendar_today_outlined,
           size: 18,
-          color: sage.inkLabel,
+          color: enabled ? sage.inkLabel : sage.inkDisabled,
         ),
         enabledBorder: warn
             ? OutlineInputBorder(
@@ -322,7 +330,11 @@ class DateField extends StatelessWidget {
               )
             : null,
       ),
-      child: Text(label, style: Theme.of(context).textTheme.bodyLarge),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(color: enabled ? sage.ink : sage.inkDisabled),
+      ),
     );
   }
 }
@@ -342,7 +354,7 @@ String shownNote(BuildContext context, String note) {
     }
     return tr(
       'freeze.addedOn',
-      namedArgs: <String, String>{'date': dates.dayMonth(day)},
+      namedArgs: <String, String>{'date': dates.full(day)},
     );
   });
 }
@@ -412,6 +424,7 @@ class SecretField extends StatefulWidget {
     required this.controller,
     this.autofocus = false,
     this.errorText,
+    this.selectOnError = false,
     this.onSubmitted,
     super.key,
   });
@@ -419,6 +432,10 @@ class SecretField extends StatefulWidget {
   final TextEditingController controller;
   final bool autofocus;
   final String? errorText;
+
+  /// Selects the text when [errorText] appears, so typing replaces it. For
+  /// errors that come after a check, not while typing.
+  final bool selectOnError;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -426,11 +443,36 @@ class SecretField extends StatefulWidget {
 }
 
 class _SecretFieldState extends State<SecretField> {
+  final FocusNode _focus = FocusNode();
   bool _hidden = true;
+
+  @override
+  void didUpdateWidget(SecretField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectOnError &&
+        widget.errorText != null &&
+        oldWidget.errorText == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _focus.requestFocus();
+        widget.controller.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: widget.controller.text.length,
+        );
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: widget.controller,
+    focusNode: _focus,
     autofocus: widget.autofocus,
     obscureText: _hidden,
     autocorrect: false,
@@ -521,7 +563,7 @@ class _AmountSheetState extends State<_AmountSheet> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) closeOwnRoute(context);
   }
 
   @override

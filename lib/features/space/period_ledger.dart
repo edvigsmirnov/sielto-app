@@ -9,8 +9,8 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/periods/period_choice.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
-/// One income cycle, walked from its anchor income. `is_paid` changes no
-/// figure.
+/// One income cycle, walked from its anchor income. `is_paid` moves only the
+/// paid total and [isJudged] of a cycle without income.
 class PeriodLedger extends SpaceLedger {
   const PeriodLedger({
     required this.period,
@@ -136,23 +136,7 @@ PeriodLedger buildPeriodLedger({
     if (entry != null) entries.add(entry);
   }
 
-  Decimal planned = Decimal.zero;
-  Decimal paid = Decimal.zero;
-  for (final Payment p in ofPeriod) {
-    planned += p.amount;
-    if (p.isPaid) paid += p.amount;
-  }
-
-  final CalendarDate from = period.startDate.isAfter(today)
-      ? period.startDate
-      : today;
-  Income? nearest;
-  for (final Income i in incomes) {
-    if (i.isPaid || i.expectedDate.isBefore(from)) continue;
-    if (nearest == null || i.expectedDate.isBefore(nearest.expectedDate)) {
-      nearest = i;
-    }
-  }
+  final (:Decimal planned, :Decimal paid) = totalsOf(ofPeriod);
 
   return PeriodLedger(
     period: period,
@@ -164,7 +148,10 @@ PeriodLedger buildPeriodLedger({
     today: today,
     totalPlanned: planned,
     totalPaid: paid,
-    nearestIncome: nearest,
+    nearestIncome: nearestIncome(
+      incomes,
+      from: period.startDate.isAfter(today) ? period.startDate : today,
+    ),
     anchorWithoutAmount: anchorWithoutAmount,
     hasIncome: inflows.isNotEmpty,
     hasUnpaidExpense: ofPeriod.any((Payment p) => !p.isPaid),

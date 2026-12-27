@@ -14,13 +14,14 @@ class LedgerEntry {
     this.sortOrder = 0,
     this.expenseType,
     this.isPaid = false,
+    this.paidAt,
     this.title = '',
   });
 
   final String id;
   final CalendarDate date;
 
-  /// Always positive; direction comes from [isIncome].
+  /// Never negative; direction comes from [isIncome].
   final Decimal amount;
 
   final bool isIncome;
@@ -32,6 +33,9 @@ class LedgerEntry {
   final ExpenseType? expenseType;
 
   final bool isPaid;
+
+  /// Null when the time of payment is not known.
+  final DateTime? paidAt;
   final String title;
 
   bool get isExpense => !isIncome;

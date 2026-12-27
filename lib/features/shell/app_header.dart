@@ -10,7 +10,7 @@ import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
 
 /// Header of the main screens. The profile opens over the current screen.
-class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
+class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   const AppHeader({required this.title, this.trailing, this.bottom, super.key});
 
   final String title;
@@ -29,7 +29,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
       Size.fromHeight(_toolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final Widget name = Text(
       title,
@@ -63,7 +63,11 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
             : Semantics(
                 button: true,
                 child: InkWell(
-                  onTap: () => showSpaceSwitcher(context),
+                  onTap: () => showSpaceSwitcher(
+                    context,
+                    onSettings: () =>
+                        pushPage<void>(context, const SettingsPage()),
+                  ),
                   borderRadius: BorderRadius.circular(SageRadius.chip),
                   child: Container(
                     constraints: const BoxConstraints(
@@ -130,10 +134,13 @@ class SettingsButton extends ConsumerWidget {
                         size: size / 2,
                         color: sage.accentStrong,
                       )
-                    : Text(
-                        initial,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: sage.accentStrong),
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          initial,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(color: sage.accentStrong),
+                        ),
                       ),
               ),
             ),

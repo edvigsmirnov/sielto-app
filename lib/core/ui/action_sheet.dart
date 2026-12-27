@@ -36,7 +36,6 @@ Offset? _lastPointer;
 
 /// Where the pointer last went down; null before any.
 Offset? get lastPointer => _lastPointer;
-bool get _keyed => keyboardDriven.value;
 
 /// True after a key press, false after a click or touch.
 final ValueNotifier<bool> keyboardDriven = ValueNotifier<bool>(false);
@@ -45,8 +44,8 @@ final ValueNotifier<bool> keyboardDriven = ValueNotifier<bool>(false);
 /// click or touch.
 Rect? get keyboardTarget {
   final Rect? focused = FocusManager.instance.primaryFocus?.rect;
-  final bool keyed = _keyed || _lastPointer == null;
-  return keyed && focused != null && focused.isFinite ? focused : null;
+  final bool usesFocus = keyboardDriven.value || _lastPointer == null;
+  return usesFocus && focused != null && focused.isFinite ? focused : null;
 }
 
 /// Where a context menu opens: the last click, or the focused control.

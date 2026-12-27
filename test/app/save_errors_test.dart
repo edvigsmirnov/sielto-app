@@ -1,29 +1,19 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show QueryRow;
 import 'package:drift/native.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/save_errors.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
+import 'package:sielto/features/launch/launch_curtain.dart';
 import 'package:sielto/main.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../support/test_app.dart';
 
 /// What a real database in its own isolate, as in the app, answers to a write
 /// that [refusal] makes impossible.
@@ -49,25 +39,15 @@ Future<Object> refusedWrite(Future<void> Function(AppDatabase) refusal) async {
 }
 
 void main() {
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-  });
+  setUpAll(initializeTestApp);
 
   Future<void> pumpApp(WidgetTester tester) async {
     final LocalSettings settings = await LocalSettings.load();
     await tester.pumpWidget(
-      EasyLocalization(
-        supportedLocales: AppLocales.supported,
-        path: AppLocales.path,
-        fallbackLocale: AppLocales.fallback,
-        startLocale: AppLocales.en,
-        saveLocale: false,
-        ignorePluralRules: false,
-        assetLoader: const _FileAssetLoader(),
+      withTranslations(
         child: ProviderScope(
           overrides: [localSettingsProvider.overrideWithValue(settings)],
+          observers: const <ProviderObserver>[LoadErrorObserver()],
           child: const BudgetApp(
             lockable: false,
             home: Scaffold(body: Text('Form')),
@@ -117,6 +97,23 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('Couldn’t save. Try again'), findsOne);
+  });
+
+  testWidgets('a page shown before the database opens records no failure', (
+    WidgetTester tester,
+  ) async {
+    final Directory folder = Directory.systemTemp.createTempSync('sielto_log');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    await tester.runAsync(() => openErrorLog(directory: folder));
+    LaunchCurtain.armed = true;
+    addTearDown(() => LaunchCurtain.armed = false);
+
+    await pumpApp(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Form'), findsOne);
+    expect(LaunchCurtain.covering.value, isFalse);
+    expect(failures(), isEmpty);
   });
 
   testWidgets('an error outside the database shows no message', (

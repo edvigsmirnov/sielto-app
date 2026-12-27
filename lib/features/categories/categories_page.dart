@@ -121,9 +121,13 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                                 selecting ||
                                     HardwareKeyboard.instance.isControlPressed
                                 ? _toggle(categories[index].id)
-                                : openCategoryForm(
+                                : pushPage<void>(
                                     context,
-                                    category: categories[index],
+                                    CategoryFormPage.edit(
+                                      categories[index],
+                                      onMoveRecords: moveRecords,
+                                      onDelete: deleteCategories,
+                                    ),
                                   ),
                             onDelete: () => deleteCategories(
                               context,
@@ -226,32 +230,46 @@ Future<bool> moveRecords(
       if (c.id != target.category?.id) c,
   ];
   if (sources.isEmpty) return false;
-  final int moved = await ref
-      .read(repositoriesProvider)
-      .payments
-      .moveCategories(<String>[
-        for (final Category c in sources) c.id,
-      ], target.category?.id);
+  final PaymentRepository payments = ref.read(repositoriesProvider).payments;
+  final List<Payment> moved = await payments.recategorize(<String>[
+    for (final Category c in sources) c.id,
+  ], target.category?.id);
   if (!context.mounted) return false;
-  ScaffoldMessenger.of(
+  final bool deleted = await deleteCategories(
     context,
-  ).say(tr('category.moved', namedArgs: <String, String>{'count': '$moved'}));
-  return deleteCategories(context, ref, sources, confirmed: confirmed);
+    ref,
+    sources,
+    confirmed: confirmed,
+    movedOut: moved,
+  );
+  if (!deleted && context.mounted) {
+    showUndoSnackbar(
+      context,
+      message: tr(
+        'category.moved',
+        namedArgs: <String, String>{'count': '${moved.length}'},
+      ),
+      onUndo: () => payments.restoreCategories(moved),
+    );
+  }
+  return deleted;
 }
 
 enum _Delete { moveFirst, delete }
 
-/// Deletes [categories] with an undo, asking first unless [confirmed]. When
+/// Deletes [categories] with an undo, which also takes back the payments
+/// [movedOut] of them. Asks first unless [confirmed]. When
 /// they hold entries, the reader may move those first. False when declined.
 Future<bool> deleteCategories(
   BuildContext context,
   WidgetRef ref,
   List<Category> categories, {
   bool confirmed = false,
+  List<Payment> movedOut = const <Payment>[],
 }) async {
+  final PaymentRepository payments = ref.read(repositoriesProvider).payments;
   final bool one = categories.length == 1;
   if (!confirmed) {
-    final PaymentRepository payments = ref.read(repositoriesProvider).payments;
     bool used = false;
     for (final Category c in categories) {
       used = used || await payments.anyVisibleInCategory(c.id);
@@ -310,6 +328,7 @@ Future<bool> deleteCategories(
       onUndo: () async {
         try {
           await repo.setDeleted(ids, deleted: false);
+          await payments.restoreCategories(movedOut);
         } on CategoryTitleTaken {
           messenger.say(tr('category.titleTaken'));
         }
@@ -416,10 +435,15 @@ class _CategoryTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: SageSpace.sm),
-                    Tag(
-                      tr('expenseType.${category.expenseType.name}'),
-                      ink: sage.inkSecondary,
-                      fill: sage.canvas,
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * 0.35,
+                      ),
+                      child: Tag(
+                        tr('expenseType.${category.expenseType.name}'),
+                        ink: sage.inkSecondary,
+                        fill: sage.canvas,
+                      ),
                     ),
                     const SizedBox(width: SageSpace.xs),
                     Icon(Icons.chevron_right, size: 18, color: sage.inkLabel),

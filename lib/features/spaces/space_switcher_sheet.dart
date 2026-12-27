@@ -11,22 +11,25 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/ledger/ledger_walker.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/members/join_space_page.dart';
-import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/settings/space_settings_page.dart';
 import 'package:sielto/features/spaces/space_avatar.dart';
 import 'package:sielto/features/spaces/space_coverage.dart';
 import 'package:sielto/features/spaces/space_form_page.dart';
+import 'package:sielto/features/update/update_ui.dart';
 
 /// Spaces switcher sheet; wide layouts show [SpacesPage] in a column instead.
-/// No combined total: Spaces can differ in currency.
-Future<void> showSpaceSwitcher(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (BuildContext _) => const _SpaceSwitcher(),
-    );
+/// No combined total: Spaces can differ in currency. [onSettings] opens general
+/// settings after the sheet closed; without it the sheet leads nowhere else.
+Future<void> showSpaceSwitcher(
+  BuildContext context, {
+  VoidCallback? onSettings,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (BuildContext _) => _SpaceSwitcher(onSettings: onSettings),
+);
 
 /// The switcher as a page, in a column or the side panel.
 class SpacesPage extends StatelessWidget {
@@ -55,7 +58,7 @@ class ChooseSpacePage extends StatelessWidget {
       maxWidth: 560,
       child: Padding(
         padding: EdgeInsets.only(top: SageSpace.sm),
-        child: _SpaceSwitcher(heading: false, settings: false),
+        child: _SpaceSwitcher(heading: false),
       ),
     ),
   );
@@ -80,7 +83,9 @@ class NewerSpacePage extends StatelessWidget {
               padding: const EdgeInsets.all(SageSpace.gutter),
               child: Text(tr('space.needsNewerApp')),
             ),
-            const _SpaceSwitcher(heading: false, settings: false),
+            const UpdateSection(),
+            const SizedBox(height: SageSpace.md),
+            const _SpaceSwitcher(heading: false),
           ],
         ),
       ),
@@ -89,13 +94,13 @@ class NewerSpacePage extends StatelessWidget {
 }
 
 class _SpaceSwitcher extends ConsumerStatefulWidget {
-  const _SpaceSwitcher({this.heading = true, this.settings = true});
+  const _SpaceSwitcher({this.heading = true, this.onSettings});
 
   /// A page already names itself in its app bar.
   final bool heading;
 
-  /// The phone's way to general settings.
-  final bool settings;
+  /// Opens general settings. Null shows no way to them.
+  final VoidCallback? onSettings;
 
   @override
   ConsumerState<_SpaceSwitcher> createState() => _SpaceSwitcherState();
@@ -124,7 +129,13 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
               .toList();
 
     return SafeArea(
-      child: Padding(
+      // A sheet does not move up for the keyboard by itself.
+      minimum: widget.heading
+          ? EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom)
+          : EdgeInsets.zero,
+      child: SingleChildScrollView(
+        // Leaves a drag to the page where everything fits.
+        primary: false,
         padding: const EdgeInsets.fromLTRB(
           SageSpace.gutter,
           0,
@@ -140,6 +151,7 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
               const SizedBox(height: SageSpace.md),
             ],
             TextField(
+              autofocus: desktopInput,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search, size: 20),
                 hintText: tr('space.search'),
@@ -157,22 +169,16 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
-            Flexible(
-              child: ListView.separated(
-                // Leaves a drag to the page where all its rows fit.
-                primary: false,
-                shrinkWrap: true,
-                itemCount: shown.length,
-                separatorBuilder: (BuildContext _, int _) => const Hairline(),
-                itemBuilder: (BuildContext context, int index) => _SpaceRow(
-                  space: shown[index],
-                  isCurrent: shown[index].id == currentId,
-                  coverage: coverage[shown[index].id],
-                  onOpen: () => _open(shown[index]),
-                  onSettings: () => _openSettings(shown[index]),
-                ),
+            for (final (int i, Space space) in shown.indexed) ...<Widget>[
+              if (i > 0) const Hairline(),
+              _SpaceRow(
+                space: space,
+                isCurrent: space.id == currentId,
+                coverage: coverage[space.id],
+                onOpen: () => _open(space),
+                onSettings: () => _openSettings(space),
               ),
-            ),
+            ],
             if (archived.isNotEmpty)
               ExpansionTile(
                 initiallyExpanded: spaces.isEmpty,
@@ -191,10 +197,12 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
                         spaceId: space.id,
                         title: space.title,
                       ),
-                      title: Text(space.title, overflow: TextOverflow.ellipsis),
-                      trailing: TextButton(
-                        onPressed: () => _unarchive(space),
-                        child: Text(tr('space.unarchive')),
+                      title: TextWithButton(
+                        text: space.title,
+                        button: TextButton(
+                          onPressed: () => _unarchive(space),
+                          child: Text(tr('space.unarchive')),
+                        ),
                       ),
                     ),
                 ],
@@ -210,8 +218,8 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
                 child: Text(tr('members.joinWithCode')),
               ),
             ),
-            // Wide, the profile button in the top bar opens them.
-            if (widget.settings && !isWide(context)) ...<Widget>[
+            if (widget.onSettings
+                case final VoidCallback onSettings) ...<Widget>[
               const SizedBox(height: SageSpace.md),
               const Hairline(),
               // General settings.
@@ -222,7 +230,7 @@ class _SpaceSwitcherState extends ConsumerState<_SpaceSwitcher> {
                 onTap: () {
                   HapticFeedback.lightImpact();
                   Navigator.of(context).pop();
-                  pushPage<void>(context, const SettingsPage());
+                  onSettings();
                 },
               ),
             ],
@@ -285,6 +293,7 @@ class _SpaceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final TextTheme text = Theme.of(context).textTheme;
+    final String storage = tr('storage.${space.storageMode.name}.name');
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -316,15 +325,19 @@ class _SpaceRow extends StatelessWidget {
               ink: sage.accentStrong,
               fill: sage.accentTintAlt,
             ),
-            // Cloud or device.
-            Icon(
-              space.storageMode == StorageMode.cloud
-                  ? Icons.cloud_outlined
-                  : desktopInput
-                  ? Icons.computer_outlined
-                  : Icons.smartphone,
-              size: 14,
-              color: sage.inkLabel,
+            Tooltip(
+              message: storage,
+              excludeFromSemantics: true,
+              child: Icon(
+                space.storageMode == StorageMode.cloud
+                    ? Icons.cloud_outlined
+                    : desktopInput
+                    ? Icons.computer_outlined
+                    : Icons.smartphone,
+                size: 14,
+                color: sage.inkLabel,
+                semanticLabel: storage,
+              ),
             ),
           ],
         ),

@@ -1,34 +1,19 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/settings/holidays_page.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 void main() {
   late AppDatabase db;
@@ -38,18 +23,12 @@ void main() {
   SpaceClock clockIn(int year) =>
       SpaceClock(timezone: 'UTC', now: () => DateTime.utc(year, 3, 15, 12));
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
     // Lists cached by another test never finish loading in this one.
     rootBundle.clear();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     await settings.setDefaultCountryCode('DE');
     db = inMemoryDatabase();
     repos = Repositories(db: db, clock: clockIn(2026), userId: 'user-1');
@@ -66,45 +45,19 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness(SpaceClock clock, Locale locale) => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: locale,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-        spaceClockProvider.overrideWithValue(clock),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: const HolidaysPage(),
-        ),
-      ),
-    ),
+  Widget harness(SpaceClock clock, Locale locale) => testApp(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+      spaceClockProvider.overrideWithValue(clock),
+    ],
+    locale: locale,
+    home: const HolidaysPage(),
   );
 
   /// Lets the database and the bundled lists answer in real time.
-  Future<void> settle(WidgetTester tester) => tester.runAsync(() async {
-    for (int i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  });
-
-  /// Closes the database streams, whose timers would outlive the test.
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
+  Future<void> settle(WidgetTester tester) =>
+      tester.runAsync(() => pumpUntilIdle(tester));
 
   /// The page in its first frames, before anything has loaded.
   Future<void> start(
@@ -179,6 +132,15 @@ void main() {
     expect(find.byIcon(Icons.check), findsOneWidget);
     await unmount(tester);
   });
+
+  testWidgets('on a computer the search for a country has the cursor at once', (
+    WidgetTester tester,
+  ) async {
+    await openCountries(tester);
+
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('a search for an unknown country says that none matches', (
     WidgetTester tester,

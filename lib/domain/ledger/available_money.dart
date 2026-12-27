@@ -13,100 +13,51 @@ class LedgerContext {
   final List<LedgerEntry> entries;
 }
 
-/// Income-driven mode: anchor amount plus arrived secondary incomes, minus the
-/// period's payments. Future incomes join on their own dates.
-@immutable
-class IncomeDrivenContext {
-  const IncomeDrivenContext({
-    required this.anchorAmount,
-    required this.arrivedSecondary,
-    required this.entries,
-  });
+/// When the balance of a Flow Space was set, and the day that was there.
+typedef BalanceTime = ({DateTime at, CalendarDate day});
 
-  /// Null when the anchor income has no amount.
-  final Decimal? anchorAmount;
-
-  /// Non-anchor incomes already received in this period.
-  final Decimal arrivedSecondary;
-
-  final List<LedgerEntry> entries;
-
-  bool get isComputable => anchorAmount != null;
-
-  LedgerContext? toLedgerContext() {
-    final Decimal? anchor = anchorAmount;
-    if (anchor == null) return null;
-    return LedgerContext(
-      available: anchor + arrivedSecondary,
-      entries: entries,
-    );
-  }
-}
-
-/// Flow mode. Excludes expenses paid and due on or before the balance
-/// snapshot day: the balance already reflects them.
+/// Flow mode. Excludes expenses paid before the balance was set: the balance
+/// already reflects them.
 abstract final class FlowContext {
   static LedgerContext build({
     required Decimal manualBalance,
     required List<LedgerEntry> entries,
-    CalendarDate? balanceSetOn,
+    BalanceTime? balanceSet,
   }) {
-    final List<LedgerEntry> kept = balanceSetOn == null
+    final List<LedgerEntry> kept = balanceSet == null
         ? entries
         : entries
-              .where((LedgerEntry e) => !_alreadyInBalance(e, balanceSetOn))
+              .where((LedgerEntry e) => !isInBalance(e, balanceSet))
               .toList();
     return LedgerContext(available: manualBalance, entries: kept);
   }
 
   static int excludedCount({
     required List<LedgerEntry> entries,
-    CalendarDate? balanceSetOn,
+    BalanceTime? balanceSet,
   }) {
-    if (balanceSetOn == null) return 0;
-    return entries
-        .where((LedgerEntry e) => _alreadyInBalance(e, balanceSetOn))
-        .length;
+    if (balanceSet == null) return 0;
+    return entries.where((LedgerEntry e) => isInBalance(e, balanceSet)).length;
   }
 
-  static bool _alreadyInBalance(LedgerEntry entry, CalendarDate balanceSetOn) =>
-      entry.isExpense && entry.isPaid && !entry.date.isAfter(balanceSetOn);
+  /// Whether [entry] was paid before the balance was set. Where the time of
+  /// payment is not known, the date decides, the day of the balance included.
+  static bool isInBalance(LedgerEntry entry, BalanceTime balanceSet) {
+    if (!entry.isExpense || !entry.isPaid) return false;
+    final DateTime? paidAt = entry.paidAt;
+    return paidAt == null
+        ? !entry.date.isAfter(balanceSet.day)
+        : paidAt.isBefore(balanceSet.at);
+  }
 }
 
-/// Budget mode: `budget_target` plus contributions. Target and deadline are
-/// optional and independent.
-@immutable
-class BudgetContext {
-  const BudgetContext({
-    required this.budgetTarget,
-    required this.contributions,
-    required this.entries,
-    this.deadlineDate,
-    this.deadlineIsHard = false,
-  });
-
-  final Decimal? budgetTarget;
-
-  /// Incomes recorded against the fund.
-  final Decimal contributions;
-
-  final List<LedgerEntry> entries;
-  final CalendarDate? deadlineDate;
-  final bool deadlineIsHard;
-
-  bool get hasFund => budgetTarget != null;
-
-  LedgerContext? toLedgerContext() {
-    final Decimal? target = budgetTarget;
-    if (target == null) return null;
-    return LedgerContext(available: target + contributions, entries: entries);
-  }
-
-  /// Entries after a hard deadline. Excluded from the fit, not deleted. A soft
-  /// deadline marks nothing.
-  List<LedgerEntry> get beyondDeadline {
-    final CalendarDate? deadline = deadlineDate;
-    if (deadline == null || !deadlineIsHard) return const <LedgerEntry>[];
-    return entries.where((LedgerEntry e) => e.date.isAfter(deadline)).toList();
-  }
+/// Budget mode: the entries dated after a hard [deadline]. They are excluded
+/// from the fit, not deleted. A soft deadline excludes nothing.
+List<LedgerEntry> entriesBeyondDeadline(
+  List<LedgerEntry> entries, {
+  required CalendarDate? deadline,
+  required bool isHard,
+}) {
+  if (deadline == null || !isHard) return const <LedgerEntry>[];
+  return entries.where((LedgerEntry e) => e.date.isAfter(deadline)).toList();
 }

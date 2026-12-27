@@ -1,9 +1,9 @@
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/db/deadline_guard.dart';
 import 'package:sielto/core/db/freeze_guard.dart';
 import 'package:sielto/core/db/repositories/budget_period_repository.dart';
+import 'package:sielto/core/db/repositories/deadline_guard.dart';
 import 'package:sielto/core/db/synced_repository.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
@@ -44,6 +44,10 @@ class IncomeRuleRepository
       (selectAlive()..where(($IncomeRecurrenceRulesTable t) => t.id.equals(id)))
           .getSingleOrNull();
 
+  /// Whether the incomes of this rule start periods; false without a rule.
+  Future<bool> isAnchor(String? ruleId) async =>
+      ruleId != null && ((await byId(ruleId))?.isAnchor ?? false);
+
   Future<List<IncomeRecurrenceRule>> anchorsInSpace(String spaceId) =>
       (selectAliveInSpace(spaceId)
             ..where(($IncomeRecurrenceRulesTable t) => t.isAnchor.equals(true)))
@@ -56,7 +60,6 @@ class IncomeRuleRepository
     required IncomeSchedule schedule,
     Decimal? amount,
     bool isAnchor = false,
-    String? countryCode,
   }) {
     final ({String author, DateTime editedAt}) s = stamp();
     return db
@@ -68,7 +71,6 @@ class IncomeRuleRepository
             title: Value<String>(title.trim()),
             amount: Value<Decimal?>(amount),
             isAnchor: Value<bool>(isAnchor),
-            countryCode: Value<String?>(countryCode),
             syncStatus: const Value<SyncStatus>(SyncStatus.pending),
             lastModifiedBy: Value<String?>(s.author),
             clientEditedAt: Value<DateTime>(s.editedAt),
@@ -139,7 +141,6 @@ class IncomeRuleRepository
     required String title,
     required IncomeSchedule schedule,
     Decimal? amount,
-    String? countryCode,
   }) async {
     final bool anchor =
         mode == BudgetMode.incomeDriven &&
@@ -150,11 +151,10 @@ class IncomeRuleRepository
       schedule: schedule,
       amount: amount,
       isAnchor: anchor,
-      countryCode: countryCode,
     );
   }
 
-  /// Applies to occurrences materialised from now on. See
+  /// Applies to occurrences materialized from now on. See
   /// [IncomeRepository.updateFutureAmounts].
   Future<int> setAmount(String ruleId, Decimal? amount) {
     return (db.update(
@@ -188,7 +188,6 @@ class IncomeRuleRepository
   }) async {
     await _refuseIfLastAnchor(ruleId, mode);
     return db.transaction(() async {
-      final ({String author, DateTime editedAt}) s = stamp();
       await (db.update(db.incomes)..where(
             ($IncomesTable t) =>
                 t.recurrenceRuleId.equals(ruleId) &
@@ -196,14 +195,7 @@ class IncomeRuleRepository
                 t.isDeleted.equals(false) &
                 t.expectedDate.isBiggerOrEqualValue(today.toIso()),
           ))
-          .write(
-            IncomesCompanion(
-              isDeleted: const Value<bool>(true),
-              syncStatus: const Value<SyncStatus>(SyncStatus.pending),
-              clientEditedAt: Value<DateTime>(s.editedAt),
-              lastModifiedBy: Value<String>(s.author),
-            ),
-          );
+          .write(stamped(const IncomesCompanion(isDeleted: Value<bool>(true))));
       return softDelete(ruleId);
     });
   }
@@ -273,11 +265,13 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
             ..where(($IncomesTable t) => t.expectedDate.equals(day.toIso())))
           .watch();
 
-  Future<List<Income>> forRule(String ruleId) =>
+  Future<List<Income>> occurrencesOf(String ruleId) =>
       (selectAlive()
             ..where(($IncomesTable t) => t.recurrenceRuleId.equals(ruleId)))
           .get();
 
+  /// Throws [PeriodFrozen] in a frozen period, except for a [generated] row:
+  /// every device derives the same one.
   Future<Income> create({
     required String spaceId,
     required String title,
@@ -292,6 +286,13 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
     bool generated = false,
   }) async {
     await _deadline.refuseIfBeyondDeadline(spaceId, expectedDate);
+    if (!generated) {
+      await _freeze.refuseNewEntry(
+        spaceId,
+        expectedDate,
+        periodId: budgetPeriodId,
+      );
+    }
 
     final ({String author, DateTime editedAt}) s = stamp();
     return db
@@ -341,6 +342,7 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
           row != null &&
           expectedDate.value != row.expectedDate) {
         await _deadline.refuseIfBeyondDeadline(row.spaceId, expectedDate.value);
+        await _freeze.refuseIfDateFrozen(row.spaceId, expectedDate.value);
       }
     }
 
@@ -362,8 +364,7 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
     );
   }
 
-  /// Includes deleted rows.
-  Future<List<Income>> occurrencesOf(String ruleId) => (db.select(
+  Future<List<Income>> occurrencesWithDeleted(String ruleId) => (db.select(
     db.incomes,
   )..where(($IncomesTable t) => t.recurrenceRuleId.equals(ruleId))).get();
 
@@ -380,11 +381,48 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
         ),
       );
 
-  /// Unreceived occurrences dated [from] or later, outside frozen periods.
+  /// Moves an expected date along with the working-day calendar. Every device
+  /// derives the same date, so this is no edit of the user's, as in [rebind].
+  Future<int> followCalendar(String id, CalendarDate date) =>
+      (db.update(
+        db.incomes,
+      )..where(($IncomesTable t) => t.id.equals(id))).write(
+        IncomesCompanion(
+          expectedDate: Value<CalendarDate>(date),
+          syncStatus: const Value<SyncStatus>(SyncStatus.pending),
+        ),
+      );
+
+  /// Gives the occurrences dated [from] or later a new amount, except received
+  /// and frozen ones.
   Future<int> updateFutureAmounts(
     String ruleId,
     Decimal? amount, {
     required CalendarDate from,
+  }) => _updateFuture(
+    ruleId,
+    IncomesCompanion(amount: Value<Decimal?>(amount)),
+    from: from,
+  );
+
+  /// Gives the occurrences of [rule] dated [from] or later a new [title],
+  /// except received and frozen ones and those renamed by hand.
+  Future<int> renameFuture(
+    IncomeRecurrenceRule rule,
+    String title, {
+    required CalendarDate from,
+  }) => _updateFuture(
+    rule.id,
+    IncomesCompanion(title: Value<String>(title.trim())),
+    from: from,
+    where: (Income row) => row.title == rule.title,
+  );
+
+  Future<int> _updateFuture(
+    String ruleId,
+    IncomesCompanion fields, {
+    required CalendarDate from,
+    bool Function(Income row)? where,
   }) async {
     final List<Income> rows =
         await (selectAlive()..where(
@@ -396,11 +434,13 @@ class IncomeRepository extends SyncedRepository<$IncomesTable, Income> {
             .get();
     final List<String> ids = <String>[
       for (final Income row in rows)
-        if (await _freeze.stateOf(row.budgetPeriodId) != FreezeState.frozen)
-          row.id,
+        if (where == null || where(row))
+          if (await _freeze.stateOf(row.budgetPeriodId) != FreezeState.frozen)
+            row.id,
     ];
-    return (db.update(db.incomes)..where(($IncomesTable t) => t.id.isIn(ids)))
-        .write(stamped(IncomesCompanion(amount: Value<Decimal?>(amount))));
+    return (db.update(
+      db.incomes,
+    )..where(($IncomesTable t) => t.id.isIn(ids))).write(stamped(fields));
   }
 
   Future<int> setSortOrder(String id, int sortOrder) {

@@ -150,63 +150,68 @@ class _MonthCard extends StatelessWidget {
       selected: isSelected,
       excludeSemantics: true,
       onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(SageRadius.card),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: isSelected ? sage.accentTint : sage.card,
-            borderRadius: BorderRadius.circular(SageRadius.card),
-            border: Border.all(
-              color: isSelected ? sage.accentStrong : sage.border,
-              width: isSelected ? 1.5 : 1,
+      child: GridCellFocus(
+        isSelected: isSelected,
+        builder: (BuildContext context, FocusNode focus) => InkWell(
+          focusNode: focus,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(SageRadius.card),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: isSelected ? sage.accentTint : sage.card,
+              borderRadius: BorderRadius.circular(SageRadius.card),
+              border: Border.all(
+                color: isSelected ? sage.accentStrong : sage.border,
+                width: isSelected ? 1.5 : 1,
+              ),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(SageSpace.sm),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Text(
-                  dates.monthShort(month),
-                  maxLines: 1,
-                  style: text.labelLarge?.copyWith(
-                    color: isCurrent
-                        ? sage.accentStrong
-                        : (empty ? sage.inkLabel : sage.inkHeading),
-                  ),
-                ),
-                const SizedBox(height: SageSpace.xs),
-                if (empty)
+            child: Padding(
+              padding: const EdgeInsets.all(SageSpace.sm),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
                   Text(
-                    '—',
-                    style: text.bodyMedium?.copyWith(color: sage.inkLabel),
-                  )
-                else ...<Widget>[
-                  if (sums.income > Decimal.zero)
-                    _Line(
-                      text: '↑${money.short(sums.income)}',
-                      color: sage.accentStrong,
-                      emphasised: !both,
+                    dates.monthShort(month),
+                    maxLines: 1,
+                    style: text.labelLarge?.copyWith(
+                      color: isCurrent
+                          ? sage.accentStrong
+                          : (empty ? sage.inkLabel : sage.inkHeading),
                     ),
-                  if (sums.expenses > Decimal.zero)
-                    _Line(
-                      text: '↓${money.short(sums.expenses)}',
-                      color: sage.danger,
-                      emphasised: !both,
-                    ),
-                  if (both) ...<Widget>[
-                    const SizedBox(height: 2),
-                    _Line(
-                      text: money.shortSigned(sums.net),
-                      color: sums.net < Decimal.zero
-                          ? sage.danger
-                          : sage.accentStrong,
-                      emphasised: true,
-                    ),
+                  ),
+                  const SizedBox(height: SageSpace.xs),
+                  // A dot for a month with only an income without amount.
+                  if (empty || !sums.hasMoney)
+                    Text(
+                      empty ? '—' : '·',
+                      style: text.bodyMedium?.copyWith(color: sage.inkLabel),
+                    )
+                  else ...<Widget>[
+                    if (sums.income > Decimal.zero)
+                      _Line(
+                        text: '↑${money.short(sums.income)}',
+                        color: sage.accentStrong,
+                        emphasised: !both,
+                      ),
+                    if (sums.expenses > Decimal.zero)
+                      _Line(
+                        text: '↓${money.short(sums.expenses)}',
+                        color: sage.danger,
+                        emphasised: !both,
+                      ),
+                    if (both) ...<Widget>[
+                      const SizedBox(height: 2),
+                      _Line(
+                        text: money.shortSigned(sums.net),
+                        color: sums.net < Decimal.zero
+                            ? sage.danger
+                            : sage.accentStrong,
+                        emphasised: true,
+                      ),
+                    ],
                   ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -215,7 +220,6 @@ class _MonthCard extends StatelessWidget {
   }
 }
 
-/// Tabular.
 class _Line extends StatelessWidget {
   const _Line({
     required this.text,

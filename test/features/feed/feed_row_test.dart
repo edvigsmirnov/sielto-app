@@ -22,6 +22,7 @@ void main() {
     required String amount,
     FeedDensity density = FeedDensity.standard,
     bool isSelected = false,
+    bool isFrozen = false,
     VoidCallback? onSecondaryTap,
   }) async {
     tester.view.physicalSize = const Size(360, 640);
@@ -55,6 +56,7 @@ void main() {
               onSecondaryTap: onSecondaryTap,
               selecting: isSelected,
               isSelected: isSelected,
+              isFrozen: isFrozen,
             ),
           ),
         ),
@@ -98,6 +100,22 @@ void main() {
         .getSemanticsData();
     expect(circle.hasAction(SemanticsAction.tap), isTrue);
     expect(t.getSize(find.bySemanticsLabel('feed.bulk.mark.paid')).height, 48);
+    handle.dispose();
+  });
+
+  testWidgets('a row of a closed period does not offer to mark it as paid', (
+    WidgetTester t,
+  ) async {
+    final SemanticsHandle handle = t.ensureSemantics();
+    await pumpRow(t, amount: '12.50', isFrozen: true);
+
+    final String label = t
+        .getSemantics(find.byType(FeedRowTile))
+        .getSemanticsData()
+        .label;
+
+    expect(label, contains('freeze.frozenTitle'));
+    expect(label, isNot(contains('feed.bulk.mark')));
     handle.dispose();
   });
 

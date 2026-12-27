@@ -73,7 +73,6 @@ class CategoryRepository extends SyncedRepository<$CategoriesTable, Category> {
     String? color,
     String? icon,
     ExpenseType expenseType = ExpenseType.variable,
-    int? sortOrder,
   }) async {
     await _refuseIfTaken(spaceId, title);
     final ({String author, DateTime editedAt}) s = stamp();
@@ -87,7 +86,7 @@ class CategoryRepository extends SyncedRepository<$CategoriesTable, Category> {
             color: Value<String?>(color),
             icon: Value<String?>(icon),
             expenseType: Value<ExpenseType>(expenseType),
-            sortOrder: Value<int>(sortOrder ?? await _nextSortOrder(spaceId)),
+            sortOrder: Value<int>(await _nextSortOrder(spaceId)),
             syncStatus: const Value<SyncStatus>(SyncStatus.pending),
             lastModifiedBy: Value<String?>(s.author),
             clientEditedAt: s.editedAt,

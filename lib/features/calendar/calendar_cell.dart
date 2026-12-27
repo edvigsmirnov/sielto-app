@@ -7,6 +7,7 @@ import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/calendar/day_marks.dart';
 
@@ -42,21 +43,92 @@ List<String> describeTotals(DayTotals? totals, MoneyFormat money) => <String>[
     tr('calendar.legend.noAmount'),
 ];
 
-/// The centre of the selected day's cell below [context]; null in a view
-/// without day cells.
-Offset? selectedDayCenter(BuildContext context) {
-  RenderBox? cell;
+/// The last element below [context] whose widget passes [test]: a view sliding
+/// out comes before the current one.
+Element? _lastBelow(BuildContext context, bool Function(Widget) test) {
+  Element? found;
   void visit(Element element) {
-    if (element.widget case DayCellTap(isSelected: true)) {
-      // The last one: a view sliding out comes before the current one.
-      cell = element.findRenderObject() as RenderBox?;
+    if (test(element.widget)) {
+      found = element;
     } else {
       element.visitChildElements(visit);
     }
   }
 
   context.visitChildElements(visit);
-  return cell?.localToGlobal(cell!.size.center(Offset.zero));
+  return found;
+}
+
+/// The centre of the selected day's cell below [context]; null in a view
+/// without day cells.
+Offset? selectedDayCenter(BuildContext context) {
+  final RenderBox? cell =
+      _lastBelow(
+            context,
+            (Widget w) => w is DayCellTap && w.isSelected,
+          )?.findRenderObject()
+          as RenderBox?;
+  return cell?.localToGlobal(cell.size.center(Offset.zero));
+}
+
+/// Scrolls the chosen day or month below [context] into view, and gives it the
+/// keyboard focus when [focus] is set.
+void revealChosenCell(BuildContext context, {required bool focus}) {
+  final Element? cell = _lastBelow(
+    context,
+    (Widget w) => w is GridCellFocus && w.isSelected,
+  );
+  if (cell == null) return;
+  for (final ScrollPositionAlignmentPolicy policy
+      in const <ScrollPositionAlignmentPolicy>[
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+    Scrollable.ensureVisible(cell, alignmentPolicy: policy);
+  }
+  if (focus) {
+    ((cell as StatefulElement).state as _GridCellFocusState)._focus
+        .requestFocus();
+  }
+}
+
+/// Whether the keyboard focus is on a day or month cell.
+bool isGridCellFocused() =>
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<GridCellFocus>() !=
+    null;
+
+/// The focus node of a day or month cell. Where arrow keys move the choice, the
+/// chosen cell is the only one Tab stops at.
+class GridCellFocus extends StatefulWidget {
+  const GridCellFocus({
+    required this.isSelected,
+    required this.builder,
+    super.key,
+  });
+
+  final bool isSelected;
+  final Widget Function(BuildContext context, FocusNode focus) builder;
+
+  @override
+  State<GridCellFocus> createState() => _GridCellFocusState();
+}
+
+class _GridCellFocusState extends State<GridCellFocus> {
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _focus.skipTraversal =
+        ShellLayout.of(context) != ShellMode.phone && !widget.isSelected;
+    return widget.builder(context, _focus);
+  }
 }
 
 /// A day cell's tap, long-press and spoken [label]. A right-click and the menu
@@ -107,22 +179,30 @@ class _DayCellTapState extends State<DayCellTap> {
       onLongPressHint: tr('a11y.hold.addToDay'),
       child: CallbackShortcuts(
         bindings: menuKeys(hold),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: hold,
-          onSecondaryTapUp: (TapUpDetails _) => hold(),
-          onHover: (bool hover) => setState(() => _hover = hover),
-          borderRadius: BorderRadius.circular(radius),
-          // Over the cell's own background, which hides the ink below it.
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              color: _hover
-                  ? context.sage.ink.withValues(alpha: 0.07)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(radius),
+        child: GridCellFocus(
+          isSelected: isSelected,
+          builder: (BuildContext context, FocusNode focus) => InkWell(
+            focusNode: focus,
+            onTap: onTap,
+            onLongPress: hold,
+            onSecondaryTapUp: (TapUpDetails _) => hold(),
+            borderRadius: BorderRadius.circular(radius),
+            // InkWell.onHover misses the mouse leaving after a page above closed.
+            child: MouseRegion(
+              onEnter: (_) => setState(() => _hover = true),
+              onExit: (_) => setState(() => _hover = false),
+              // Over the cell's own background, which hides the ink below it.
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: _hover
+                      ? context.sage.ink.withValues(alpha: 0.07)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                child: widget.child,
+              ),
             ),
-            child: widget.child,
           ),
         ),
       ),
@@ -213,6 +293,19 @@ class CellDecoration extends StatelessWidget {
       ),
     );
   }
+
+  /// What text of the cell stands on: the plain ground over the stripes of a
+  /// salary day, null in a cell without stripes.
+  static Color? textGroundOf(
+    SageColors sage,
+    DayMark mark, {
+    required bool isToday,
+    bool dimmed = false,
+  }) => !mark.isUncertainIncome
+      ? null
+      : dimmed
+      ? sage.surface
+      : groundOf(sage, mark, isToday: isToday);
 
   static Color groundOf(
     SageColors sage,

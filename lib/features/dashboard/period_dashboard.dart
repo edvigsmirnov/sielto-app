@@ -135,15 +135,20 @@ class _PeriodBody extends ConsumerWidget {
           )
         else ...<Widget>[
           MainFigure(
+            // Another period starts with a figure of its own: no difference
+            // rolls from one to the other.
+            key: ValueKey<String>(ledger.period.id),
             ledger: ledger,
             money: money,
             label: tr('dashboard.freeMoney'),
             what: tr('info.leftPeriod'),
             startLabel: tr('info.income'),
+            shortAdvice: tr('info.shortIncomeAdvice'),
+            endsOn: ledger.period.endDate,
           ),
           const SizedBox(height: SageSpace.md),
           CascadeCard(
-            available: ledger.anchorAmount!,
+            bills: ledger.cascade!.mandatory,
             baseRemainder: ledger.baseRemainder,
             baseCoverage: ledger.baseCoverage,
             money: money,

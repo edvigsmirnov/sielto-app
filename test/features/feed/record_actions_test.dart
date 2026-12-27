@@ -1,6 +1,8 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
@@ -8,9 +10,15 @@ import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/domain/schedule/income_schedule.dart';
+import 'package:sielto/domain/schedule/working_days.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/feed/feed_page.dart';
+import 'package:sielto/features/feed/feed_row.dart';
+import 'package:sielto/features/feed/feed_source.dart';
+import 'package:sielto/features/periods/period_service.dart';
+import 'package:sielto/features/space/period_ledger.dart';
 
 import '../../support/test_app.dart';
 
@@ -74,6 +82,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           localSettingsProvider.overrideWithValue(settings),
           spaceClockProvider.overrideWithValue(clock),
+          repositoriesProvider.overrideWithValue(repos),
         ],
         home: const WithSpace(FeedPage()),
       ),
@@ -256,6 +265,155 @@ void main() {
     expect(find.text('Add expense'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Groceries'), findsNothing);
     expect(find.textContaining('October 14'), findsOneWidget);
+
+    await unmount(tester);
+  });
+
+  testWidgets(
+    'the menu of an income asks when it arrived, as the circle does',
+    (WidgetTester tester) async {
+      late Income? income;
+      await tester.runAsync(() async {
+        final String id = await addIncome(amount: Decimal.fromInt(2000));
+        await openFeed(tester, 'Salary');
+
+        await openMenu(tester, 'Salary');
+        await tapAndRest(tester, find.text('Mark as received'));
+        await tapAndRest(tester, find.text('Save'));
+        income = await repos.incomes.byId(id);
+      });
+
+      expect(income?.isPaid, isTrue);
+      expect(income?.actualDate, dueDate);
+
+      await unmount(tester);
+    },
+  );
+
+  testWidgets('the menu of an income without an amount opens its form', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      await addIncome();
+      await openFeed(tester, 'Salary');
+
+      await openMenu(tester, 'Salary');
+      await tapAndRest(tester, find.text('Mark as received'));
+    });
+
+    expect(find.text('Edit income'), findsOneWidget);
+
+    await unmount(tester);
+  });
+
+  testWidgets('Undo of an early salary gives its period the income back', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      final Space salaried = await repos.spaces.create(
+        title: 'Salaried',
+        spaceType: SpaceType.family,
+        budgetMode: BudgetMode.incomeDriven,
+        ownerId: 'user-1',
+        timezone: 'Europe/Berlin',
+        currencyCode: 'EUR',
+      );
+      await repos.spaces.deleteForever(space.id);
+      await repos.incomeRules.createFirstAsAnchor(
+        spaceId: salaried.id,
+        mode: BudgetMode.incomeDriven,
+        title: 'Salary',
+        amount: Decimal.fromInt(3000),
+        schedule: FixedDateSchedule(1),
+      );
+      final PeriodService periods = PeriodService(
+        repos: repos,
+        calendar: WorkingDayCalendar.weekendsOnly(),
+      );
+      await periods.refresh(salaried, clock.today());
+      final Income next = (await repos.incomes.inSpace(salaried.id)).first;
+      await repos.incomes.markReceived(
+        next.id,
+        actualDate: const CalendarDate(2026, 10, 13),
+      );
+      await repos.payments.create(
+        spaceId: salaried.id,
+        title: 'Groceries',
+        amount: Decimal.fromInt(20),
+        dueDate: dueDate,
+        expenseType: ExpenseType.variable,
+      );
+      await openFeed(tester, 'Groceries');
+      final ProviderContainer app = ProviderScope.containerOf(
+        tester.element(find.byType(FeedPage)),
+      );
+      final CalendarDate? early = app.read(selectedPeriodProvider)?.startDate;
+      expect(early, const CalendarDate(2026, 10, 13));
+
+      final FeedRowTile salary = tester
+          .widgetList<FeedRowTile>(find.byType(FeedRowTile))
+          .firstWhere((FeedRowTile row) => row.record.id == next.id);
+      salary.onDelete();
+      await pumpUntil(
+        tester,
+        () => find.text('Undo').hitTestable().evaluate().isNotEmpty,
+        awaited: 'the message with Undo',
+      );
+      await tester.tap(find.text('Undo'));
+      await pumpUntilIdle(tester);
+
+      expect(app.read(selectedPeriodProvider)?.startDate, early);
+      expect(app.read(feedSourceProvider)?.available, Decimal.fromInt(3000));
+    });
+
+    await unmount(tester);
+  });
+
+  testWidgets('Space on the note of an entry opens the note', (
+    WidgetTester tester,
+  ) async {
+    late Payment? expense;
+    await tester.runAsync(() async {
+      final Payment rent = await repos.payments.create(
+        spaceId: space.id,
+        title: 'Rent',
+        amount: Decimal.fromInt(900),
+        dueDate: dueDate,
+        expenseType: ExpenseType.variable,
+        notes: 'transfer to Anna',
+      );
+      await openFeed(tester, 'Rent');
+
+      Focus.of(tester.element(find.byIcon(Icons.sticky_note_2_outlined)))
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await pumpUntilIdle(tester);
+      expense = await repos.payments.byId(rent.id);
+    });
+
+    expect(find.text('transfer to Anna'), findsOneWidget);
+    expect(expense?.isPaid, isFalse);
+
+    await unmount(tester);
+  });
+
+  testWidgets('Space on an entry marks it as paid', (
+    WidgetTester tester,
+  ) async {
+    late Payment? expense;
+    await tester.runAsync(() async {
+      final String id = await addExpense();
+      await openFeed(tester, 'Groceries');
+
+      Focus.of(tester.element(find.text('Groceries'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await pumpUntilIdle(tester);
+      expense = await repos.payments.byId(id);
+    });
+
+    expect(expense?.isPaid, isTrue);
 
     await unmount(tester);
   });

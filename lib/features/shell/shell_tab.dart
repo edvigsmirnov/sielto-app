@@ -9,7 +9,7 @@ const List<(IconData, IconData, String)> shellTabs =
       (Icons.calendar_month_outlined, Icons.calendar_month, 'nav.calendar'),
     ];
 
-/// Visible shell tab. Kept-alive tabs listen to it to close what they had open.
+/// Visible shell tab. The Calendar takes the arrow keys when it becomes this.
 class ShellTabController extends Notifier<int> {
   static const int dashboard = 0;
   static const int feed = 1;

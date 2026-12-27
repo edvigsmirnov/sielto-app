@@ -1,9 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -13,7 +14,7 @@ import 'package:sielto/core/backup/backup_file.dart';
 import 'package:sielto/core/backup/backup_service.dart';
 import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/db/repositories/space_repository.dart';
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/character_limit.dart';
@@ -23,11 +24,13 @@ import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
+import 'package:sielto/core/ui/setup_scaffold.dart';
+import 'package:sielto/features/backup/backup_controller.dart';
 import 'package:sielto/features/backup/drive.dart';
-import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
+import 'package:sielto/features/security/app_lock.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/security/recovery_key.dart';
-
-const MethodChannel _window = MethodChannel('sielto/window');
+import 'package:sielto/features/security/security_page.dart';
 
 /// The Recovery Key and backups.
 class BackupPage extends ConsumerWidget {
@@ -49,7 +52,7 @@ class BackupPage extends ConsumerWidget {
             icon: Icons.key_outlined,
             title: tr('recovery.title'),
             subtitle: tr(keySet ? 'recovery.isSet' : 'recovery.notSet'),
-            onTap: () => _openRecoveryKeyPage(context),
+            onTap: () => _openRecoveryKeyPage(context, ref),
           ),
           if (!keySet)
             Padding(
@@ -76,8 +79,33 @@ class BackupPage extends ConsumerWidget {
   }
 }
 
-Future<void> _openRecoveryKeyPage(BuildContext context) =>
-    pushPage<void>(context, const RecoveryKeyPage());
+/// The page asks for the current key before a change. The first key opens the
+/// data past the PIN, so it needs the PIN itself.
+Future<void> _openRecoveryKeyPage(BuildContext context, WidgetRef ref) async {
+  if (!ref.read(recoveryKeySetProvider) &&
+      !await confirmIdentity(context, ref)) {
+    return;
+  }
+  if (!context.mounted) return;
+  await pushPage<void>(
+    context,
+    RecoveryKeyPage(
+      // App lock needs the keyring, so the start password leaves no way to
+      // tell the owner.
+      onForgotten: ref.read(keyManagerProvider).usesPassphrase
+          ? null
+          : (BuildContext context) => _confirmForgottenKey(context, ref),
+    ),
+  );
+}
+
+/// A new key opens the data past the PIN, so setting one without the current
+/// key needs App lock on and the PIN or biometrics.
+Future<bool> _confirmForgottenKey(BuildContext context, WidgetRef ref) async {
+  if (ref.read(appLockEnabledProvider)) return confirmIdentity(context, ref);
+  ScaffoldMessenger.of(context).say(tr('recovery.forgotNeedsLock'));
+  return false;
+}
 
 /// Where a backup can come from: icon, label, from Drive.
 const List<(IconData, String, bool)> _sources = <(IconData, String, bool)>[
@@ -90,7 +118,7 @@ const List<(IconData, String, bool)> _sources = <(IconData, String, bool)>[
 /// when the user leaves without it.
 Future<String?> _keyForBackup(BuildContext context, WidgetRef ref) async {
   if (!ref.read(recoveryKeySetProvider)) {
-    await _openRecoveryKeyPage(context);
+    await _openRecoveryKeyPage(context, ref);
     if (!context.mounted || !ref.read(recoveryKeySetProvider)) return null;
   }
   final DatabaseKeyManager manager = ref.read(keyManagerProvider);
@@ -113,11 +141,7 @@ Future<void> _export(BuildContext context, WidgetRef ref) async {
   final String? key = await _keyForBackup(context, ref);
   if (key == null || !context.mounted) return;
 
-  // A backup of everything holds the archived ones too.
-  final SpaceRepository repository = ref.read(repositoriesProvider).spaces;
-  final int spaces =
-      (await repository.watchAll().first).length +
-      (await repository.watchArchived().first).length;
+  final int spaces = await ref.read(backupControllerProvider).spaceCount();
   if (!context.mounted) return;
   final Space? current = ref.read(currentSpaceProvider);
   Space? only;
@@ -138,7 +162,8 @@ Future<void> _export(BuildContext context, WidgetRef ref) async {
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   try {
     await _sealAndSave(context, ref, messenger, key, spaceId: only?.id);
-  } on Exception {
+  } on Exception catch (e) {
+    logFailure('save a backup', e);
     messenger.say(tr('backup.saveFailed'));
   }
 }
@@ -153,10 +178,8 @@ Future<void> _sealAndSave(
   String? spaceId,
 }) async {
   messenger.say(tr('recovery.working'));
-  final Uint8List bytes = await ref
-      .read(repositoriesProvider)
-      .backup
-      .sealed(recoveryKey, spaceId: spaceId);
+  final BackupController backups = ref.read(backupControllerProvider);
+  final Uint8List bytes = await backups.sealed(recoveryKey, spaceId: spaceId);
   final String date = DateFormat('yyyy-MM-dd').format(DateTime.now());
   final String name = 'sielto_$date.${BackupFile.extension}';
   messenger.hideCurrentSnackBar();
@@ -174,20 +197,16 @@ Future<void> _sealAndSave(
     );
     if (toDevice == null) return;
     if (toDevice) {
-      final bool? saved = await _window.invokeMethod<bool>(
-        'saveFile',
-        <String, Object>{'name': name, 'bytes': bytes},
-      );
-      if (saved ?? false) {
+      if (await backups.saveOnAndroid(name, bytes)) {
         messenger.say(tr('backup.saved'));
       }
       return;
     }
-    final File file = File(p.join((await getTemporaryDirectory()).path, name))
-      ..writeAsBytesSync(bytes, flush: true);
+    final String path = p.join((await getTemporaryDirectory()).path, name);
+    backups.writeFile(path, bytes);
     await SharePlus.instance.share(
       ShareParams(
-        files: <XFile>[XFile(file.path)],
+        files: <XFile>[XFile(path)],
         fileNameOverrides: <String>[name],
       ),
     );
@@ -195,7 +214,7 @@ Future<void> _sealAndSave(
   }
   final FileSaveLocation? target = await getSaveLocation(suggestedName: name);
   if (target == null) return;
-  File(target.path).writeAsBytesSync(bytes, flush: true);
+  backups.writeFile(target.path, bytes);
   messenger.say(tr('backup.saved'));
 }
 
@@ -209,30 +228,28 @@ Future<void> restoreBackup(
 }) async {
   final Uint8List? bytes = await pickBackup(context, fromDrive: fromDrive);
   if (bytes == null || !context.mounted) return;
-  final BackupService service = ref.read(repositoriesProvider).backup;
+  final BackupController backups = ref.read(backupControllerProvider);
   await pushPage<void>(
     context,
     fullWindow: inSetup,
     RestorePage(
       inSetup: inSetup,
       bytes: bytes,
-      conflictsOf: service.conflicts,
+      conflictsOf: backups.conflicts,
       onRestore:
           (
             BackupContents backup,
             String recoveryKey,
             Map<String, RestoreChoice> choices,
-          ) async {
+          ) {
             final String date = DateFormat.MMMd(context.locale.toString())
                 .format(backup.createdAt.toLocal());
-            await service.restore(
+            return backups.restore(
               backup,
+              recoveryKey,
               choices,
               copyTitle: (String title) => titleOfCopy(title, date),
             );
-            if (!ref.read(recoveryKeySetProvider)) {
-              await ref.read(recoveryKeySetProvider.notifier).set(recoveryKey);
-            }
           },
     ),
   );
@@ -276,25 +293,35 @@ Future<Uint8List?> pickBackup(BuildContext context, {bool? fromDrive}) async {
 
 /// Null when cancelled or when the file is not a backup, which says so.
 Future<Uint8List?> pickBackupFile(BuildContext context) async {
-  // Android cannot filter by an unknown extension; the signature decides.
-  final XFile? file = await openFile(
-    acceptedTypeGroups: <XTypeGroup>[
-      if (!Platform.isAndroid)
-        XTypeGroup(
-          label: 'Sielto',
-          extensions: const <String>[BackupFile.extension],
-        ),
-    ],
-  );
-  if (file == null) return null;
-  final Uint8List bytes = await file.readAsBytes();
-  if (BackupFile.looksLikeBackup(bytes)) return bytes;
+  String problem = 'notABackup';
+  try {
+    final Uint8List? bytes = Platform.isAndroid
+        ? await BackupController.openOnAndroid()
+        : await _openOnDesktop();
+    if (bytes == null || BackupFile.looksLikeBackup(bytes)) return bytes;
+  } on PlatformException {
+    problem = 'failed';
+  }
   if (context.mounted) {
-    ScaffoldMessenger.of(context).say(tr('backup.problem.notABackup'));
+    ScaffoldMessenger.of(context).say(tr('backup.problem.$problem'));
   }
   return null;
 }
 
+Future<Uint8List?> _openOnDesktop() async {
+  final XFile? file = await openFile(
+    acceptedTypeGroups: <XTypeGroup>[
+      XTypeGroup(
+        label: 'Sielto',
+        extensions: const <String>[BackupFile.extension],
+      ),
+    ],
+  );
+  return file?.readAsBytes();
+}
+
+/// Throws [RecoveryKeyNotStoredException] when the Spaces are back and only the
+/// key is not kept.
 typedef RestoreAction = Future<void> Function(
   BackupContents backup,
   String recoveryKey,
@@ -358,6 +385,7 @@ class _RestorePageState extends State<RestorePage> {
         }
       });
     } on BackupFileException catch (e) {
+      logFailure('open a backup', e, detail: e.problem.name);
       if (mounted) setState(() => _problem = e.problem);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -366,9 +394,13 @@ class _RestorePageState extends State<RestorePage> {
 
   Future<void> _restore(BackupContents backup) async {
     setState(() => _busy = true);
+    bool keyStored = true;
     try {
       await widget.onRestore(backup, _key.text, _choices);
-    } on Exception {
+    } on RecoveryKeyNotStoredException {
+      keyStored = false;
+    } on Exception catch (e) {
+      logFailure('restore a backup', e);
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).say(tr('backup.problem.failed'));
@@ -381,8 +413,19 @@ class _RestorePageState extends State<RestorePage> {
               _choices[s.id] != RestoreChoice.skip,
         )
         .length;
-    ScaffoldMessenger.of(context).say(plural('backup.restored', count));
-    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).say(
+      <String>[
+        plural('backup.restored', count),
+        if (!keyStored) tr('backup.keyNotStored'),
+      ].join(' '),
+    );
+    final NavigatorState navigator = Navigator.of(context);
+    if (widget.inSetup) {
+      // The main screens are already underneath.
+      navigator.popUntil((Route<void> r) => r.isFirst);
+    } else {
+      navigator.pop();
+    }
   }
 
   @override
@@ -415,6 +458,7 @@ class _RestorePageState extends State<RestorePage> {
             errorText: _problem == null
                 ? null
                 : tr('backup.problem.${_problem!.name}'),
+            selectOnError: true,
             onSubmitted: (_) => _open(),
           ),
         ),
@@ -458,6 +502,11 @@ class _RestorePageState extends State<RestorePage> {
                         setState(() => _choices[space.id] = c),
                   ),
                 ],
+                if (backup.wasCloud(space.id) &&
+                    _choices[space.id] != RestoreChoice.skip) ...<Widget>[
+                  const SizedBox(height: SageSpace.sm),
+                  Text(tr('backup.toArchive'), style: text.bodySmall),
+                ],
               ],
             ),
           ),
@@ -477,21 +526,21 @@ class _DriveSection extends ConsumerWidget {
 
   Future<void> _connect(BuildContext context, WidgetRef ref) async {
     if (await _keyForBackup(context, ref) == null) return;
-    final bool connected = await ref.read(driveProvider.notifier).connect();
-    if (!connected && context.mounted) {
+    final DriveOutcome outcome = await ref
+        .read(driveProvider.notifier)
+        .connect();
+    if (outcome == DriveOutcome.failed && context.mounted) {
       ScaffoldMessenger.of(context).say(tr('drive.failed'));
     }
   }
 
   Future<void> _backUpNow(BuildContext context, WidgetRef ref) async {
     if (await _keyForBackup(context, ref) == null) return;
-    final bool done = await ref
+    final DriveOutcome outcome = await ref
         .read(driveProvider.notifier)
         .backUp(interactive: true);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .say(tr(done ? 'drive.done' : 'drive.failed'));
-    }
+    if (outcome == DriveOutcome.cancelled || !context.mounted) return;
+    ScaffoldMessenger.of(context).say(tr('drive.${outcome.name}'));
   }
 
   @override
@@ -500,6 +549,12 @@ class _DriveSection extends ConsumerWidget {
     final String? email = drive.email;
     final DateTime? last = drive.lastBackup;
     final bool offline = ref.watch(offlineModeProvider);
+    final Widget? cancel = drive.awaitsBrowser
+        ? TextButton(
+            onPressed: DriveAuth.cancelConsent,
+            child: Text(tr('common.cancel')),
+          )
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -507,11 +562,12 @@ class _DriveSection extends ConsumerWidget {
         if (email == null)
           ListTile(
             leading: const Icon(Icons.add_to_drive_outlined),
-            title: Text(tr('drive.connect')),
+            title: Text(tr(drive.busy ? 'recovery.working' : 'drive.connect')),
             subtitle: Text(
               tr(offline ? 'common.blockedByOffline' : 'drive.connectHint'),
             ),
-            enabled: !offline,
+            trailing: cancel,
+            enabled: !drive.busy && !offline,
             onTap: () => _connect(context, ref),
           )
         else ...<Widget>[
@@ -551,6 +607,7 @@ class _DriveSection extends ConsumerWidget {
             leading: const Icon(Icons.backup_outlined),
             title: Text(tr(drive.busy ? 'recovery.working' : 'drive.now')),
             subtitle: offline ? Text(tr('common.blockedByOffline')) : null,
+            trailing: cancel,
             enabled: !drive.busy && !offline,
             onTap: () => _backUpNow(context, ref),
           ),
@@ -588,6 +645,42 @@ class _RestoreRowState extends ConsumerState<_RestoreRow> {
               : () => restoreBackup(context, ref),
         ),
         if (inline) RestoreOptions(open: _open, indent: true),
+      ],
+    );
+  }
+}
+
+/// The way to a backup from the pages of the first setup. Wide, the two
+/// sources slide open under the button; a second click closes them.
+class SetupRestore extends ConsumerStatefulWidget {
+  const SetupRestore({this.enabled = true, super.key});
+
+  final bool enabled;
+
+  @override
+  ConsumerState<SetupRestore> createState() => _SetupRestoreState();
+}
+
+class _SetupRestoreState extends ConsumerState<SetupRestore> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool inline = isWide(context) && driveSupported;
+    return Column(
+      children: <Widget>[
+        const SizedBox(height: SageSpace.sm),
+        TextButton(
+          onPressed: !widget.enabled
+              ? null
+              : inline
+              ? () => setState(() => _open = !_open)
+              : () => restoreBackup(context, ref, inSetup: true),
+          style: TextButton.styleFrom(foregroundColor: context.sage.inkLabel),
+          child: Text(tr('backup.restoreInstead')),
+        ),
+        if (inline)
+          RestoreOptions(open: _open && widget.enabled, inSetup: true),
       ],
     );
   }

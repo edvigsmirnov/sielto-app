@@ -86,7 +86,9 @@ class DayView extends StatelessWidget {
                 Expanded(
                   child: _TotalCard(
                     label: tr('calendar.dayIncome'),
-                    text: income > Decimal.zero
+                    text: records.hasOnlyUnknownIncome
+                        ? tr('income.amountUnknown')
+                        : income > Decimal.zero
                         ? money.formatSigned(income)
                         : money.format(Decimal.zero),
                     tinted: true,
@@ -195,7 +197,7 @@ class _DayOffBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  names.isEmpty ? tr('calendar.holiday') : names.first,
+                  names.isEmpty ? tr('calendar.legend.holiday') : names.first,
                   style: text.titleSmall?.copyWith(color: sage.warning),
                 ),
                 for (final String other in names.skip(1))
@@ -222,7 +224,6 @@ class _TotalCard extends StatelessWidget {
   final String label;
   final String text;
 
-  /// Accent tint.
   final bool tinted;
 
   @override

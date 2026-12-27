@@ -55,7 +55,7 @@ class DayTotals {
   );
 }
 
-/// Calendar aggregates. SQL groups and filters, Dart sums.
+/// Calendar aggregates. SQL filters, Dart groups and sums.
 class CalendarRepository {
   CalendarRepository({required this.db});
 

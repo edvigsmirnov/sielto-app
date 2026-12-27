@@ -3,7 +3,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
-import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
@@ -11,11 +10,26 @@ import 'package:sielto/features/calendar/calendar_cell.dart';
 import 'package:sielto/features/calendar/day_marks.dart';
 import 'package:sielto/features/help/help_page.dart';
 
-/// Explains the cell decorations using [CellDecoration] itself.
+/// How the days on screen show their sums.
+enum LegendFigures {
+  /// Income with a plus, spending without a sign.
+  gainSigned,
+
+  /// Income with a plus, spending with a minus.
+  signed,
+
+  /// One figure: income less spending, with a plus when more came in.
+  balance,
+}
+
+/// Explains the cell decorations using [CellDecoration] itself. [hasDayView]
+/// tells whether a tap on a day opens the Day view.
 Future<void> showCalendarLegend(
   BuildContext context, {
   required BudgetMode mode,
   required MoneyFormat money,
+  required LegendFigures figures,
+  required bool hasDayView,
   required Decimal? loadThreshold,
 }) {
   Widget legend(BuildContext sheet) => _legend(
@@ -23,28 +37,11 @@ Future<void> showCalendarLegend(
     origin: context,
     mode: mode,
     money: money,
+    figures: figures,
+    hasDayView: hasDayView,
     loadThreshold: loadThreshold,
   );
-  if (isWide(context)) {
-    return showPopover<void>(context, builder: legend, width: 400);
-  }
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (BuildContext sheet) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SageSpace.gutter,
-          0,
-          SageSpace.gutter,
-          SageSpace.lg,
-        ),
-        child: legend(sheet),
-      ),
-    ),
-  );
+  return showExplanation(context, builder: legend, width: 400);
 }
 
 Widget _legend(
@@ -52,9 +49,12 @@ Widget _legend(
   required BuildContext origin,
   required BudgetMode mode,
   required MoneyFormat money,
+  required LegendFigures figures,
+  required bool hasDayView,
   required Decimal? loadThreshold,
 }) {
   final SageColors sage = sheet.sage;
+  final bool isBalance = figures == LegendFigures.balance;
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: <Widget>[
@@ -69,12 +69,16 @@ Widget _legend(
       ),
       const SizedBox(height: SageSpace.md),
       _Entry(
-        figure: ('120', sage.danger),
-        label: tr('calendar.legend.expenses'),
+        figure: (figures == LegendFigures.signed ? '−35' : '35', sage.danger),
+        label: tr(
+          isBalance ? 'calendar.legend.dayMinus' : 'calendar.legend.expenses',
+        ),
       ),
       _Entry(
-        figure: ('120', sage.accentStrong),
-        label: tr('calendar.legend.income'),
+        figure: ('+35', sage.accentStrong),
+        label: tr(
+          isBalance ? 'calendar.legend.dayPlus' : 'calendar.legend.income',
+        ),
       ),
       _Entry(
         figure: ('·', sage.inkLabel),
@@ -88,7 +92,11 @@ Widget _legend(
       _Entry(
         figure: ('1', sage.ink),
         isSelected: true,
-        label: tr('calendar.legend.selected'),
+        label: tr(
+          hasDayView
+              ? 'calendar.legend.selectedOpens'
+              : 'calendar.legend.selected',
+        ),
       ),
       _Entry(
         mark: const DayMark(isNonWorking: true),

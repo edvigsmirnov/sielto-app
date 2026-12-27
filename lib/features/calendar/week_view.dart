@@ -57,26 +57,29 @@ class WeekView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListView.separated(
+  Widget build(BuildContext context) => SingleChildScrollView(
     padding: const EdgeInsets.only(bottom: SageSpace.lg),
-    itemCount: 7,
-    separatorBuilder: (BuildContext _, int _) =>
-        const SizedBox(height: SageSpace.sm),
-    itemBuilder: (BuildContext context, int index) {
-      final CalendarDate date = week.addDays(index);
-      return _WeekRow(
-        date: date,
-        totals: totals[date],
-        mark: marks[date],
-        categories: categories[date] ?? const <Category>[],
-        isSelected: date == selected,
-        today: today,
-        money: money,
-        dates: dates,
-        onTap: () => onOpenDay(date),
-        onHold: () => onHoldDay(date),
-      );
-    },
+    // Every row is built, so the chosen one can always be scrolled into view.
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: SageSpace.sm,
+      children: <Widget>[
+        for (int day = 0; day < 7; day++) _row(week.addDays(day)),
+      ],
+    ),
+  );
+
+  Widget _row(CalendarDate date) => _WeekRow(
+    date: date,
+    totals: totals[date],
+    mark: marks[date],
+    categories: categories[date] ?? const <Category>[],
+    isSelected: date == selected,
+    today: today,
+    money: money,
+    dates: dates,
+    onTap: () => onOpenDay(date),
+    onHold: () => onHoldDay(date),
   );
 }
 
@@ -131,10 +134,12 @@ class _WeekRow extends StatelessWidget {
         isSelected: isSelected,
         isToday: isToday,
         radius: SageRadius.card,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: SageSpace.md,
-            vertical: SageSpace.md,
+        child: Container(
+          margin: const EdgeInsets.all(SageSpace.xs),
+          padding: const EdgeInsets.all(SageSpace.md - SageSpace.xs),
+          decoration: BoxDecoration(
+            color: CellDecoration.textGroundOf(sage, mark, isToday: isToday),
+            borderRadius: BorderRadius.circular(SageRadius.card - SageSpace.xs),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

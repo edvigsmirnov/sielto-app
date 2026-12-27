@@ -36,7 +36,6 @@ class SpaceRepository {
     required String timezone,
     required String currencyCode,
     StorageMode storageMode = StorageMode.local,
-    String? countryCode,
   }) {
     if (!SpaceClock.isKnownTimezone(timezone)) {
       throw ArgumentError.value(timezone, 'timezone', 'unknown IANA zone');
@@ -54,7 +53,6 @@ class SpaceRepository {
             storageMode: storageMode,
             timezone: timezone,
             currencyCode: currencyCode,
-            countryCode: Value<String?>(countryCode),
             createdAt: now,
             clientEditedAt: Value<DateTime?>(now),
             syncStatus: const Value<SyncStatus>(SyncStatus.pending),
@@ -77,6 +75,13 @@ class SpaceRepository {
   Future<int> setCurrency(String spaceId, String currencyCode) => _edit(
     spaceId,
     SpacesCompanion(currencyCode: Value<String>(currencyCode)),
+  );
+
+  Future<int> setHolidayPlace(String spaceId, HolidayPlace place) => _edit(
+    spaceId,
+    SpacesCompanion(
+      countryCode: Value<String?>(place.region ?? place.country ?? ''),
+    ),
   );
 
   /// Paid expenses dated on or before the snapshot time are excluded from the
@@ -140,10 +145,11 @@ class SpaceRepository {
       (db.update(
         db.spaces,
       )..where(($SpacesTable t) => t.id.equals(spaceId))).write(
-        change.copyWith(
-          clientEditedAt: Value<DateTime?>(clock.nowUtc()),
-          syncStatus: const Value<SyncStatus>(SyncStatus.pending),
-        ),
+        RawValuesInsertable<Space>(<String, Expression<Object>>{
+          ...change.toColumns(true),
+          'client_edited_at': SyncedRepository.editTime(clock.nowUtc()),
+          'sync_status': const Constant<String>('pending'),
+        }),
       );
 
   SpaceClock clockFor(Space space) => clock.inZone(space.timezone);

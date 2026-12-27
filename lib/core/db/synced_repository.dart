@@ -60,13 +60,27 @@ abstract class SyncedRepository<T extends Table, D extends DataClass> {
   ({DateTime editedAt, String author}) stamp() =>
       (editedAt: clock.nowUtc(), author: userId);
 
+  /// The time of an edit made at [now], as SQL for an update of the row.
+  /// It is later than the edit it replaces even when this clock is behind:
+  /// sync drops an edit stamped before the stored one.
+  static Expression<DateTime> editTime(DateTime now) =>
+      FunctionCallExpression<DateTime>('max', <Expression<Object>>[
+        Variable<DateTime>(now),
+        const CustomExpression<String>(editTimeAfterStored),
+      ]);
+
+  /// A millisecond after the stored edit; empty for a row without one.
+  static const String editTimeAfterStored =
+      "coalesce(strftime('%Y-%m-%dT%H:%M:%fZ', "
+      "client_edited_at, '+0.001 seconds'), '')";
+
   /// [values] marked as this user's pending edit, made now.
-  Insertable<D> stamped(Insertable<D> values) {
+  Insertable<R> stamped<R>(Insertable<R> values) {
     final ({String author, DateTime editedAt}) s = stamp();
-    return RawValuesInsertable<D>(<String, Expression<Object>>{
+    return RawValuesInsertable<R>(<String, Expression<Object>>{
       ...values.toColumns(true),
       'sync_status': const Constant<String>('pending'),
-      'client_edited_at': Variable<DateTime>(s.editedAt),
+      'client_edited_at': editTime(s.editedAt),
       'last_modified_by': Variable<String>(s.author),
     });
   }

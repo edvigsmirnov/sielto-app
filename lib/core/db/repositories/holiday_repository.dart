@@ -20,9 +20,6 @@ class HolidayRepository {
     return _decode(row.holidayDates)..sort();
   }
 
-  Future<bool> has(String countryCode, int year) async =>
-      await _row(countryCode, year) != null;
-
   /// Upserts on `(country, year)`.
   Future<void> store(
     String countryCode,

@@ -61,24 +61,42 @@ final dayIncomesProvider = StreamProvider.family<List<Income>, CalendarDate>((
   return ref.watch(repositoriesProvider).incomes.watchOnDay(space.id, day);
 });
 
-/// Null until both tables have loaded.
-final dayRecordsProvider = Provider.family<DayRecords?, CalendarDate>((
-  Ref ref,
-  CalendarDate day,
-) {
-  final List<Payment>? payments = ref.watch(dayPaymentsProvider(day)).value;
-  final List<Income>? incomes = ref.watch(dayIncomesProvider(day)).value;
-  final Space? space = ref.watch(currentSpaceProvider);
-  if (payments == null || incomes == null || space == null) return null;
-  return DayRecords(
-    <FeedRecord>[
-      for (final Payment p in payments) FeedRecord.fromPayment(p),
-      for (final Income i in incomes) FeedRecord.fromIncome(i),
-    ]..sort(
-      (FeedRecord a, FeedRecord b) => compareInDay(a, b, space.feedOrderMode),
-    ),
-  );
-});
+/// Loading until both tables have loaded; the error of either.
+final dayRecordsProvider =
+    Provider.family<AsyncValue<DayRecords>, CalendarDate>((
+      Ref ref,
+      CalendarDate day,
+    ) {
+      final AsyncValue<List<Payment>> payments = ref.watch(
+        dayPaymentsProvider(day),
+      );
+      final AsyncValue<List<Income>> incomes = ref.watch(
+        dayIncomesProvider(day),
+      );
+      final Space? space = ref.watch(currentSpaceProvider);
+      for (final AsyncValue<Object?> read in <AsyncValue<Object?>>[
+        payments,
+        incomes,
+      ]) {
+        if (read.hasError) return AsyncError(read.error!, read.stackTrace!);
+      }
+      if (!payments.hasValue || !incomes.hasValue || space == null) {
+        return const AsyncLoading();
+      }
+      return AsyncData(
+        DayRecords(
+          <FeedRecord>[
+            for (final Payment p in payments.requireValue)
+              FeedRecord.fromPayment(p),
+            for (final Income i in incomes.requireValue)
+              FeedRecord.fromIncome(i),
+          ]..sort(
+            (FeedRecord a, FeedRecord b) =>
+                compareInDay(a, b, space.feedOrderMode),
+          ),
+        ),
+      );
+    });
 
 /// One day's records in Feed order, with their sums.
 @immutable
@@ -102,4 +120,13 @@ class DayRecords {
   final List<FeedRecord> rows;
   final Decimal expenses;
   final Decimal income;
+
+  /// Income is entered for the day, and none of it has an amount.
+  bool get hasOnlyUnknownIncome {
+    final Iterable<FeedRecord> incomes = rows.where(
+      (FeedRecord r) => r.isIncome,
+    );
+    return incomes.isNotEmpty &&
+        incomes.every((FeedRecord r) => r.amount == null);
+  }
 }

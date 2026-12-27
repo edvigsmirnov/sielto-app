@@ -85,7 +85,7 @@ void main() {
           .resolve(countryCode: 'DE', years: <int>{2026}, mayFetch: true);
 
       expect(api.calls, 0);
-      expect(resolved.isComplete, isTrue);
+      expect(resolved.missingYears, isEmpty);
       expect(resolved.calendar.isNonWorkingDay(d('2026-01-01')), isTrue);
     });
 
@@ -103,8 +103,10 @@ void main() {
       ).resolve(countryCode: 'DE', years: <int>{2026}, mayFetch: true);
 
       expect(api.calls, 0);
-      expect(resolved.isComplete, isTrue);
-      expect(await holidays.has('DE', 2026), isTrue);
+      expect(resolved.missingYears, isEmpty);
+      expect(await holidays.cached('DE', 2026), <CalendarDate>[
+        d('2026-05-01'),
+      ]);
     });
 
     test('corrected shipped data replaces what was cached', () async {
@@ -162,7 +164,7 @@ void main() {
           .resolve(countryCode: 'DE', years: <int>{2029}, mayFetch: true);
 
       expect(api.calls, 1);
-      expect(resolved.isComplete, isTrue);
+      expect(resolved.missingYears, isEmpty);
       expect(resolved.calendar.isNonWorkingDay(d('2029-05-01')), isTrue);
     });
   });

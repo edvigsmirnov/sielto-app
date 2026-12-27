@@ -1,27 +1,24 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:decimal/decimal.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
+import 'package:sielto/core/db/repositories/calendar_repository.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/calendar/calendar_cell.dart';
+import 'package:sielto/features/calendar/calendar_data.dart';
 import 'package:sielto/features/calendar/calendar_page.dart';
 import 'package:sielto/features/calendar/calendar_scope.dart';
 import 'package:sielto/features/calendar/day_view.dart';
@@ -30,15 +27,7 @@ import 'package:sielto/features/calendar/week_view.dart';
 import 'package:sielto/features/calendar/year_view.dart';
 import 'package:sielto/features/shell/shell_tab.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 /// The Calendar's wheel and keys, and its views in small windows and with
 /// large text.
@@ -57,16 +46,10 @@ void main() {
     now: () => DateTime.utc(2026, 8, 14, 12),
   );
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
     repos = Repositories(db: db, clock: clock, userId: 'user-1');
     space = await repos.spaces.create(
@@ -81,58 +64,33 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness({double textScale = 1, ShellMode? mode}) => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-        spaceClockProvider.overrideWithValue(clock),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          builder: (BuildContext context, Widget? child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
-          ),
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : ShellLayout(
-                    mode: mode ?? ShellLayout.of(context),
-                    child: const CalendarPage(),
-                  ),
-          ),
+  Widget harness({
+    double textScale = 1,
+    ShellMode? mode,
+    Locale locale = AppLocales.en,
+    List<Override> reads = const <Override>[],
+  }) => testApp(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+      spaceClockProvider.overrideWithValue(clock),
+      ...reads,
+    ],
+    locale: locale,
+    textScale: textScale,
+    home: Builder(
+      builder: (BuildContext context) => WithSpace(
+        ShellLayout(
+          mode: mode ?? ShellLayout.of(context),
+          child: const CalendarPage(),
         ),
       ),
     ),
   );
 
   /// Lets the database answer in real time.
-  Future<void> settle(WidgetTester tester) => tester.runAsync(() async {
-    for (int i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  });
-
-  /// Closes the database streams, whose timers would outlive the test.
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
+  Future<void> settle(WidgetTester tester) =>
+      tester.runAsync(() => pumpUntilIdle(tester));
 
   Future<ProviderContainer> openCalendar(
     WidgetTester tester,
@@ -140,6 +98,8 @@ void main() {
     CalendarView view, {
     double textScale = 1,
     ShellMode? mode,
+    Locale locale = AppLocales.en,
+    List<Override> reads = const <Override>[],
   }) async {
     tester.view
       ..physicalSize = size
@@ -148,7 +108,9 @@ void main() {
     // After a failed expectation too, else closing the database hangs.
     addTearDown(() => unmount(tester));
     await tester.runAsync(
-      () => tester.pumpWidget(harness(textScale: textScale, mode: mode)),
+      () => tester.pumpWidget(
+        harness(textScale: textScale, mode: mode, locale: locale, reads: reads),
+      ),
     );
     await settle(tester);
     final ProviderContainer container = ProviderScope.containerOf(
@@ -331,8 +293,8 @@ void main() {
     'Week (W)',
     'Month (M)',
     'Year (Y)',
-    'Back (Page Up)',
-    'Forward (Page Down)',
+    'Earlier (Page Up)',
+    'Later (Page Down)',
   ];
   for (final (String where, Size size, TargetPlatform platform, int expected)
       in <(String, Size, TargetPlatform, int)>[
@@ -474,7 +436,7 @@ void main() {
         '$textScale', (WidgetTester tester) async {
       await openCalendar(tester, size, CalendarView.week, textScale: textScale);
       final Finder stepper = find.ancestor(
-        of: find.byTooltip('Forward'),
+        of: find.byTooltip('Later'),
         matching: find.byType(Row),
       );
       await tester.tap(
@@ -587,6 +549,440 @@ void main() {
       tester.getSize(find.byType(DayCellTap).first).height,
       greaterThanOrEqualTo(kMinInteractiveDimension),
     );
+    await unmount(tester);
+  });
+
+  testWidgets('the pause between two wheel steps goes by the time of the '
+      'turns, not by the clock', (WidgetTester tester) async {
+    final ProviderContainer container = await openCalendar(
+      tester,
+      desktop,
+      CalendarView.month,
+    );
+    final TestPointer mouse = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(find.byType(MonthView)));
+
+    final List<CalendarDate> shown = <CalendarDate>[];
+    for (final int milliseconds in <int>[10000, 10100, 11000]) {
+      await tester.sendEventToBinding(
+        mouse.scroll(
+          const Offset(0, 120),
+          timeStamp: Duration(milliseconds: milliseconds),
+        ),
+      );
+      shown.add(container.read(selectedDateProvider));
+    }
+    await settle(tester);
+
+    expect(shown, const <CalendarDate>[
+      CalendarDate(2026, 9, 14),
+      CalendarDate(2026, 9, 14),
+      CalendarDate(2026, 10, 14),
+    ]);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('the toolbar fits every window width in Russian', (
+    WidgetTester tester,
+  ) async {
+    await openCalendar(
+      tester,
+      const Size(1300, 800),
+      CalendarView.month,
+      textScale: 1.3,
+      mode: ShellMode.sidebar,
+      locale: AppLocales.ru,
+    );
+
+    final List<double> tooNarrow = <double>[];
+    for (double width = 1300; width >= 880; width -= 12) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pump();
+      if (tester.takeException() != null) tooNarrow.add(width);
+    }
+
+    expect(tooNarrow, isEmpty);
+    await unmount(tester);
+  });
+
+  for (final (CalendarView view, String title, String field)
+      in <(CalendarView, String, String)>[
+        (CalendarView.week, 'August 10 – 16', 'August 3 – 9'),
+        (CalendarView.month, 'August 2026', 'Sep'),
+      ]) {
+    for (final double textScale in <double>[1, 2]) {
+      testWidgets('the date list of the ${view.name} has whole names and '
+          'fields large enough for a finger, text scale $textScale', (
+        WidgetTester tester,
+      ) async {
+        await openCalendar(tester, phone, view, textScale: textScale);
+        await tester.tap(find.text(title));
+        await settle(tester);
+
+        final Finder names = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(RichText),
+        );
+        expect(names, findsAtLeast(8));
+        final List<String> cut = <String>[
+          for (final RenderParagraph name
+              in tester.renderObjectList<RenderParagraph>(names))
+            if (name.getMinIntrinsicHeight(name.size.width) >
+                name.size.height + 0.5)
+              name.text.toPlainText(),
+        ];
+        expect(cut, isEmpty);
+        expect(
+          tester
+              .getSize(
+                find.ancestor(
+                  of: find.text(field),
+                  matching: find.byType(InkWell),
+                ),
+              )
+              .height,
+          greaterThanOrEqualTo(kMinInteractiveDimension),
+        );
+        await unmount(tester);
+      });
+    }
+  }
+
+  testWidgets('the list of years closes with Cancel', (
+    WidgetTester tester,
+  ) async {
+    await openCalendar(tester, phone, CalendarView.year);
+    await tester.tap(find.text('2026'));
+    await settle(tester);
+
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+
+    expect(find.byType(AlertDialog), findsNothing);
+    await unmount(tester);
+  });
+
+  for (final CalendarView view in CalendarView.values) {
+    testWidgets('a failed read is named in the ${view.name} view', (
+      WidgetTester tester,
+    ) async {
+      final StateError broken = StateError('unreadable');
+      await openCalendar(
+        tester,
+        phone,
+        view,
+        reads: <Override>[
+          dailyTotalsProvider.overrideWith(
+            (Ref ref, CalendarView _) =>
+                Stream<Map<CalendarDate, DayTotals>>.error(broken),
+          ),
+          monthlyTotalsProvider.overrideWith(
+            (Ref ref) => Stream<Map<CalendarDate, DayTotals>>.error(broken),
+          ),
+          dayPaymentsProvider.overrideWith(
+            (Ref ref, CalendarDate _) => Stream<List<Payment>>.error(broken),
+          ),
+        ],
+      );
+
+      expect(
+        find.text('Couldn’t load this data. Restart the app to try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Nothing planned'), findsNothing);
+      await unmount(tester);
+    });
+  }
+
+  group('a bonus without an amount', () {
+    setUp(
+      () => repos.incomes.create(
+        spaceId: space.id,
+        title: 'Bonus',
+        expectedDate: today,
+      ),
+    );
+
+    testWidgets('leaves a dot in its month of the Year view', (
+      WidgetTester tester,
+    ) async {
+      await openCalendar(tester, phone, CalendarView.year);
+
+      final Finder august = find.ancestor(
+        of: find.text('Aug'),
+        matching: find.byType(InkWell),
+      );
+      expect(
+        <String?>[
+          for (final Text t in tester.widgetList<Text>(
+            find.descendant(of: august, matching: find.byType(Text)),
+          ))
+            t.data,
+        ],
+        <String>['Aug', '·'],
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('is not counted as zero in the total of its day', (
+      WidgetTester tester,
+    ) async {
+      await openCalendar(tester, phone, CalendarView.day);
+
+      expect(
+        find.descendant(
+          of: find.byType(DayView),
+          matching: find.text('Amount unknown'),
+        ),
+        // The total and the row of the bonus.
+        findsNWidgets(2),
+      );
+      await unmount(tester);
+    });
+  });
+
+  testWidgets('an own day off without a name is not called a public holiday', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() => repos.customDays.add(date: today));
+    await openCalendar(tester, phone, CalendarView.day);
+
+    expect(find.text('Your own non-working day'), findsOneWidget);
+    expect(find.text('Public holiday'), findsNothing);
+    await unmount(tester);
+  });
+
+  for (final (Size size, CalendarView view, List<String> expected)
+      in <(Size, CalendarView, List<String>)>[
+        (
+          phone,
+          CalendarView.month,
+          <String>[
+            '35',
+            'The day’s spending, less its income',
+            '+35',
+            'The day’s income, less its spending',
+            'Selected day: opens in the Day view',
+          ],
+        ),
+        (
+          desktop,
+          CalendarView.month,
+          <String>[
+            '35',
+            'Spent or planned that day',
+            '+35',
+            'Income that day',
+            'Selected day',
+          ],
+        ),
+        (
+          desktop,
+          CalendarView.week,
+          <String>[
+            '−35',
+            'Spent or planned that day',
+            '+35',
+            'Income that day',
+            'Selected day',
+          ],
+        ),
+      ]) {
+    testWidgets('the legend describes the ${view.name} as it looks at '
+        '${size.width.round()} wide', (WidgetTester tester) async {
+      await openCalendar(tester, size, view);
+      await tester.tap(find.byTooltip('What the colours mean'));
+      await settle(tester);
+
+      final Set<String?> shown = <String?>{
+        for (final Text t in tester.widgetList<Text>(find.byType(Text))) t.data,
+      };
+      expect(shown.intersection(expected.toSet()), expected.toSet());
+      await unmount(tester);
+    });
+  }
+
+  testWidgets('a screen reader hears "Today" on one day only', (
+    WidgetTester tester,
+  ) async {
+    await openCalendar(tester, phone, CalendarView.month);
+
+    expect(
+      find
+          .bySemanticsLabel(RegExp(r'\. Today'))
+          .evaluate()
+          .map(
+            (Element e) => tester.getSemantics(find.byWidget(e.widget)).label,
+          ),
+      <Matcher>[startsWith('Friday, Aug')],
+    );
+    await unmount(tester);
+  });
+
+  for (final (CalendarDate day, bool canGoOn) in <(CalendarDate, bool)>[
+    (const CalendarDate(2036, 11, 14), true),
+    (const CalendarDate(2036, 12, 14), false),
+  ]) {
+    testWidgets('the week picker at ${day.toIso()} goes on: $canGoOn', (
+      WidgetTester tester,
+    ) async {
+      final ProviderContainer container = await openCalendar(
+        tester,
+        phone,
+        CalendarView.week,
+      );
+      container.read(selectedDateProvider.notifier).select(day);
+      await settle(tester);
+      await tester.tap(
+        find.descendant(
+          of: find
+              .ancestor(of: find.byTooltip('Later'), matching: find.byType(Row))
+              .first,
+          matching: find.textContaining('2036'),
+        ),
+      );
+      await settle(tester);
+
+      final Finder next = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithIcon(IconButton, Icons.chevron_right),
+      );
+      expect(tester.widget<IconButton>(next).onPressed != null, canGoOn);
+      await unmount(tester);
+    });
+  }
+
+  Finder chosenDay() =>
+      find.byWidgetPredicate((Widget w) => w is DayCellTap && w.isSelected);
+
+  testWidgets('the week scrolls to the day chosen with the arrow keys', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openCalendar(
+      tester,
+      const Size(420, 700),
+      CalendarView.week,
+      mode: ShellMode.columns,
+    );
+    container.read(shellTabProvider.notifier).show(ShellTabController.calendar);
+    await settle(tester);
+
+    // Friday to Sunday.
+    for (int i = 0; i < 2; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await settle(tester);
+    }
+
+    expect(
+      container.read(selectedDateProvider),
+      const CalendarDate(2026, 8, 16),
+    );
+    final Rect week = tester.getRect(find.byType(WeekView));
+    final Rect sunday = tester.getRect(chosenDay());
+    expect(sunday.top, greaterThanOrEqualTo(week.top));
+    expect(sunday.bottom, lessThanOrEqualTo(week.bottom));
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('after Tab, the arrow keys take the focus along', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openCalendar(
+      tester,
+      desktop,
+      CalendarView.month,
+    );
+    container.read(shellTabProvider.notifier).show(ShellTabController.calendar);
+    await settle(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await settle(tester);
+    final String afterTab = tester.widget<DayCellTap>(chosenDay()).label;
+    expect(
+      primaryFocus!.context!.findAncestorWidgetOfExactType<DayCellTap>()?.label,
+      afterTab,
+    );
+    // Into the next month, whose days are other widgets.
+    for (int i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+    }
+    expect(
+      container.read(selectedDateProvider),
+      const CalendarDate(2026, 9, 4),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await settle(tester);
+
+    expect(
+      find.descendant(
+        of: find
+            .ancestor(
+              of: find.text('Add expense'),
+              matching: find.byType(Material),
+            )
+            .first,
+        matching: find.textContaining('September 4'),
+      ),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('Enter opens the month chosen with the arrow keys', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openCalendar(
+      tester,
+      desktop,
+      CalendarView.year,
+    );
+    container.read(shellTabProvider.notifier).show(ShellTabController.calendar);
+    await settle(tester);
+
+    for (final LogicalKeyboardKey key in <LogicalKeyboardKey>[
+      LogicalKeyboardKey.tab,
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.enter,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+    }
+
+    expect(container.read(calendarViewProvider), CalendarView.month);
+    expect(
+      container.read(selectedDateProvider),
+      const CalendarDate(2026, 9, 1),
+    );
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('the date above the days is a button', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    await openCalendar(tester, phone, CalendarView.month);
+
+    expect(
+      tester.getSemantics(find.text('August 2026')),
+      isSemantics(isButton: true, hasTapAction: true, label: 'August 2026'),
+    );
+    semantics.dispose();
+    await unmount(tester);
+  });
+
+  testWidgets('a window that grows over an open day has no way back to the '
+      'month on screen', (WidgetTester tester) async {
+    await openCalendar(tester, phone, CalendarView.month);
+    await tester.tap(find.text('20'));
+    await settle(tester);
+    expect(find.byTooltip('Return'), findsOneWidget);
+
+    tester.view.physicalSize = desktop;
+    await settle(tester);
+
+    expect(find.byType(MonthView), findsOneWidget);
+    expect(find.byTooltip('Return'), findsNothing);
     await unmount(tester);
   });
 }

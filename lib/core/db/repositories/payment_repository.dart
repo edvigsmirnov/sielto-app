@@ -1,9 +1,9 @@
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/db/deadline_guard.dart';
 import 'package:sielto/core/db/freeze_guard.dart';
 import 'package:sielto/core/db/repositories/budget_period_repository.dart';
+import 'package:sielto/core/db/repositories/deadline_guard.dart';
 import 'package:sielto/core/db/synced_repository.dart';
 import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
@@ -27,7 +27,8 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
     periods: BudgetPeriodRepository(db: db, clock: clock, userId: userId),
   );
 
-  /// Fields a frozen period protects. Category and notes stay editable.
+  /// Fields a frozen period protects. Title, category and appended notes stay
+  /// editable.
   static bool _touchesProtected({
     required bool amount,
     required bool dueDate,
@@ -82,7 +83,7 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
       (selectAlive()..where(($PaymentsTable t) => t.id.equals(id)))
           .getSingleOrNull();
 
-  /// Appends to the end of its day.
+  /// Appends to the end of its day. Throws [PeriodFrozen] in a frozen period.
   Future<Payment> create({
     required String spaceId,
     required String title,
@@ -91,11 +92,11 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
     required ExpenseType expenseType,
     String? categoryId,
     String? budgetPeriodId,
-    String? groupRecurringId,
     String? notes,
     bool isPaid = false,
   }) async {
     await _deadline.refuseIfBeyondDeadline(spaceId, dueDate);
+    await _freeze.refuseNewEntry(spaceId, dueDate, periodId: budgetPeriodId);
 
     final ({String author, DateTime editedAt}) s = stamp();
     final PaymentsCompanion row = PaymentsCompanion.insert(
@@ -107,9 +108,9 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
       expenseType: expenseType,
       categoryId: Value<String?>(categoryId),
       budgetPeriodId: Value<String?>(budgetPeriodId),
-      groupRecurringId: Value<String?>(groupRecurringId),
       notes: Value<String?>(notes),
       isPaid: Value<bool>(isPaid),
+      paidAt: Value<DateTime?>(isPaid ? await _paidAt(spaceId, dueDate) : null),
       sortOrder: Value<int>(await nextSortOrder(spaceId, dueDate)),
       syncStatus: const Value<SyncStatus>(SyncStatus.pending),
       lastModifiedBy: Value<String?>(s.author),
@@ -138,13 +139,18 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
       expenseType: expenseType.present,
       isPaid: isPaid.present,
     );
+    Payment? row;
     if (protected || notes.present) {
-      final Payment? row = await byId(id);
+      row = await byId(id);
       if (protected || !FreezeEvaluator.onlyAppends(row?.notes, notes.value)) {
         await _freeze.refuseIfFrozen(row?.budgetPeriodId);
       }
       if (dueDate.present && row != null && dueDate.value != row.dueDate) {
         await _deadline.refuseIfBeyondDeadline(row.spaceId, dueDate.value);
+        // A row pinned by hand keeps its period whatever its date.
+        if (row.periodAssignment == PeriodAssignment.auto) {
+          await _freeze.refuseIfDateFrozen(row.spaceId, dueDate.value);
+        }
       }
     }
 
@@ -162,6 +168,10 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
           categoryId: categoryId,
           notes: notes,
           isPaid: isPaid,
+          // Saving a paid one again keeps the time it was paid.
+          paidAt: !isPaid.present || isPaid.value == row?.isPaid
+              ? const Value<DateTime?>.absent()
+              : Value<DateTime?>(isPaid.value ? clock.nowUtc() : null),
           sortOrder: sortOrder,
         ),
       ),
@@ -169,19 +179,40 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
   }
 
   /// Every live payment of [fromCategoryIds], frozen periods included: the
-  /// category stays editable there.
-  Future<int> moveCategories(
+  /// category stays editable there. Returns them as they were, for
+  /// [restoreCategories].
+  Future<List<Payment>> recategorize(
     Iterable<String> fromCategoryIds,
     String? toCategoryId,
-  ) {
-    return (db.update(db.payments)..where(
-          ($PaymentsTable t) =>
-              t.categoryId.isIn(fromCategoryIds) & t.isDeleted.equals(false),
-        ))
-        .write(
-          stamped(PaymentsCompanion(categoryId: Value<String?>(toCategoryId))),
-        );
-  }
+  ) => db.transaction(() async {
+    final List<Payment> before =
+        await (selectAlive()
+              ..where(($PaymentsTable t) => t.categoryId.isIn(fromCategoryIds)))
+            .get();
+    await _setCategory(before, toCategoryId);
+    return before;
+  });
+
+  /// Gives each payment the category it has in [before].
+  Future<void> restoreCategories(List<Payment> before) =>
+      db.transaction(() async {
+        for (final String? categoryId in <String?>{
+          for (final Payment p in before) p.categoryId,
+        }) {
+          await _setCategory(
+            before.where((Payment p) => p.categoryId == categoryId),
+            categoryId,
+          );
+        }
+      });
+
+  Future<int> _setCategory(Iterable<Payment> rows, String? categoryId) =>
+      (db.update(db.payments)..where(
+            ($PaymentsTable t) => t.id.isIn(rows.map((Payment p) => p.id)),
+          ))
+          .write(
+            stamped(PaymentsCompanion(categoryId: Value<String?>(categoryId))),
+          );
 
   Future<int> setPaid(String id, {required bool isPaid}) =>
       update(id, isPaid: Value<bool>(isPaid));
@@ -194,8 +225,20 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
     return super.softDelete(id);
   }
 
+  /// When an expense that is added as already paid was paid: on its date, or
+  /// now while that is still ahead.
+  Future<DateTime> _paidAt(String spaceId, CalendarDate dueDate) async {
+    final Space space = await (db.select(
+      db.spaces,
+    )..where(($SpacesTable t) => t.id.equals(spaceId))).getSingle();
+    final DateTime onDate = clock.inZone(space.timezone).startOfDayUtc(dueDate);
+    final DateTime now = clock.nowUtc();
+    return onDate.isBefore(now) ? onDate : now;
+  }
+
   /// One row per occurrence, sharing a `group_recurring_id`. The first
-  /// [paidCount] are paid; null pays them all.
+  /// [paidCount] are paid; null pays them all. Throws [PeriodFrozen] when one
+  /// of [dates] lies in a frozen period, and then saves none.
   Future<String> createSeries({
     required String spaceId,
     required String title,
@@ -208,9 +251,16 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
   }) async {
     for (final CalendarDate date in dates) {
       await _deadline.refuseIfBeyondDeadline(spaceId, date);
+      await _freeze.refuseNewEntry(spaceId, date);
     }
     final List<int> sortOrders = <int>[
       for (final CalendarDate date in dates) await nextSortOrder(spaceId, date),
+    ];
+    final List<DateTime?> paidAt = <DateTime?>[
+      for (final (int i, CalendarDate date) in dates.indexed)
+        paidCount == null || i < paidCount
+            ? await _paidAt(spaceId, date)
+            : null,
     ];
     final String groupId = SyncedRepository.newId();
     final ({String author, DateTime editedAt}) s = stamp();
@@ -228,7 +278,8 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
             categoryId: Value<String?>(categoryId),
             groupRecurringId: Value<String>(groupId),
             notes: Value<String?>(notes),
-            isPaid: Value<bool>(paidCount == null || i < paidCount),
+            isPaid: Value<bool>(paidAt[i] != null),
+            paidAt: Value<DateTime?>(paidAt[i]),
             sortOrder: Value<int>(sortOrders[i]),
             syncStatus: const Value<SyncStatus>(SyncStatus.pending),
             lastModifiedBy: Value<String?>(s.author),
@@ -252,7 +303,8 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
             ]))
           .get();
 
-  /// Soft-deletes a whole series, or from [from] on. Frozen rows stay.
+  /// Soft-deletes the unpaid occurrences, or those from [from] on. Paid and
+  /// frozen rows stay.
   Future<int> deleteSeries(
     String groupRecurringId, {
     CalendarDate? from,
@@ -260,7 +312,6 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
     final ({List<String> open, List<String> frozen}) ids = await _idsInSeries(
       groupRecurringId,
       from,
-      unpaidOnly: false,
     );
     return _writeRows(
       ids.open,
@@ -282,7 +333,6 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
     final ({List<String> open, List<String> frozen}) ids = await _idsInSeries(
       groupRecurringId,
       from,
-      unpaidOnly: true,
     );
     final PaymentsCompanion editable = PaymentsCompanion(
       title: title.present
@@ -308,20 +358,17 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
         db.payments,
       )..where(($PaymentsTable t) => t.id.isIn(ids))).write(stamped(values));
 
+  /// The unpaid occurrences.
   Future<({List<String> open, List<String> frozen})> _idsInSeries(
     String groupRecurringId,
-    CalendarDate? from, {
-    required bool unpaidOnly,
-  }) async {
+    CalendarDate? from,
+  ) async {
     final List<Payment> rows =
-        await (db.select(db.payments)..where(($PaymentsTable t) {
-              final Expression<bool> series = _seriesFilter(
-                t,
-                groupRecurringId,
-                from,
-              );
-              return unpaidOnly ? series & t.isPaid.equals(false) : series;
-            }))
+        await (db.select(db.payments)..where(
+              ($PaymentsTable t) =>
+                  _seriesFilter(t, groupRecurringId, from) &
+                  t.isPaid.equals(false),
+            ))
             .get();
     final List<String> open = <String>[];
     final List<String> frozen = <String>[];
@@ -363,12 +410,18 @@ class PaymentRepository extends SyncedRepository<$PaymentsTable, Payment> {
       );
 
   /// `auto` rows are rebound by date on recompute; `manual` rows keep their
+  /// period. Throws [PeriodFrozen] when a row would leave or enter a frozen
   /// period.
   Future<int> setPeriod(
     String id,
     String? periodId, {
     PeriodAssignment? assignment,
-  }) {
+  }) async {
+    final Payment? row = await byId(id);
+    if (row != null && row.budgetPeriodId != periodId) {
+      await _freeze.refuseIfFrozen(row.budgetPeriodId);
+      await _freeze.refuseIfFrozen(periodId);
+    }
     return (db.update(
       db.payments,
     )..where(($PaymentsTable t) => t.id.equals(id))).write(

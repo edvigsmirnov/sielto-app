@@ -1,38 +1,22 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/device_region.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/category_title.dart';
 import 'package:sielto/features/periods/freeze_ui.dart';
 
-/// Reads the translations from disk: rootBundle loads never complete after the
-/// first widget test in a file.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 /// Texts that depend on the app's language, the region or the state of a
 /// record.
@@ -45,12 +29,7 @@ void main() {
     now: () => DateTime.utc(2026, 3, 10, 12),
   );
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
     db = inMemoryDatabase();
@@ -74,26 +53,10 @@ void main() {
     List<Override> overrides = const <Override>[],
   }) async {
     await tester.pumpWidget(
-      EasyLocalization(
-        supportedLocales: AppLocales.supported,
-        path: AppLocales.path,
-        fallbackLocale: AppLocales.fallback,
-        startLocale: locale,
-        saveLocale: false,
-        ignorePluralRules: false,
-        assetLoader: const _FileAssetLoader(),
-        child: ProviderScope(
-          overrides: overrides,
-          child: Builder(
-            builder: (BuildContext context) => MaterialApp(
-              theme: SageTheme.light,
-              locale: context.locale,
-              supportedLocales: context.supportedLocales,
-              localizationsDelegates: context.localizationDelegates,
-              home: Material(child: child),
-            ),
-          ),
-        ),
+      testApp(
+        overrides: overrides,
+        locale: locale,
+        home: Material(child: child),
       ),
     );
     await tester.pumpAndSettle();

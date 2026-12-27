@@ -6,6 +6,7 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
+import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
@@ -71,7 +72,7 @@ class _DeadlineSheetState extends ConsumerState<_DeadlineSheet> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) closeOwnRoute(context);
   }
 
   @override

@@ -55,6 +55,8 @@ class _Body extends ConsumerWidget {
             what: tr('info.leftBudget'),
             startLabel: tr('info.budget'),
             spendLabel: tr('info.spentAndPlanned'),
+            shortAdvice: tr('info.shortBudgetAdvice'),
+            endsOn: ledger.period.endDate,
             subtitle: tr(
               'budget.ofFund',
               namedArgs: <String, String>{

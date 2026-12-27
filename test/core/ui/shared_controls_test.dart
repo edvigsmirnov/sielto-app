@@ -1,47 +1,25 @@
-import 'dart:convert';
-import 'dart:io';
-import 'dart:math' as math;
-
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/choice_field.dart';
+import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
 import 'package:sielto/core/ui/popover.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/ledger/ledger_walker.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
-
-double contrast(Color a, Color b) {
-  final double la = a.computeLuminance() + 0.05;
-  final double lb = b.computeLuminance() + 0.05;
-  return math.max(la, lb) / math.min(la, lb);
-}
+import '../../support/test_app.dart';
+import '../theme/sage_contrast.dart';
 
 void main() {
   late BuildContext context;
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-  });
+  setUpAll(initializeTestApp);
 
   Future<void> pump(
     WidgetTester tester,
@@ -53,28 +31,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      EasyLocalization(
-        supportedLocales: AppLocales.supported,
-        path: AppLocales.path,
-        fallbackLocale: AppLocales.fallback,
-        startLocale: AppLocales.en,
-        saveLocale: false,
-        ignorePluralRules: false,
-        assetLoader: const _FileAssetLoader(),
-        child: Builder(
-          builder: (BuildContext outer) => MaterialApp(
-            theme: theme ?? SageTheme.light,
-            locale: outer.locale,
-            supportedLocales: outer.supportedLocales,
-            localizationsDelegates: outer.localizationDelegates,
-            home: Scaffold(
-              body: Builder(
-                builder: (BuildContext inner) {
-                  context = inner;
-                  return child;
-                },
-              ),
-            ),
+      testApp(
+        theme: theme,
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext inner) {
+              context = inner;
+              return child;
+            },
           ),
         ),
       ),
@@ -112,7 +76,10 @@ void main() {
         await pump(tester, const SizedBox.shrink(), theme: theme);
         for (final Coverage coverage in Coverage.values) {
           expect(
-            contrast(CoverageDot.colorOf(context, coverage), context.sage.card),
+            contrastRatio(
+              CoverageDot.colorOf(context, coverage),
+              context.sage.card,
+            ),
             greaterThanOrEqualTo(3),
             reason: coverage.name,
           );
@@ -165,6 +132,149 @@ void main() {
       );
     });
   });
+
+  group('segments', () {
+    SegmentedChoice<String> choice(
+      List<String> labels, {
+      bool enabled = true,
+    }) => SegmentedChoice<String>(
+      values: labels,
+      selected: labels.first,
+      labelOf: (String label) => label,
+      onChanged: (_) {},
+      enabled: enabled,
+    );
+
+    testWidgets('with short labels sit in one row', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, choice(<String>['One', 'Two', 'Three']));
+      expect(
+        tester.getTopLeft(find.text('One')).dy,
+        tester.getTopLeft(find.text('Two')).dy,
+      );
+    });
+
+    testWidgets('with labels too long for a row stack', (
+      WidgetTester tester,
+    ) async {
+      await pump(
+        tester,
+        choice(<String>['По дате', 'Текущий период', 'Следующий период']),
+        size: const Size(360, 640),
+      );
+      expect(
+        tester.getTopLeft(find.text('Следующий период')).dy,
+        greaterThan(tester.getTopLeft(find.text('Текущий период')).dy),
+      );
+    });
+
+    for (final (bool enabled, String state) in <(bool, String)>[
+      (true, 'on'),
+      (false, 'off'),
+    ]) {
+      testWidgets('tell a screen reader that they are $state', (
+        WidgetTester tester,
+      ) async {
+        await pump(tester, choice(<String>['One', 'Two'], enabled: enabled));
+        for (final (String label, bool isSelected) in <(String, bool)>[
+          ('One', true),
+          ('Two', false),
+        ]) {
+          expect(
+            tester.getSemantics(find.text(label)),
+            isSemantics(
+              label: label,
+              isButton: true,
+              isSelected: isSelected,
+              hasEnabledState: true,
+              isEnabled: enabled,
+              hasTapAction: enabled,
+            ),
+          );
+        }
+      });
+    }
+
+    testWidgets('that are off are grey', (WidgetTester tester) async {
+      await pump(tester, choice(<String>['One', 'Two'], enabled: false));
+      expect(
+        <Color?>[
+          for (final String label in <String>['One', 'Two'])
+            tester.widget<Text>(find.text(label)).style?.color,
+        ],
+        <Color>[SageColors.light.inkDisabled, SageColors.light.inkDisabled],
+      );
+    });
+  });
+
+  group('a date field', () {
+    for (final (bool enabled, String state, Color ink)
+        in <(bool, String, Color)>[
+          (true, 'on', SageColors.light.ink),
+          (false, 'off', SageColors.light.inkDisabled),
+        ]) {
+      testWidgets('that is $state looks and sounds so', (
+        WidgetTester tester,
+      ) async {
+        await pump(
+          tester,
+          DateField(label: 'August 14', onTap: enabled ? () {} : null),
+        );
+        expect(
+          tester.getSemantics(find.text('August 14')),
+          isSemantics(
+            label: 'August 14',
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: enabled,
+            hasTapAction: enabled,
+          ),
+        );
+        expect(tester.widget<Text>(find.text('August 14')).style?.color, ink);
+      });
+    }
+  });
+
+  testWidgets('an error of two lines under a field is shown whole', (
+    WidgetTester tester,
+  ) async {
+    const String error = 'This backup needs a newer version of the app.';
+    await pump(
+      tester,
+      const TextField(decoration: InputDecoration(errorText: error)),
+      size: const Size(360, 640),
+    );
+    final RenderParagraph text = tester.renderObject<RenderParagraph>(
+      find.text(error),
+    );
+    expect(text.didExceedMaxLines, isFalse);
+    expect(
+      text.getMaxIntrinsicWidth(double.infinity),
+      greaterThan(text.size.width),
+      reason: 'the error must need more than one line',
+    );
+  });
+
+  for (final (TargetPlatform platform, bool typesAtOnce, String name)
+      in <(TargetPlatform, bool, String)>[
+        (TargetPlatform.linux, true, 'on a computer the search has the cursor'),
+        (TargetPlatform.android, false, 'on a phone the keyboard stays closed'),
+      ]) {
+    testWidgets('$name when a list opens', (WidgetTester tester) async {
+      await pump(tester, const SizedBox.shrink());
+      pickChoice<String>(
+        context,
+        title: 'Currency',
+        options: <String>['Euro', 'Yen'],
+        value: 'Euro',
+        labelOf: (String currency) => currency,
+        search: (hint: 'Search', noneFound: 'None'),
+      ).ignore();
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.hasAnyClients, typesAtOnce);
+    }, variant: TargetPlatformVariant.only(platform));
+  }
 
   testWidgets('a screen reader hears that the app is loading', (
     WidgetTester tester,

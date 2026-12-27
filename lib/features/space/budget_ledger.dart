@@ -73,16 +73,11 @@ BudgetLedger buildBudgetLedger({
       ),
   ];
 
-  final BudgetContext context = BudgetContext(
-    budgetTarget: period.budgetTarget,
-    contributions: _sumOf(topUps),
-    entries: <LedgerEntry>[...expenses, ...topUps],
-    deadlineDate: period.deadlineDate,
-    deadlineIsHard: period.deadlineIsHard,
-  );
-  final Set<String> beyond = <String>{
-    for (final LedgerEntry e in context.beyondDeadline) e.id,
-  };
+  final Set<String> beyond = entriesBeyondDeadline(
+    <LedgerEntry>[...expenses, ...topUps],
+    deadline: period.deadlineDate,
+    isHard: period.deadlineIsHard,
+  ).map((LedgerEntry e) => e.id).toSet();
   final List<LedgerEntry> inside = <LedgerEntry>[
     for (final LedgerEntry e in expenses)
       if (!beyond.contains(e.id)) e,
@@ -91,13 +86,9 @@ BudgetLedger buildBudgetLedger({
     topUps.where((LedgerEntry e) => !beyond.contains(e.id)),
   );
 
-  Decimal planned = Decimal.zero;
-  Decimal paid = Decimal.zero;
-  for (final Payment p in payments) {
-    if (beyond.contains(p.id)) continue;
-    planned += p.amount;
-    if (p.isPaid) paid += p.amount;
-  }
+  final (:Decimal planned, :Decimal paid) = totalsOf(
+    payments.where((Payment p) => !beyond.contains(p.id)),
+  );
 
   final Decimal? target = period.budgetTarget;
   return BudgetLedger(

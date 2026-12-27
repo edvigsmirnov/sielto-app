@@ -7,8 +7,8 @@ enum FreezeState {
   /// Freezes within [FreezeEvaluator.warningDays] days.
   closingSoon,
 
-  /// Amount, date, paid status, type and deletion are read-only. Category and
-  /// appended notes stay editable.
+  /// Amount, date, paid status, type and deletion are read-only. Title,
+  /// category and appended notes stay editable.
   frozen,
 }
 

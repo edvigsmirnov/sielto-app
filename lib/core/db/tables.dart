@@ -100,7 +100,7 @@ class Spaces extends Table {
   ];
 }
 
-/// Membership only. Nicknames: [UserProfiles]; private notes: [MemberLocalLabels].
+/// Unused: members are read from the server. Kept because the schema only grows.
 class SpaceMembers extends Table {
   TextColumn get spaceId => text().named('space_id').references(Spaces, #id)();
   TextColumn get userId => text().named('user_id')();
@@ -127,7 +127,7 @@ class MemberLocalLabels extends Table with SyncColumns {
   };
 }
 
-/// Public nickname, visible to members of shared Spaces.
+/// Unused: names are read from the server. Kept because the schema only grows.
 class UserProfiles extends Table with SyncColumns {
   TextColumn get userId => text().named('user_id')();
   TextColumn get nickname => text()();
@@ -276,7 +276,7 @@ class IncomeRecurrenceRules extends Table with SyncColumns {
       textEnum<BoundaryAnchor>().named('boundary_anchor').nullable()();
   IntColumn get boundaryCount => integer().named('boundary_count').nullable()();
 
-  /// Overrides the Space country for holidays.
+  /// Unused: holidays follow the country of the Space.
   TextColumn get countryCode => text().named('country_code').nullable()();
 
   DateTimeColumn get createdAt => dateTime().named('created_at')();
@@ -387,6 +387,10 @@ class Payments extends Table with SyncColumns {
 
   BoolColumn get isPaid =>
       boolean().named('is_paid').withDefault(const Constant<bool>(false))();
+
+  /// When it was marked as paid; for one added as already paid, its date. Null
+  /// while unpaid, and for a payment that an app without this column marked.
+  DateTimeColumn get paidAt => dateTime().named('paid_at').nullable()();
 
   TextColumn get notes => text().nullable()();
 

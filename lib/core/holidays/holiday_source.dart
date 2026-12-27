@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 
 /// Bundled public holidays: nationwide, plus a region's own. Must cover
@@ -143,6 +144,15 @@ class NagerHolidayApi {
 
   static const Duration _timeout = Duration(seconds: 10);
 
+  /// False for school holidays, days off for authorities only and mere
+  /// observances. `tools/fetch_holidays.py` filters the bundled days the same
+  /// way.
+  static bool _isDayOff(Map<String, dynamic> row) =>
+      row['types'] is List<dynamic> &&
+      (row['types'] as List<dynamic>).any(
+        (Object? type) => type == 'Public' || type == 'Bank',
+      );
+
   /// Null on any failure. [region] adds that region's days.
   Future<List<CalendarDate>?> fetch(
     String countryCode,
@@ -164,6 +174,7 @@ class NagerHolidayApi {
       return <CalendarDate>[
         for (final Object? row in parsed)
           if (row is Map<String, dynamic> &&
+              _isDayOff(row) &&
               (row['global'] == true ||
                   (region != null &&
                       row['counties'] is List<dynamic> &&
@@ -173,7 +184,8 @@ class NagerHolidayApi {
               row['date'] is String)
             CalendarDate.parse(row['date'] as String),
       ];
-    } on Exception {
+    } on Exception catch (e) {
+      logFailure('load holidays', e);
       return null;
     } finally {
       if (client == null) c.close();

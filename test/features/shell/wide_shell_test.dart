@@ -1,22 +1,19 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/sync/sync_worker.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
@@ -24,10 +21,13 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/calendar/calendar_page.dart';
 import 'package:sielto/features/calendar/calendar_scope.dart';
 import 'package:sielto/features/calendar/day_view.dart';
+import 'package:sielto/features/dashboard/dashboard_page.dart';
 import 'package:sielto/features/feed/feed_columns.dart';
 import 'package:sielto/features/feed/feed_page.dart';
+import 'package:sielto/features/incomes/income_form_page.dart';
+import 'package:sielto/features/members/members_page.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/shell/app_header.dart';
 import 'package:sielto/features/shell/columns_bar.dart';
@@ -36,16 +36,9 @@ import 'package:sielto/features/shell/shell_tab.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
 import 'package:sielto/features/sync/activity.dart';
+import 'package:sielto/features/sync/sync_controller.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 /// The panels and columns of wide windows.
 void main() {
@@ -62,16 +55,10 @@ void main() {
     now: () => DateTime.utc(2026, 3, 15, 12),
   );
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
     repos = Repositories(db: db, clock: clock, userId: 'user-1');
     space = await repos.spaces.create(
@@ -94,54 +81,24 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness() => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-        spaceClockProvider.overrideWithValue(clock),
-        keyManagerProvider.overrideWithValue(
-          DatabaseKeyManager(directory: Directory.systemTemp),
-        ),
-        recoveryKeySetProvider.overrideWithBuild((_, _) => true),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : const MainShell(),
-          ),
-        ),
+  Widget harness() => testApp(
+    // The button for the selected entries pulses without end.
+    disableAnimations: true,
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+      spaceClockProvider.overrideWithValue(clock),
+      keyManagerProvider.overrideWithValue(
+        DatabaseKeyManager(directory: Directory.systemTemp),
       ),
-    ),
+      recoveryKeySetProvider.overrideWithBuild((_, _) => true),
+    ],
+    home: WithSpace(const MainShell()),
   );
 
   /// Lets the database answer in real time.
-  Future<void> settle(WidgetTester tester) => tester.runAsync(() async {
-    for (int i = 0; i < 14; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  });
-
-  /// Closes the database streams, whose timers would outlive the test.
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
+  Future<void> settle(WidgetTester tester) =>
+      tester.runAsync(() => pumpUntilIdle(tester));
 
   Future<ProviderContainer> openShell(WidgetTester tester, Size size) async {
     tester.view
@@ -252,6 +209,49 @@ void main() {
       expect(inFeed(find.text('Selected: 1')), findsOneWidget);
       await unmount(tester);
     });
+  }
+
+  for (final (String layout, Size size, List<String> columns, String calendar)
+      in const <(String, Size, List<String>, String)>[
+        (
+          'three columns',
+          threeColumns,
+          <String>['Home', 'Balance', 'Cinema'],
+          'March 2026',
+        ),
+        (
+          'one column',
+          Size(1100, 900),
+          <String>['Home', 'Balance'],
+          'Calendar',
+        ),
+      ]) {
+    testWidgets('$layout: a screen reader finds every part on screen', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      String announced() => <String>[
+        for (final SemanticsNode node
+            in tester.semantics.simulatedAccessibilityTraversal())
+          node.label,
+      ].join('\n');
+      Matcher containsAllOf(List<String> parts) =>
+          allOf(<Matcher>[for (final String part in parts) contains(part)]);
+
+      await openShell(tester, size);
+      expect(announced(), containsAllOf(<String>[...columns, calendar]));
+
+      await typeEntry(tester);
+      expect(announced(), containsAllOf(<String>[...columns, 'Already paid']));
+
+      // A question covers the whole window.
+      await tester.tap(find.byType(SettingsButton).first);
+      await settle(tester);
+      expect(announced(), contains('Discard your changes?'));
+      expect(announced(), isNot(contains('Balance')));
+      handle.dispose();
+      await unmount(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   }
 
   testWidgets('the Feed buttons keep their words whole beside a panel', (
@@ -415,6 +415,68 @@ void main() {
     await unmount(tester);
   });
 
+  for (final (String answer, String kept) in <(String, String)>[
+    ('Cancel', 'the typed one'),
+    ('Discard', 'the new one'),
+  ]) {
+    testWidgets(
+      'a second new income in another column asks, and $answer keeps $kept',
+      (WidgetTester tester) async {
+        await openShell(tester, threeColumns);
+        final Finder form = find.byType(IncomeFormPage);
+        unawaited(
+          openIncomeForm(
+            tester.element(find.byType(DashboardPage)),
+            regular: false,
+            here: true,
+          ),
+        );
+        await settle(tester);
+        await tester.enterText(
+          find.descendant(of: form, matching: find.byType(TextField)).first,
+          'Bonus',
+        );
+        await settle(tester);
+
+        unawaited(
+          openIncomeForm(tester.element(find.byType(FeedPage)), date: today),
+        );
+        await settle(tester);
+        expect(find.text('Discard your changes?'), findsOne);
+        await tester.tap(find.text(answer));
+        await settle(tester);
+
+        expect(form, findsOne);
+        expect(
+          find.text('Bonus'),
+          answer == 'Cancel' ? findsOne : findsNothing,
+        );
+        await unmount(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    );
+  }
+
+  testWidgets('at double text size a panel shows the whole title, and its '
+      'back button says that it goes back', (WidgetTester tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await openShell(tester, oneColumn);
+    await pressCtrlN(tester);
+
+    final Finder title = find.descendant(
+      of: find.byType(PaymentFormPage),
+      matching: find.text('Add expense'),
+    );
+    final RenderParagraph paragraph = tester.renderObject(title);
+    expect(
+      paragraph.size.height,
+      paragraph.getMaxIntrinsicHeight(double.infinity),
+    );
+    expect(find.bySemanticsLabel(RegExp('^Back')), findsOne);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('system Back asks about an unfinished entry in the panel', (
     WidgetTester tester,
   ) async {
@@ -428,15 +490,210 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('"Show" opens a collapsed Calendar on the day', (
+  Future<void> resize(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    await settle(tester);
+  }
+
+  Future<bool> systemBack(WidgetTester tester) async {
+    final bool handled = await tester.binding.handlePopRoute();
+    await settle(tester);
+    return handled;
+  }
+
+  for (final (String layout, Size wide) in <(String, Size)>[
+    ('one column', oneColumn),
+    ('three columns', threeColumns),
+  ]) {
+    testWidgets('$layout made narrow and wide again keep an unfinished entry', (
+      WidgetTester tester,
+    ) async {
+      await openShell(tester, wide);
+      await typeEntry(tester);
+
+      await resize(tester, const Size(800, 1280));
+      expect(find.text('Dentist').hitTestable(), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+
+      await systemBack(tester);
+      expect(find.text('Discard your changes?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+
+      await resize(tester, wide);
+      expect(find.text('Dentist').hitTestable(), findsOneWidget);
+      await unmount(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+  }
+
+  testWidgets(
+    'a narrow window shows its tabs again once the entry is dropped',
+    (WidgetTester tester) async {
+      await openShell(tester, oneColumn);
+      await typeEntry(tester);
+      await resize(tester, const Size(800, 1280));
+
+      await systemBack(tester);
+      await tester.tap(find.text('Discard'));
+      await settle(tester);
+
+      expect(find.byType(PaymentFormPage), findsNothing);
+      expect(find.byType(NavigationBar).hitTestable(), findsOneWidget);
+      expect(find.byType(DashboardPage).hitTestable(), findsOneWidget);
+      await unmount(tester);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
+  testWidgets('an income typed in the Dashboard column survives every width', (
+    WidgetTester tester,
+  ) async {
+    await openShell(tester, threeColumns);
+    unawaited(
+      openIncomeForm(
+        tester.element(find.byType(DashboardPage)),
+        regular: false,
+        here: true,
+      ),
+    );
+    await settle(tester);
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(IncomeFormPage),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Bonus',
+    );
+    await settle(tester);
+
+    for (final Size size in const <Size>[
+      oneColumn,
+      Size(800, 1280),
+      threeColumns,
+    ]) {
+      await resize(tester, size);
+      expect(find.text('Bonus').hitTestable(), findsOneWidget, reason: '$size');
+    }
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets(
+    'a click on the Space name shows the list in a collapsed column',
+    (WidgetTester tester) async {
+      final ProviderContainer container = await openShell(tester, threeColumns);
+      final Finder list = find.byType(SpacesPage).hitTestable();
+      await tester.tap(spacesButton);
+      await settle(tester);
+      await tester.runAsync(
+        container.read(columnsLayoutProvider.notifier).toggleDashboard,
+      );
+      await settle(tester);
+      expect(list, findsNothing);
+
+      await tester.tap(spacesButton);
+      await settle(tester);
+
+      expect(list, findsOneWidget);
+      await unmount(tester);
+    },
+  );
+
+  testWidgets('a collapsed column is announced as a button', (
     WidgetTester tester,
   ) async {
     await tester.runAsync(
-      () => settings.setColumnsLayout(<String>['400', '480', '0', '1']),
+      () => settings.setColumnsLayout(<String>['400', '480', '1', '0']),
     );
+    await openShell(tester, threeColumns);
+
+    expect(
+      tester.getSemantics(
+        find.descendant(
+          of: find.byType(RotatedBox),
+          matching: find.text('Dashboard'),
+        ),
+      ),
+      isSemantics(label: 'Dashboard', isButton: true, hasTapAction: true),
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('the bar above the columns stands clear of the status bar', (
+    WidgetTester tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 24);
+    await openShell(tester, oneColumn);
+    await tester.tap(find.byType(SettingsButton).first);
+    await settle(tester);
+
+    final double barBottom = tester.getBottomLeft(find.byType(ColumnsBar)).dy;
+    expect(barBottom, 24 + ColumnsBar.height);
+    expect(
+      tester
+          .getTopLeft(
+            find.descendant(
+              of: find.byType(ColumnsBar),
+              matching: find.byType(FocusTraversalGroup),
+            ),
+          )
+          .dy,
+      24,
+    );
+    expect(
+      tester
+          .getTopLeft(
+            find.descendant(
+              of: find.byType(SettingsPage),
+              matching: find.byIcon(Icons.chevron_left),
+            ),
+          )
+          .dy,
+      lessThan(barBottom + 24),
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('three columns: Back returns to the year, then leaves the app', (
+    WidgetTester tester,
+  ) async {
     final ProviderContainer container = await openShell(tester, threeColumns);
-    expect(find.byType(DayView).hitTestable(), findsNothing);
-    final CalendarDate day = today.addDays(3);
+    container.read(shellTabProvider.notifier).show(ShellTabController.feed);
+    container.read(calendarViewProvider.notifier)
+      ..select(CalendarView.year)
+      ..open(CalendarView.month);
+    await settle(tester);
+
+    expect(await systemBack(tester), isTrue);
+    expect(container.read(calendarViewProvider), CalendarView.year);
+    expect(await systemBack(tester), isFalse);
+    await unmount(tester);
+  });
+
+  testWidgets('Members in a reminder open beside the columns', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openShell(tester, threeColumns);
+    container.read(retentionNoticeProvider.notifier).post(<RetentionNotice>[
+      (spaceId: space.id, spaceTitle: 'Home', name: 'Tatiana'),
+    ]);
+    await settle(tester);
+
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Members'));
+    await settle(tester);
+
+    expect(find.byType(MembersPage).hitTestable(), findsOneWidget);
+    expect(find.byType(FeedPage).hitTestable(), findsOneWidget);
+    await unmount(tester);
+  });
+
+  /// A message with "Show" about a change on [day] by another member.
+  Future<void> reportChange(
+    WidgetTester tester,
+    ProviderContainer container,
+    CalendarDate day,
+  ) async {
     container.read(activityProvider.notifier).post(<Activity>[
       (
         change: (
@@ -455,6 +712,57 @@ void main() {
       ),
     ]);
     await settle(tester);
+  }
+
+  testWidgets('"Show" on a phone closes Settings and shows the day', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openShell(
+      tester,
+      const Size(412, 860),
+    );
+    await tester.tap(find.byType(SettingsButton).hitTestable().first);
+    await settle(tester);
+    final CalendarDate day = today.addDays(3);
+    await reportChange(tester, container, day);
+
+    await tester.tap(find.text('Show'));
+    await settle(tester);
+
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(container.read(selectedDateProvider), day);
+    expect(find.byType(DayView).hitTestable(), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('"Show" asks before it closes an unfinished entry', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer container = await openShell(tester, oneColumn);
+    await typeEntry(tester);
+    await resize(tester, const Size(800, 1280));
+    await reportChange(tester, container, today.addDays(3));
+
+    await tester.tap(find.text('Show'));
+    await settle(tester);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+
+    expect(find.text('Dentist').hitTestable(), findsOneWidget);
+    expect(container.read(selectedDateProvider), today);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('"Show" opens a collapsed Calendar on the day', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(
+      () => settings.setColumnsLayout(<String>['400', '480', '0', '1']),
+    );
+    final ProviderContainer container = await openShell(tester, threeColumns);
+    expect(find.byType(DayView).hitTestable(), findsNothing);
+    final CalendarDate day = today.addDays(3);
+    await reportChange(tester, container, day);
 
     await tester.tap(find.text('Show'));
     await settle(tester);

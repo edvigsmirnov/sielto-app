@@ -66,9 +66,11 @@ class LocalSettings {
     _userId = id;
   }
 
+  static String newUserId() => _uuid.v4();
+
   /// A new identity, as on a fresh install.
-  Future<void> startOver() async {
-    await adoptUserId(_uuid.v4());
+  Future<void> startOver({String? userId}) async {
+    await adoptUserId(userId ?? newUserId());
     await _prefs.remove(_keyJoinedAccount);
     await setUploadedName(null);
   }

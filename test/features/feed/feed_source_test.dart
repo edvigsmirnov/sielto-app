@@ -45,7 +45,7 @@ void main() {
     });
   });
 
-  group('regular income', () {
+  group('the open Space', () {
     late AppDatabase db;
     late Repositories repos;
     late Space space;
@@ -107,11 +107,17 @@ void main() {
           expenseType: ExpenseType.mandatory,
         );
 
-    /// The Feed's content once the periods and their figures are there.
-    Future<FeedSource> loadedSource() {
+    /// The Feed's content once the entries and figures of [mode] are there.
+    Future<FeedSource> loadedSource({
+      BudgetMode mode = BudgetMode.incomeDriven,
+    }) {
       final Completer<FeedSource> loaded = Completer<FeedSource>();
       container.listen(feedSourceProvider, (_, FeedSource? next) {
-        if (next != null && next.byPeriod && !loaded.isCompleted) {
+        if (next != null &&
+            next.mode == mode &&
+            next.records.isNotEmpty &&
+            next.byPeriod == (mode == BudgetMode.incomeDriven) &&
+            !loaded.isCompleted) {
           loaded.complete(next);
         }
       }, fireImmediately: true);
@@ -134,6 +140,61 @@ void main() {
 
       expect(source.coverage[rent.id], isTrue);
       expect(source.coverage[car.id], isFalse);
+      expect(source.moneyEndsAt.keys, <String>[car.id]);
+    });
+
+    test('the income figure holds every income of the period', () async {
+      await repos.incomes.create(
+        spaceId: space.id,
+        title: 'Lessons',
+        amount: Decimal.fromInt(420),
+        expectedDate: const CalendarDate(2026, 3, 18),
+      );
+      await spend('Rent', 900, const CalendarDate(2026, 3, 12));
+
+      final FeedSource source = await loadedSource();
+
+      expect(source.start.amount, Decimal.fromInt(1420));
+      expect(
+        source.start.amount! -
+            source.paidFigure.amount! -
+            source.leftToPay.amount!,
+        source.left.amount,
+      );
+    });
+
+    test('a Budget Space without an amount shows what was spent', () async {
+      final Space trip = await repos.spaces.create(
+        title: 'Trip',
+        spaceType: SpaceType.family,
+        budgetMode: BudgetMode.budget,
+        ownerId: 'user-1',
+        timezone: 'UTC',
+        currencyCode: 'EUR',
+      );
+      await repos.periods.ensureContinuous(spaceId: trip.id, startDate: today);
+      await repos.incomes.create(
+        spaceId: trip.id,
+        title: 'Top-up',
+        amount: Decimal.fromInt(100),
+        expectedDate: today,
+        isPaid: true,
+      );
+      await repos.payments.create(
+        spaceId: trip.id,
+        title: 'Hotel',
+        amount: Decimal.fromInt(300),
+        dueDate: today,
+        expenseType: ExpenseType.mandatory,
+        isPaid: true,
+      );
+      await container.read(currentSpaceIdProvider.notifier).select(trip.id);
+
+      final FeedSource source = await loadedSource(mode: BudgetMode.budget);
+
+      expect(source.left.label, 'budget.spent');
+      expect(source.left.amount, Decimal.fromInt(300));
+      expect(source.left.isShort, isFalse);
     });
 
     test('only a period without entries is an empty one', () async {

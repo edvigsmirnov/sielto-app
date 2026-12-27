@@ -28,6 +28,23 @@ void main() {
     expect(parse('1’234.50'), Decimal.parse('1234.5'));
   });
 
+  for (final (String input, String amount) in <(String, String)>[
+    ('0.125', '0.13'),
+    (',125', '0.13'),
+    ('-0.125', '-0.13'),
+    ('1234.567', '1234.57'),
+    ('1.234,567', '1234.57'),
+    ('9.9999', '10'),
+    ('0.000', '0'),
+    ('1.234', '1234'),
+    ('1,23,456', '123456'),
+    ('1,234,567.891', '1234567.89'),
+  ]) {
+    test('$input reads as $amount', () {
+      expect(parse(input), Decimal.parse(amount));
+    });
+  }
+
   test('zero parses', () {
     // Zero is a dated to-do.
     expect(parse('0'), Decimal.zero);
@@ -44,8 +61,22 @@ void main() {
     expect(parse('12,,50'), isNull);
   });
 
-  test('a negative value parses, and is the form s job to refuse', () {
-    // Negative parses; the form rejects it.
+  test('a negative value parses', () {
     expect(parse('-5'), Decimal.fromInt(-5));
   });
+
+  for (final (String input, bool allowZero, String? amount)
+      in <(String, bool, String?)>[
+        ('-5', true, null),
+        ('0', true, '0'),
+        ('0', false, null),
+        ('0.01', false, '0.01'),
+      ]) {
+    test('an amount of $input, zero allowed: $allowZero, reads as $amount', () {
+      expect(
+        parseAmount(input, allowZero: allowZero),
+        amount == null ? null : Decimal.parse(amount),
+      );
+    });
+  }
 }

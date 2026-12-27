@@ -14,7 +14,7 @@
     "close": "Schließen",
     "undo": "Rückgängig",
     "loading": "Wird geladen",
-    "loadFailed": "Die Daten konnten nicht geladen werden.",
+    "loadFailed": "Die Daten konnten nicht geladen werden. Starten Sie die App neu, um es noch einmal zu versuchen.",
     "savedByNewerApp": "Die Daten auf diesem Gerät stammen aus einer neueren Version der App. Installieren Sie die neueste Version, um sie zu öffnen.",
     "next": "Weiter",
     "skip": "Überspringen",
@@ -98,9 +98,11 @@
     "toLocalTitle": "Nur auf diesem Gerät behalten?",
     "toLocalBody": "Der Bereich „{title}“ wird aus der Cloud entfernt. Auf Ihren anderen Geräten und bei den Mitgliedern fragt die App, ob eine Kopie bleiben soll.",
     "toLocalAction": "Behalten",
+    "createdLocal": "Der Bereich wurde nur auf diesem Gerät erstellt. In den Einstellungen des Bereichs lässt er sich in die Cloud verschieben.",
     "offlineMode": "„Komplett offline“ ist aktiv. Schalten Sie es in den Einstellungen aus, um die Cloud zu verwenden.",
     "noNetwork": "Die Cloud ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es noch einmal.",
-    "unlinked": "Dieses Gerät ist nicht mehr gekoppelt. Koppeln Sie es unter „Ihre Geräte“ noch einmal, um die Cloud zu verwenden."
+    "unlinked": "Dieses Gerät ist nicht mehr gekoppelt. Koppeln Sie es unter „Ihre Geräte“ noch einmal, um die Cloud zu verwenden.",
+    "notOwner": "Das kann nur, wer den Bereich verwaltet. Inzwischen ist das jemand anderes."
   },
   "space": {
     "choose": "Bereich auswählen",
@@ -243,7 +245,8 @@
       "selectHintDesktop": "Klicken Sie auf Einträge, um sie auszuwählen",
       "category": "Kategorie ändern",
       "deleted": "Gelöscht: {count}",
-      "skipped": "Nicht geändert, weil der Zeitraum abgeschlossen ist: {count}"
+      "skipped": "Nicht geändert, weil der Zeitraum abgeschlossen ist: {count}",
+      "withoutAmount": "Nicht geändert, weil der Betrag fehlt: {count}"
     },
     "filter": {
       "title": "Suchen und filtern",
@@ -307,7 +310,6 @@
     "unpaid": "Geplant",
     "mandatory": "Fixkosten",
     "overdue": "Überfällig",
-    "uncertain": "Unsicher",
     "oneOff": "Einmalig",
     "recurring": "Wiederkehrend",
     "recurringPreview": "{count} Zahlungen, je {now}. Gesamt: {total}",
@@ -333,7 +335,7 @@
   "recurrence": {
     "monthly": "Monatlich",
     "weekly": "Wöchentlich",
-    "indefinitely": "Unbegrenzt",
+    "indefinitely": "Für 2 Jahre",
     "times": {
       "one": "{} Mal",
       "other": "{} Mal"
@@ -365,7 +367,7 @@
     "pastExpected": "Nein, noch erwartet",
     "pastSkip": "Mit dem nächsten Termin beginnen",
     "pastEarlierTitle": "Auch frühere Monate hinzufügen?",
-    "pastEarlierBody": "Sie gelten als erhalten. So reichen Verlauf und Auswertung weiter zurück.",
+    "pastEarlierBody": "Sie gelten als erhalten. So reichen Verlauf und Auswertung weiter zurück. Schon abgeschlossene Zeiträume bleiben unverändert.",
     "pastEarlierNone": "Nein, nur diese Einnahme",
     "pastEarlierOther": "Andere Anzahl von Monaten",
     "pastEarlierAsk": "Wie viele Monate zurück?",
@@ -379,7 +381,7 @@
     "fieldAmount": "Betrag",
     "fieldDate": "Erwartet am",
     "fieldNotes": "Notiz",
-    "amountOptional": "Leer lassen, wenn unbekannt",
+    "amountOptional": "Leer, wenn unbekannt",
     "amountUnknown": "Betrag unbekannt",
     "amountRequired": "Tragen Sie den Betrag ein, um die Einnahme als erhalten zu markieren.",
     "markReceived": "Schon erhalten",
@@ -389,6 +391,7 @@
     "partOfSeries": "Ein Termin einer regelmäßigen Einnahme.",
     "fieldActualDate": "Erhalten am",
     "actualDateNote": "Dieses Datum ändert die Zahlen nicht.",
+    "actualDateStartsPeriod": "Der Zeitraum beginnt an diesem Tag.",
     "role": "Rolle",
     "roleAnchor": "Anker",
     "roleAdditional": "Zusätzlich",
@@ -471,8 +474,8 @@
       "month": "Monat",
       "year": "Jahr"
     },
-    "previous": "Zurück",
-    "next": "Vor",
+    "previous": "Früher",
+    "next": "Später",
     "noRecords": "Nichts geplant",
     "dayExpenses": "Ausgaben",
     "dayIncome": "Einnahmen",
@@ -480,13 +483,16 @@
     "back": "Zur vorigen Ansicht",
     "holiday": "Feiertag",
     "legend": {
-      "units": "Die Monatsansicht zeigt ganze Beträge in {symbol}, ohne Zeichen.",
+      "units": "Die Monatsansicht zeigt ganze Beträge in {symbol}. Ein Plus steht für Einnahmen.",
       "title": "Was die Farben bedeuten",
       "expenses": "An dem Tag ausgegeben oder geplant",
       "income": "Einnahmen an dem Tag",
+      "dayMinus": "Ausgaben des Tages abzüglich der Einnahmen",
+      "dayPlus": "Einnahmen des Tages abzüglich der Ausgaben",
       "noAmount": "Einnahme noch ohne Betrag",
       "today": "Heute",
-      "selected": "Ausgewählter Tag: öffnet sich in der Tagesansicht",
+      "selected": "Ausgewählter Tag",
+      "selectedOpens": "Ausgewählter Tag: öffnet sich in der Tagesansicht",
       "nonWorking": "Wochenende oder freier Tag",
       "holiday": "Feiertag oder eigener freier Tag",
       "highLoad": "Tag mit hohen Ausgaben",
@@ -503,7 +509,7 @@
   },
   "decryption": {
     "title": "Ihre Daten lassen sich gerade nicht öffnen",
-    "body": "Ihre Daten sind noch da, aber der Schlüssel dafür fehlt. Meist passiert das, wenn die App-Daten gelöscht wurden oder nach dem Wechsel auf ein neues Telefon.",
+    "body": "Ihre Daten sind noch da, aber der Schlüssel dafür fehlt. Meist passiert das nach dem Wechsel auf ein neues Telefon.",
     "readFailed": "Ihre Daten sind noch da, aber der Schlüssel dafür konnte nicht gelesen werden. Versuchen Sie es noch einmal. Hilft das nicht, wählen Sie einen der Wege unten.",
     "enterRecoveryKey": "Notfallschlüssel eingeben",
     "restoreFromBackup": "Aus einem Backup wiederherstellen",
@@ -511,7 +517,9 @@
     "confirmTitle": "Die nicht lesbaren Daten löschen?",
     "confirmBody": "Ohne den Schlüssel bleiben die Daten unlesbar. Wenn Sie neu beginnen, werden sie gelöscht und die App wird neu eingerichtet. Das lässt sich nicht rückgängig machen.",
     "confirmAction": "Löschen und neu beginnen",
-    "noRecoveryKey": "Auf diesem Gerät wurde kein Notfallschlüssel festgelegt."
+    "startOverFailed": "Die Daten konnten nicht gelöscht werden. Starten Sie die App neu und versuchen Sie es noch einmal.",
+    "noRecoveryKey": "Auf diesem Gerät wurde kein Notfallschlüssel festgelegt.",
+    "damaged": "Ihre Daten sind beschädigt und lassen sich nicht lesen. Stellen Sie sie aus einem Backup wieder her oder beginnen Sie neu."
   },
   "schedule": {
     "type": "Zeitplan",
@@ -522,6 +530,9 @@
     "rangeEnd": "Bis Tag",
     "boundaryEnd": "Gezählt ab",
     "boundaryCount": "Anzahl der Tage",
+    "fewerDays": "Ein Tag weniger",
+    "moreDays": "Ein Tag mehr",
+    "chooseCountry": "Land wählen, damit Feiertage zählen",
     "shortMonthHint": "In kurzen Monaten gilt der letzte Tag des Monats.",
     "latestDayRule": "Geplant wird mit dem spätesten dieser Tage.",
     "rangeInverted": "Der letzte Tag kann nicht vor dem ersten liegen.",
@@ -656,13 +667,15 @@
     "consentBody": "Die Liste kommt vom offenen Dienst date.nager.at. Ohne sie gelten die mitgelieferten Feiertage, die Wochenenden und Ihre eigenen freien Tage.",
     "consentTitle": "Feiertage herunterladen?",
     "country": "Land",
-    "countryHint": "Für Bereiche ohne eigenes Land",
+    "countryShared": "Für alle in diesem Bereich",
+    "customLocalOnly": "Ein freier Tag beeinflusst, wann Einnahmen erwartet werden, in Bereichen auf diesem Gerät. In einem Cloud-Bereich ist er nur im Kalender markiert.",
     "customTitle": "Eigene freie Tage",
     "customWarning": "Ein freier Tag beeinflusst nur, wann Einnahmen erwartet werden.",
     "dayTitle": "Name des Tages",
     "dayTitleHint": "Betriebsfrei, Brückentag …",
     "download": "Feiertagsliste herunterladen",
     "incomplete": "Die Feiertage dieses Jahres sind noch nicht geladen. Termine von Einnahmen können sich noch verschieben.",
+    "incompleteTitle": "Termine können sich verschieben",
     "markDay": "Freien Tag eintragen",
     "noCountry": "Kein Land",
     "noCountryBody": "Nur Wochenenden und eigene freie Tage zählen.",
@@ -671,6 +684,7 @@
     "needsDownload": "Schalten Sie oben das Herunterladen ein, um die Feiertage dieses Jahres zu erhalten.",
     "noCountryFound": "Kein Land mit diesem Namen.",
     "dayDeleted": "„{title}“ gelöscht",
+    "ownDay": "Eigener freier Tag",
     "publicTitle": "Feiertage",
     "searchCountry": "Suchen",
     "source": "Vom offenen Dienst date.nager.at",
@@ -680,10 +694,10 @@
     "addNote": "Notiz hinzufügen",
     "addNoteHint": "Wird mit dem heutigen Datum ergänzt. Vorhandener Text bleibt.",
     "formNotice": "Dieser Zeitraum ist abgeschlossen, seine Zahlen bleiben, wie sie sind.",
-    "frozenBody": "Namen, Kategorien und Notizen lassen sich noch ändern.",
+    "frozenBody": "Namen und Kategorien lassen sich noch ändern, Notizen ergänzen.",
     "frozenTitle": "Zeitraum abgeschlossen",
     "reasonHint": "Grund",
-    "refused": "Der Zeitraum ist abgeschlossen. Daran lässt sich nichts mehr ändern.",
+    "refused": "Der Zeitraum ist abgeschlossen: Einträge lassen sich dort nicht mehr ändern oder hinzufügen. Wer den Bereich verwaltet, kann ihn für 48 Stunden wieder öffnen.",
     "soonBody": {
       "zero": "Wird heute abgeschlossen. Prüfen Sie vorher die Zahlen.",
       "one": "Wird in {} Tag abgeschlossen. Prüfen Sie vorher die Zahlen.",
@@ -697,8 +711,8 @@
     "reopenedReason": "Grund: {}",
     "addedOn": "Ergänzt am {date}: ",
     "infoTitle": "Abgeschlossene Zeiträume",
-    "infoWhat": "Ein Zeitraum wird 15 Tage nach seinem Ende abgeschlossen. Danach lassen sich Beträge, Termine und Bezahlt-Markierungen nicht mehr ändern. So bleiben frühere Summen für alle im Bereich gleich.",
-    "infoNote": "Kategorien können Sie weiterhin ändern und Notizen ergänzen. Wer den Bereich verwaltet, kann einen abgeschlossenen Zeitraum für 48 Stunden wieder öffnen. Den Grund sehen alle."
+    "infoWhat": "Ein Zeitraum wird 15 Tage nach seinem Ende abgeschlossen. Danach lassen sich Beträge, Termine und Bezahlt-Markierungen nicht mehr ändern und keine Einträge mehr hinzufügen. So bleiben frühere Summen für alle im Bereich gleich.",
+    "infoNote": "Namen und Kategorien können Sie weiterhin ändern und Notizen ergänzen. Wer den Bereich verwaltet, kann einen abgeschlossenen Zeitraum für 48 Stunden wieder öffnen. Den Grund sehen alle."
   },
   "overdue": {
     "title": "Überfällige Zahlungen",
@@ -716,7 +730,7 @@
     "setDeadline": "Datum festlegen",
     "fund": "Gesamtbudget",
     "target": "Budget",
-    "targetHint": "Leer lassen, wenn ohne Limit",
+    "targetHint": "Leer, wenn ohne Limit",
     "noTarget": "Nicht festgelegt",
     "contributions": "Aufstockungen",
     "fundSheetTitle": "Budget festlegen",
@@ -789,6 +803,7 @@
     "keyWhy": "Geben Sie den Notfallschlüssel ein, mit dem dieses Backup erstellt wurde.",
     "alreadyHere": "Schon auf diesem Gerät. Was soll damit geschehen?",
     "willAdd": "Neu auf diesem Gerät. Wird hinzugefügt.",
+    "toArchive": "Das war ein Cloud-Bereich. Er kommt als lokaler Bereich zurück und steht in der Liste der Bereiche unter „Archiviert“.",
     "choice": {
       "replace": "Den Bereich hier ersetzen",
       "copy": "Als Kopie hinzufügen",
@@ -800,6 +815,7 @@
       "one": "Willkommen zurück! {} Bereich wiederhergestellt.",
       "other": "Willkommen zurück! {} Bereiche wiederhergestellt."
     },
+    "keyNotStored": "Der Notfallschlüssel konnte nicht gespeichert werden. Legen Sie ihn unter „Einstellungen › Backup“ fest.",
     "problem": {
       "notABackup": "Das ist kein Backup von Sielto.",
       "tooNew": "Dieses Backup stammt aus einer neueren Version von Sielto. Aktualisieren Sie zuerst die App.",
@@ -822,6 +838,8 @@
     },
     "mismatch": "Die Passwörter stimmen nicht überein.",
     "wrongKey": "Falscher Notfallschlüssel",
+    "forgot": "Notfallschlüssel vergessen?",
+    "forgotNeedsLock": "Um ohne den aktuellen Schlüssel einen neuen festzulegen, schalten Sie zuerst unter Einstellungen › Sicherheit die App-Sperre ein.",
     "oldBackups": "Backups, die vor der Änderung erstellt wurden, lassen sich nur mit dem alten Schlüssel öffnen. Ihre anderen Geräte behalten den alten Schlüssel, bis Sie ihn auch dort ändern.",
     "saved": "Notfallschlüssel gespeichert. Sie können jetzt Backups erstellen.",
     "changed": "Notfallschlüssel geändert",
@@ -859,6 +877,7 @@
     },
     "useBiometric": "Biometrie verwenden",
     "biometricReason": "Sielto entsperren",
+    "confirmReason": "Aktion bestätigen",
     "biometricUnavailable": "Biometrie ist gerade nicht verfügbar. Geben Sie die PIN ein.",
     "erase": "Löschen",
     "pinChanged": "PIN geändert",
@@ -916,15 +935,15 @@
     "spent": "So viel haben Sie für dieses Ziel ausgegeben. Geplante Zahlungen zählen, sobald sie als bezahlt markiert sind.",
     "spentPeriod": "So viel haben Sie in diesem Zeitraum ausgegeben. Geplante Zahlungen zählen, sobald sie als bezahlt markiert sind.",
     "dot": {
-      "covered": "Grüner Punkt: gedeckt, mit Reserve.",
-      "exact": "Oranger Punkt: gedeckt, aber ohne Reserve.",
-      "short": "Roter Punkt: Das Geld reicht nicht für alles Geplante."
+      "covered": "Grünes Häkchen: gedeckt, mit Reserve.",
+      "exact": "Oranges Gleichheitszeichen: gedeckt, aber ohne Reserve.",
+      "short": "Rotes Ausrufezeichen: Das Geld reicht nicht für alles Geplante."
     },
     "explain": "Wie wird das berechnet?",
     "income": "Einnahmen",
     "now": "jetzt vorhanden",
     "budget": "Budget und Aufstockungen",
-    "comingIn": "kommen noch dazu",
+    "comingIn": "weitere Einnahmen",
     "planned": "geplant",
     "bills": "Fixkosten",
     "spentAndPlanned": "ausgegeben und geplant",
@@ -959,6 +978,8 @@
     "budgetSet": "Budget",
     "topUps": "Aufstockungen",
     "toSpend": "stehen bereit",
+    "shortBudgetAdvice": "Verschieben Sie eine Zahlung auf einen späteren Tag oder erhöhen Sie das Budget, wenn mehr Geld da ist.",
+    "shortIncomeAdvice": "Verschieben Sie eine Zahlung auf einen späteren Tag oder fügen Sie eine Einnahme hinzu, wenn mehr Geld eingegangen ist.",
     "shortTodayAdvice": "Verschieben Sie eine Zahlung auf einen späteren Tag oder ändern Sie Ihr Guthaben, wenn mehr Geld da ist."
   },
   "devices": {
@@ -979,8 +1000,9 @@
     "join": "Koppeln",
     "joining": "Wird gekoppelt …",
     "wrongCode": "Der Code hat nicht funktioniert. Prüfen Sie ihn oder erstellen Sie auf dem anderen Gerät einen neuen.",
-    "tooManyAttempts": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es dann noch einmal.",
+    "tooManyAttempts": "Zu viele falsche Codes. Mit jedem wird die Wartezeit länger, bis zu einer Stunde. Versuchen Sie es später noch einmal.",
     "keyLater": "Ihr anderes Gerät hat noch keinen Notfallschlüssel. Sobald es einen hat, geben Sie ihn unter Einstellungen › Backup ein, um Backups hier einzuschalten.",
+    "keyRefused": "Der Notfallschlüssel konnte auf diesem Gerät nicht gespeichert werden. Geben Sie ihn unter Einstellungen › Backup ein, um Backups hier einzuschalten.",
     "noSpaces": "Noch keine Cloud-Bereiche. Erstellen Sie hier einen oder verschieben Sie auf dem anderen Gerät einen in die Cloud.",
     "continue": "Weiter",
     "listTitle": "Ihre Geräte",
@@ -1116,6 +1138,12 @@
     "linkCopied": "Es hat sich kein Browser geöffnet. Der Link wurde deshalb kopiert.",
     "userId": "Ihre Nutzer-ID"
   },
+  "errorLog": {
+    "title": "Fehlerprotokoll",
+    "copy": "Protokoll kopieren",
+    "empty": "Auf diesem Gerät sind keine Fehler aufgezeichnet.",
+    "body": "Was in der App fehlgeschlagen ist, der letzte Fehler zuerst. Es enthält Zeiten, Arten von Fehlern und Stellen im Programm, aber nichts, was Sie eingegeben haben. Es bleibt auf diesem Gerät: Kopieren und senden Sie es, wenn Sie ein Problem melden."
+  },
   "update": {
     "askPlate": "Bei jedem Start nach neuen Versionen suchen?",
     "turnOn": "Einschalten",
@@ -1150,11 +1178,11 @@
     },
     "closedPeriods": {
       "title": "Abgeschlossene Zeiträume",
-      "body": "In einem Bereich der Art „Regelmäßiges Einkommen“ wird ein Zeitraum 15 Tage nach seinem Ende abgeschlossen. Danach bleiben seine Beträge, Termine und Bezahlt-Markierungen, wie sie sind. So sind frühere Summen für alle im Bereich gleich.\n\nKurz davor meldet die Übersicht, dass der Zeitraum bald abgeschlossen wird, damit Sie die Zahlen rechtzeitig prüfen können.\n\nIn einem abgeschlossenen Zeitraum können Sie weiterhin Kategorien ändern und Notizen ergänzen.\n\nMuss doch etwas korrigiert werden, kann die Person, die den Bereich verwaltet, einen abgeschlossenen Zeitraum für 48 Stunden wieder öffnen. Dafür ist ein kurzer Grund nötig, den alle im Bereich sehen."
+      "body": "In einem Bereich der Art „Regelmäßiges Einkommen“ wird ein Zeitraum 15 Tage nach seinem Ende abgeschlossen. Danach bleiben seine Beträge, Termine und Bezahlt-Markierungen, wie sie sind, und neue Einträge kommen nicht mehr hinzu. So sind frühere Summen für alle im Bereich gleich.\n\nKurz davor meldet die Übersicht, dass der Zeitraum bald abgeschlossen wird, damit Sie die Zahlen rechtzeitig prüfen können.\n\nIn einem abgeschlossenen Zeitraum können Sie weiterhin Namen und Kategorien ändern und Notizen ergänzen.\n\nMuss doch etwas korrigiert werden, kann die Person, die den Bereich verwaltet, einen abgeschlossenen Zeitraum für 48 Stunden wieder öffnen. Dafür ist ein kurzer Grund nötig, den alle im Bereich sehen."
     },
     "figures": {
       "title": "„Noch verfügbar“ und andere Zahlen",
-      "body": "„Noch verfügbar“ ist das Geld, das übrig bleibt, wenn alles Geplante bezahlt ist: bei „Regelmäßiges Einkommen“ im aktuellen Zeitraum, bei „Geldfluss“ für alles, was noch geplant ist. Der Punkt daneben zeigt, wie es steht:\n\n- Grün: gedeckt, mit Reserve.\n- Orange: gedeckt, aber ohne Reserve.\n- Rot: Das Geld reicht nicht für alles Geplante.\n\nDerselbe Punkt steht in der Liste der Bereiche neben jedem Bereich.\n\nWenn das Geld nicht reicht, steht dort stattdessen der Tag, bis zu dem es reicht. Verschieben Sie eine Zahlung auf einen späteren Tag, streichen Sie etwas oder tragen Sie eine erwartete Einnahme ein.\n\n„Nur Fixkosten“ zeigt, was bleibt, wenn Sie nur die Fixkosten zahlen, zum Beispiel Miete und Kredite. Reicht das Geld nicht einmal dafür, beginnen Sie mit ihnen.\n\nBei „Geldfluss“ ist das Guthaben das Geld, das Sie als vorhanden eingetragen haben. Ändern Sie es, wenn sich Ihr Geld ändert. Ausgaben, die da schon bezahlt waren, werden nicht noch einmal abgezogen.\n\nBei „Budget“ ist das Gesamtbudget das festgelegte Budget mit allen Aufstockungen. „Ausgegeben“ zählt geplante Zahlungen, sobald Sie sie als bezahlt markieren.\n\nDas (i) neben einer Zahl zeigt die Rechnung mit Ihren eigenen Beträgen."
+      "body": "„Noch verfügbar“ ist das Geld, das übrig bleibt, wenn alles Geplante bezahlt ist: bei „Regelmäßiges Einkommen“ im aktuellen Zeitraum, bei „Geldfluss“ für alles, was noch geplant ist. Das Zeichen daneben zeigt, wie es steht:\n\n- Grünes Häkchen: gedeckt, mit Reserve.\n- Oranges Gleichheitszeichen: gedeckt, aber ohne Reserve.\n- Rotes Ausrufezeichen: Das Geld reicht nicht für alles Geplante.\n\nDasselbe Zeichen steht in der Liste der Bereiche neben jedem Bereich.\n\nWenn das Geld nicht reicht, steht dort stattdessen der Tag, bis zu dem es reicht. Verschieben Sie eine Zahlung auf einen späteren Tag, streichen Sie etwas oder tragen Sie eine erwartete Einnahme ein.\n\n„Nur Fixkosten“ zeigt, was bleibt, wenn Sie nur die Fixkosten zahlen, zum Beispiel Miete und Kredite. Reicht das Geld nicht einmal dafür, beginnen Sie mit ihnen.\n\nBei „Geldfluss“ ist das Guthaben das Geld, das Sie als vorhanden eingetragen haben. Ändern Sie es, wenn sich Ihr Geld ändert. Ausgaben, die da schon bezahlt waren, werden nicht noch einmal abgezogen.\n\nBei „Budget“ ist das Gesamtbudget das festgelegte Budget mit allen Aufstockungen. „Ausgegeben“ zählt geplante Zahlungen, sobald Sie sie als bezahlt markieren.\n\nDas (i) neben einer Zahl zeigt die Rechnung mit Ihren eigenen Beträgen."
     },
     "feed": {
       "title": "Der Feed",
@@ -1162,7 +1190,7 @@
     },
     "calendar": {
       "title": "Kalender, Wochenenden und Feiertage",
-      "body": "Der Kalender zeigt für jeden Tag Ausgaben in Rot und Einnahmen in Grün. In der Monatsansicht stehen ganze Beträge ohne Währungszeichen. Das (i) oben im Kalender erklärt jede Markierung.\n\nAuch Wochenenden, Feiertage und Ihre eigenen freien Tage sind markiert. Sie bestimmen, wann Einnahmen erwartet werden: Fällt ein Zahltag auf einen solchen Tag, verschiebt er sich auf den nächsten Arbeitstag. Liegt der im nächsten Monat, gilt der Arbeitstag davor. Sonst verschiebt sich nichts.\n\nDas Land für die Feiertage und Ihre eigenen freien Tage legen Sie unter Einstellungen › Wochenenden und Feiertage fest."
+      "body": "Der Kalender zeigt für jeden Tag Ausgaben in Rot und Einnahmen in Grün mit einem Plus. In der Monatsansicht stehen ganze Beträge ohne Währungszeichen. Wo nur ein Betrag in den Tag passt, wie auf dem Telefon, sind es die Einnahmen abzüglich der Ausgaben. Das Datum oben öffnet eine Liste, über die Sie zu einem anderen Tag, einer anderen Woche, einem anderen Monat oder Jahr springen. Das (i) oben im Kalender erklärt jede Markierung.\n\nAuch Wochenenden, Feiertage und Ihre eigenen freien Tage sind markiert. Sie bestimmen, wann Einnahmen erwartet werden: Fällt ein Zahltag auf einen solchen Tag, verschiebt er sich auf den nächsten Arbeitstag. Liegt der im nächsten Monat, gilt der Arbeitstag davor. Sonst verschiebt sich nichts.\n\nDas Land für die Feiertage und Ihre eigenen freien Tage legen Sie unter Einstellungen › Wochenenden und Feiertage fest."
     },
     "categories": {
       "title": "Kategorien",
@@ -1174,7 +1202,7 @@
     },
     "gesturesDesktop": {
       "title": "Tastatur und Maus",
-      "body": "### Überall\n\n- Strg+N: neue Ausgabe.\n- Strg+F: im Feed suchen.\n- Tab und Eingabetaste: zwischen Bedienelementen wechseln und eines öffnen.\n- Menütaste oder Umschalt+F10: das Menü, das auch ein Rechtsklick öffnet.\n- Rücktaste: zurück.\n- Esc: die Ansicht an der Seite oder die Suche schließen.\n\n### Ausgaben und Einnahmen\n\n- Leertaste: als bezahlt oder erhalten markieren.\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n- An den Punkten rechts ziehen: die Reihenfolge innerhalb eines Tages ändern oder den Eintrag auf einen anderen Tag legen.\n\n### Tabelle im Feed\n\n- Am Rand einer Überschrift ziehen: die Breite der Spalte ändern. Doppelklick darauf: an den Inhalt anpassen.\n- Rechtsklick auf die Überschriften: Spalten ein- oder ausblenden.\n\n### Kalender\n\n- Pfeiltasten: den ausgewählten Tag wechseln.\n- Bild auf, Bild ab oder Mausrad: eine Woche, einen Monat oder ein Jahr zurück oder weiter.\n- T: heute.\n- W, M, Y: Wochen-, Monats- und Jahresansicht.\n- Rechtsklick auf einen Tag: an diesem Tag etwas hinzufügen.\n\n### Kategorien\n\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n\n### Drei Spalten\n\n- An der Linie zwischen zwei Spalten ziehen: ihre Breite ändern. Doppelklick darauf: Breite zurücksetzen."
+      "body": "### Überall\n\n- Strg+N: neue Ausgabe.\n- Strg+F: im Feed suchen.\n- Tab und Eingabetaste: zwischen Bedienelementen wechseln und eines öffnen.\n- Menütaste oder Umschalt+F10: das Menü, das auch ein Rechtsklick öffnet.\n- Rücktaste: zurück.\n- Esc: die Ansicht an der Seite oder die Suche schließen.\n\n### Ausgaben und Einnahmen\n\n- Leertaste: als bezahlt oder erhalten markieren.\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n- An den Punkten rechts ziehen: die Reihenfolge innerhalb eines Tages ändern oder den Eintrag auf einen anderen Tag legen.\n\n### Tabelle im Feed\n\n- Am Rand einer Überschrift ziehen: die Breite der Spalte ändern. Doppelklick darauf: an den Inhalt anpassen.\n- Rechtsklick auf die Überschriften: Spalten ein- oder ausblenden.\n\n### Kalender\n\n- Pfeiltasten: den ausgewählten Tag wechseln, in der Jahresansicht den Monat.\n- Bild auf, Bild ab oder Mausrad: eine Woche, einen Monat oder ein Jahr zurück oder weiter.\n- T: heute.\n- W, M, Y: Wochen-, Monats- und Jahresansicht.\n- Rechtsklick auf einen Tag: an diesem Tag etwas hinzufügen.\n\n### Kategorien\n\n- Entf: löschen.\n- Rechtsklick: Menü öffnen.\n- Strg-Klick: auswählen.\n\n### Drei Spalten\n\n- An der Linie zwischen zwei Spalten ziehen: ihre Breite ändern. Doppelklick darauf: Breite zurücksetzen."
     },
     "sharing": {
       "title": "Teilen und Geräte",
@@ -1182,7 +1210,7 @@
     },
     "backups": {
       "title": "Backups und der Notfallschlüssel",
-      "body": "Der Notfallschlüssel ist ein Passwort, das nur Sie kennen. Er schützt Ihre Backups und öffnet Ihre Daten wieder, wenn dieses Gerät seinen Schlüssel verliert. Wenn Sie die PIN vergessen, können Sie mit ihm auf dem Sperrbildschirm eine neue festlegen. Ein Gerät, das Sie koppeln, erhält denselben Notfallschlüssel, wenn es noch keinen eigenen hat. Bewahren Sie ihn sicher auf, zum Beispiel in einem Passwortmanager oder auf Papier: Ohne ihn kann niemand Ihre Daten wiederherstellen.\n\nUnter Einstellungen › Backup:\n\n- Backup speichern: eine verschlüsselte Datei, die Sie auf diesem Gerät behalten oder versenden können.\n- Backup in Google Drive: Einmal am Tag wird eine verschlüsselte Kopie in einem privaten Ordner in Ihrem Google Drive gespeichert. Von jedem Gerät bleiben die letzten 7 Kopien erhalten.\n- Aus einem Backup wiederherstellen: aus einer Datei oder aus Google Drive, mit dem Notfallschlüssel, mit dem das Backup erstellt wurde.\n\nWenn Sie den Notfallschlüssel ändern, lassen sich ältere Backups nur mit dem alten öffnen."
+      "body": "Der Notfallschlüssel ist ein Passwort, das nur Sie kennen. Er schützt Ihre Backups und öffnet Ihre Daten wieder, wenn dieses Gerät seinen Schlüssel verliert. Wenn Sie die PIN vergessen, können Sie mit ihm auf dem Sperrbildschirm eine neue festlegen. Ein Gerät, das Sie koppeln, erhält denselben Notfallschlüssel, wenn es noch keinen eigenen hat. Bewahren Sie ihn sicher auf, zum Beispiel in einem Passwortmanager oder auf Papier: Ohne ihn kann niemand Ihre Daten wiederherstellen.\n\nUnter Einstellungen › Backup:\n\n- Backup speichern: eine verschlüsselte Datei, die Sie auf diesem Gerät behalten oder versenden können.\n- Backup in Google Drive: Einmal am Tag wird eine verschlüsselte Kopie in einem privaten Ordner in Ihrem Google Drive gespeichert. Von jedem Gerät bleiben die letzten 7 Kopien erhalten.\n- Aus einem Backup wiederherstellen: aus einer Datei oder aus Google Drive, mit dem Notfallschlüssel, mit dem das Backup erstellt wurde.\n\nWenn Sie den Notfallschlüssel ändern, lassen sich ältere Backups nur mit dem alten öffnen. Haben Sie den Schlüssel vergessen, können Sie dort mit Ihrer PIN einen neuen festlegen, wenn die App-Sperre eingeschaltet ist."
     }
   }
 }

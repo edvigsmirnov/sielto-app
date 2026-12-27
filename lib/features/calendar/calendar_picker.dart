@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sielto/core/format/context_format.dart';
@@ -36,6 +38,12 @@ Future<CalendarDate?> pickCalendarDate(
                     .pop(selected.addMonths((year.year - selected.year) * 12)),
           ),
         ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(),
+            child: Text(tr('common.cancel')),
+          ),
+        ],
       ),
     );
   }
@@ -133,27 +141,30 @@ class _GrainPickerState extends State<_GrainPicker> {
             ),
           )
         else
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            childAspectRatio: 2.2,
-            physics: const NeverScrollableScrollPhysics(),
-            children: <Widget>[
-              for (int m = 1; m <= 12; m++)
-                _Choice(
-                  label: dates.monthShort(CalendarDate(_page.year, m, 1)),
-                  isSelected:
-                      widget.selected.year == _page.year &&
-                      widget.selected.month == m,
-                  onTap: () => Navigator.of(context).pop(
-                    widget.selected.addMonths(
-                      (_page.year - widget.selected.year) * 12 +
-                          m -
-                          widget.selected.month,
+          Flexible(
+            child: GridView(
+              shrinkWrap: true,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisExtent: _Choice.heightOf(context),
+              ),
+              children: <Widget>[
+                for (int m = 1; m <= 12; m++)
+                  _Choice(
+                    label: dates.monthShort(CalendarDate(_page.year, m, 1)),
+                    isSelected:
+                        widget.selected.year == _page.year &&
+                        widget.selected.month == m,
+                    onTap: () => Navigator.of(context).pop(
+                      widget.selected.addMonths(
+                        (_page.year - widget.selected.year) * 12 +
+                            m -
+                            widget.selected.month,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         Align(
           alignment: Alignment.centerRight,
@@ -188,11 +199,27 @@ class _Choice extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  static const double _margin = 2;
+
+  /// Room for a one-line label at the text size in use, never lower than a
+  /// finger needs.
+  static double heightOf(BuildContext context) {
+    final TextStyle? style = Theme.of(context).textTheme.bodyMedium;
+    final double line =
+        MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14) *
+        (style?.height ?? 1.5);
+    return math.max(
+          kMinInteractiveDimension,
+          (line + 2 * SageSpace.sm).ceilToDouble(),
+        ) +
+        2 * _margin;
+  }
+
   @override
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     return Padding(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(_margin),
       child: Material(
         color: isSelected ? sage.accent : Colors.transparent,
         borderRadius: BorderRadius.circular(SageRadius.chip),
@@ -203,9 +230,13 @@ class _Choice extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(SageRadius.chip),
-            child: Padding(
+            child: Container(
+              constraints: const BoxConstraints(
+                minHeight: kMinInteractiveDimension,
+              ),
               padding: const EdgeInsets.symmetric(vertical: SageSpace.sm),
               child: Center(
+                heightFactor: 1,
                 child: Text(
                   label,
                   textAlign: TextAlign.center,

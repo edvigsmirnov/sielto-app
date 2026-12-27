@@ -1,53 +1,36 @@
-import 'dart:convert';
-import 'dart:io';
+import 'dart:async';
 import 'dart:ui' show Tristate;
 
-import 'package:easy_localization/easy_localization.dart';
+import 'package:decimal/decimal.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/ui/bulk_button.dart';
+import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/categories_page.dart';
+import 'package:sielto/features/categories/category_form_page.dart';
+
+import '../../support/test_app.dart';
 
 /// Selecting on the categories page over a real database.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
-
 void main() {
   late AppDatabase db;
   late LocalSettings settings;
   late Repositories repos;
   late Category food;
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
     repos = Repositories(
       db: db,
@@ -68,48 +51,22 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness() => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : const CategoriesPage(),
-          ),
-        ),
-      ),
-    ),
+  Widget harness() => testApp(
+    // The button for the selected entries pulses without end.
+    disableAnimations: true,
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+    ],
+    home: WithSpace(const CategoriesPage()),
   );
-
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
 
   Future<void> settle(WidgetTester tester, {bool pumpWidget = false}) {
     // After a failed expectation too, else closing the database hangs.
     if (pumpWidget) addTearDown(() => unmount(tester));
     return tester.runAsync(() async {
       if (pumpWidget) await tester.pumpWidget(harness());
-      for (int i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await pumpUntilIdle(tester);
     });
   }
 
@@ -226,6 +183,135 @@ void main() {
     expect(find.text('Food'), findsNWidgets(2), reason: 'the row and title');
     await unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('Undo takes moved expenses back with their category', (
+    WidgetTester tester,
+  ) async {
+    final Payment lunch = (await tester.runAsync(
+      () => repos.payments.create(
+        spaceId: food.spaceId,
+        title: 'Lunch',
+        amount: Decimal.ten,
+        dueDate: const CalendarDate(2026, 3, 1),
+        expenseType: ExpenseType.variable,
+        categoryId: food.id,
+      ),
+    ))!;
+    Future<String?> categoryOfLunch() async =>
+        (await tester.runAsync(() => repos.payments.byId(lunch.id)))!
+            .categoryId;
+    await settle(tester, pumpWidget: true);
+    await tester.tap(find.text('Food'), buttons: kSecondaryButton);
+    await settle(tester);
+    await tester.tap(find.text('Move expenses to…'));
+    await settle(tester);
+    await tester.tap(find.text('Fun').last);
+    await settle(tester);
+    expect(await categoryOfLunch(), isNot(food.id));
+    await tester.tap(find.text('Delete').last);
+    await settle(tester);
+
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+
+    expect(await categoryOfLunch(), food.id);
+    expect(find.text('Food'), findsOneWidget);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('a category with expenses can move them before it goes', (
+    WidgetTester tester,
+  ) async {
+    final Payment lunch = (await tester.runAsync(
+      () => repos.payments.create(
+        spaceId: food.spaceId,
+        title: 'Lunch',
+        amount: Decimal.ten,
+        dueDate: const CalendarDate(2026, 3, 1),
+        expenseType: ExpenseType.variable,
+        categoryId: food.id,
+      ),
+    ))!;
+    await settle(tester, pumpWidget: true);
+    await tester.tap(find.text('Food'), buttons: kSecondaryButton);
+    await settle(tester);
+    await tester.tap(find.text('Delete'));
+    await settle(tester);
+
+    await tester.tap(find.text('Move expenses first'));
+    await settle(tester);
+    await tester.tap(find.text('Fun').last);
+    await settle(tester);
+
+    final (Payment moved, List<Category> left) = (await tester.runAsync(
+      () async => (
+        (await repos.payments.byId(lunch.id))!,
+        await repos.categories.inSpace(food.spaceId),
+      ),
+    ))!;
+    expect(left.map((Category c) => c.title), <String>['Fun']);
+    expect(moved.categoryId, left.single.id);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('a category without expenses offers nothing to move', (
+    WidgetTester tester,
+  ) async {
+    await settle(tester, pumpWidget: true);
+    await tester.tap(find.text('Food'), buttons: kSecondaryButton);
+    await settle(tester);
+
+    await tester.tap(find.text('Delete'));
+    await settle(tester);
+
+    expect(find.text('Delete this category?'), findsOneWidget);
+    expect(find.text('Move expenses first'), findsNothing);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('categories moved into one of them keep that one', (
+    WidgetTester tester,
+  ) async {
+    await selectFood(tester);
+    await tester.tap(find.text('Fun'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Actions'));
+    await settle(tester);
+    await tester.tap(find.text('Move expenses to…'));
+    await settle(tester);
+    await tester.tap(find.text('Fun').last);
+    await settle(tester);
+    await tester.tap(find.text('Delete').last);
+    await settle(tester);
+
+    final List<Category> left = (await tester.runAsync(
+      () => repos.categories.inSpace(food.spaceId),
+    ))!;
+    expect(left.map((Category c) => c.title), <String>['Fun']);
+    await unmount(tester);
+  });
+
+  testWidgets('two taps on Save close only the form', (
+    WidgetTester tester,
+  ) async {
+    await settle(tester, pumpWidget: true);
+    await tester.tap(find.text('Food'));
+    await settle(tester);
+    // The open transaction keeps the save waiting until the second tap.
+    final Completer<void> gate = Completer<void>();
+    final Future<void> blocked = db.transaction(() => gate.future);
+    await settle(tester);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    await tester.tap(find.text('Save'));
+    gate.complete();
+    await tester.runAsync(() => blocked);
+    await settle(tester);
+
+    expect(find.byType(CategoryFormPage), findsNothing);
+    expect(find.byType(CategoriesPage), findsOneWidget);
+    await unmount(tester);
+  });
 
   testWidgets('a Ctrl-click selects a category', (WidgetTester tester) async {
     await settle(tester, pumpWidget: true);

@@ -5,8 +5,8 @@ import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 
-/// Onboarding step frame: heading, explanation, fields, then the primary
-/// action at the end of the content.
+/// Onboarding step frame: the way back, heading, explanation, fields, then the
+/// primary action at the end of the content.
 class OnboardingScaffold extends StatefulWidget {
   const OnboardingScaffold({
     required this.step,
@@ -108,8 +108,16 @@ class _OnboardingScaffoldState extends State<OnboardingScaffold>
     final bool wide = isWide(context);
     final TextAlign align = wide ? TextAlign.center : TextAlign.start;
     final List<Widget> heading = <Widget>[
-      _ProgressBar(step: widget.step, stepCount: widget.stepCount),
-      const SizedBox(height: SageSpace.xl),
+      Row(
+        children: <Widget>[
+          const BackButton(),
+          Expanded(
+            child: _ProgressBar(step: widget.step, stepCount: widget.stepCount),
+          ),
+          const SizedBox(width: kMinInteractiveDimension),
+        ],
+      ),
+      const SizedBox(height: SageSpace.md),
       Semantics(
         container: true,
         header: true,
@@ -257,11 +265,12 @@ class SetupCard extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 640),
         child: Padding(
           padding: const EdgeInsets.all(SageSpace.lg),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: sage.card,
+          // List rows draw their reaction to the pointer on it.
+          child: Material(
+            color: sage.card,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(SageRadius.card),
-              border: Border.all(color: sage.border),
+              side: BorderSide(color: sage.border),
             ),
             child: Padding(
               padding: const EdgeInsets.all(SageSpace.xl),

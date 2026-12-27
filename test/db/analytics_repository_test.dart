@@ -4,6 +4,7 @@ import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/analytics_repository.dart';
 import 'package:sielto/core/db/repositories/category_repository.dart';
+import 'package:sielto/core/db/repositories/income_repository.dart';
 import 'package:sielto/core/db/repositories/payment_repository.dart';
 import 'package:sielto/core/db/repositories/space_repository.dart';
 import 'package:sielto/core/time/space_clock.dart';
@@ -175,12 +176,24 @@ void main() {
     });
 
     test('incomes are not part of it', () async {
+      await IncomeRepository(
+        db: db,
+        clock: SpaceClock(timezone: 'Europe/Berlin'),
+        userId: 'user-1',
+      ).create(
+        spaceId: space.id,
+        title: 'Salary',
+        expectedDate: summerStart,
+        amount: Decimal.fromInt(3000),
+      );
+      await spend('Lidl', '10', on: summerStart);
+
       final List<AnalyticsSlice> slices = await analytics.slices(
         spaceId: space.id,
         from: summerStart,
         to: summerEnd,
       );
-      expect(slices, isEmpty);
+      expect(slices.single.total, Decimal.fromInt(10));
     });
   });
 
@@ -291,10 +304,8 @@ void main() {
       final Category food = await category('Groceries');
       await spend('Rewe', '10', on: summerStart, categoryId: food.id);
       await spend('Rewe', '10', on: summerStart, categoryId: food.id);
-      await spend('Rewe', '10', on: summerStart, categoryId: food.id);
-      await spend('Rewe', '1', on: summerStart, categoryId: food.id);
+      await spend('Rewe', '11', on: summerStart, categoryId: food.id);
 
-      // 31 / 4 = 7.75 exactly.
       expect(
         (await analytics.slices(
           byTitle: true,
@@ -303,7 +314,7 @@ void main() {
           to: summerEnd,
           categoryKey: food.id,
         )).single.average,
-        Decimal.parse('7.75'),
+        Decimal.parse('10.33'),
       );
     });
 

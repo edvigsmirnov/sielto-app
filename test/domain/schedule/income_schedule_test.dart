@@ -184,6 +184,19 @@ void main() {
       expect(w.anchorDate, d('2026-05-29'));
     });
 
+    for (final (int start, int end) in <(int, int)>[
+      (0, 5),
+      (32, 32),
+      (5, 32),
+    ]) {
+      test('a range from $start to $end is refused', () {
+        expect(
+          () => DateRangeSchedule(start, end).baseRangeFor(2026, 3),
+          throwsArgumentError,
+        );
+      });
+    }
+
     test('a backwards range is refused', () {
       expect(
         () => const DateRangeSchedule(25, 23).baseRangeFor(2026, 3),

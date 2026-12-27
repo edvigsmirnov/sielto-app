@@ -33,9 +33,12 @@ class ProjectionCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              Text(
-                plural('dashboard.projection', DailyProjection.horizonDays),
-                style: text.titleSmall,
+              Flexible(
+                child: Text(
+                  plural('dashboard.projection', DailyProjection.horizonDays),
+                  textAlign: TextAlign.center,
+                  style: text.titleSmall,
+                ),
               ),
               InfoButton(
                 FigureInfo(
@@ -59,11 +62,19 @@ class ProjectionCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Text(
-                dates.dayMonth(projection.days.first),
-                style: text.bodySmall,
+              Flexible(
+                child: Text(
+                  dates.dayMonth(projection.days.first),
+                  style: text.bodySmall,
+                ),
               ),
-              Text(dates.dayMonth(projection.days.last), style: text.bodySmall),
+              Flexible(
+                child: Text(
+                  dates.dayMonth(projection.days.last),
+                  textAlign: TextAlign.end,
+                  style: text.bodySmall,
+                ),
+              ),
             ],
           ),
         ],

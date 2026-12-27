@@ -19,8 +19,7 @@ import 'package:sielto/features/space/period_ledger.dart';
 
 /// Blocks shared by the Analytics levels.
 
-/// Range with arrows and a unit picker. Shown on every level: Analytics uses
-/// calendar ranges, the Dashboard uses income cycles.
+/// Range with arrows and a unit picker, for the first level of Analytics.
 class RangeHeader extends ConsumerWidget {
   const RangeHeader({super.key});
 
@@ -53,29 +52,32 @@ class RangeHeader extends ConsumerWidget {
         // The arrows stay in place while the label changes its width.
         Expanded(
           child: Center(
-            child: InkWell(
-              onTap: () => _pickUnit(context, ref, range),
-              borderRadius: BorderRadius.circular(SageRadius.chip),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SageSpace.sm,
-                  vertical: SageSpace.xs,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        rangeLabel(range, context.dates, today: today),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge,
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () => _pickUnit(context, ref, range),
+                borderRadius: BorderRadius.circular(SageRadius.chip),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SageSpace.sm,
+                    vertical: SageSpace.xs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          rangeLabel(range, context.dates, today: today),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: SageSpace.xs),
-                    Icon(Icons.expand_more, size: 16, color: sage.inkLabel),
-                  ],
+                      const SizedBox(width: SageSpace.xs),
+                      Icon(Icons.expand_more, size: 16, color: sage.inkLabel),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -10,8 +10,8 @@ import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
+import 'package:sielto/features/members/member_actions.dart';
 import 'package:sielto/features/security/security_page.dart';
-import 'package:sielto/features/sync/sync_controller.dart';
 
 /// One member: their public name, the reader's private name and role for
 /// them, and the creator's actions.
@@ -43,7 +43,7 @@ class _MemberPageState extends ConsumerState<MemberPage> {
     text: widget.label?.role ?? '',
   );
 
-  late final SyncController _sync;
+  late final MemberActions _actions;
   late MemberLabel _saved = (
     name: widget.label?.name ?? '',
     role: widget.label?.role ?? '',
@@ -52,7 +52,7 @@ class _MemberPageState extends ConsumerState<MemberPage> {
   @override
   void initState() {
     super.initState();
-    _sync = ref.read(syncProvider.notifier);
+    _actions = ref.read(memberActionsProvider.notifier);
   }
 
   /// A desktop column can replace this page without popping it.
@@ -71,7 +71,7 @@ class _MemberPageState extends ConsumerState<MemberPage> {
     );
     if (label == _saved) return;
     _saved = label;
-    unawaited(_sync.setLabel(widget.spaceId, widget.member.userId, label));
+    unawaited(_actions.setLabel(widget.spaceId, widget.member.userId, label));
   }
 
   Future<void> _act({required bool remove}) async {
@@ -89,8 +89,11 @@ class _MemberPageState extends ConsumerState<MemberPage> {
     if (!confirmed || !mounted) return;
     if (!await confirmIdentity(context, ref)) return;
     final bool done = remove
-        ? await _sync.removeMember(widget.spaceId, widget.member.userId)
-        : await _sync.transferOwnership(widget.spaceId, widget.member.userId);
+        ? await _actions.removeMember(widget.spaceId, widget.member.userId)
+        : await _actions.transferOwnership(
+            widget.spaceId,
+            widget.member.userId,
+          );
     if (!mounted) return;
     if (done) {
       Navigator.of(context).pop();

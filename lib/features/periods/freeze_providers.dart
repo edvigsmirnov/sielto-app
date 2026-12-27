@@ -14,13 +14,13 @@ class FreezeLookup {
     required this.periods,
     required this.today,
     required this.nowUtc,
-    this.evaluator = const FreezeEvaluator(),
   });
 
   final Map<String, BudgetPeriod> periods;
   final CalendarDate today;
   final DateTime nowUtc;
-  final FreezeEvaluator evaluator;
+
+  static const FreezeEvaluator _evaluator = FreezeEvaluator();
 
   /// Open for unbound records and continuous periods.
   FreezeState of(String? periodId) {
@@ -29,7 +29,7 @@ class FreezeLookup {
     return stateOf(period);
   }
 
-  FreezeState stateOf(BudgetPeriod period) => evaluator.evaluate(
+  FreezeState stateOf(BudgetPeriod period) => _evaluator.evaluate(
     endDate: period.endDate,
     today: today,
     nowUtc: nowUtc,
@@ -42,7 +42,7 @@ class FreezeLookup {
   int daysUntilFreeze(BudgetPeriod period) {
     final CalendarDate? end = period.endDate;
     if (end == null) return 1 << 30;
-    return today.daysUntil(end.addDays(evaluator.freezeAfterDays));
+    return today.daysUntil(end.addDays(_evaluator.freezeAfterDays));
   }
 }
 

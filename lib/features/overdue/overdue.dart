@@ -16,10 +16,11 @@ import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
-import 'package:sielto/features/feed/feed_menu.dart';
 import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/feed/feed_row.dart';
+import 'package:sielto/features/feed/feed_selection.dart';
 import 'package:sielto/features/feed/record_actions.dart';
+import 'package:sielto/features/feed/record_deletion.dart';
 import 'package:sielto/features/periods/freeze_providers.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 

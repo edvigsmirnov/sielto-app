@@ -1,13 +1,12 @@
 import 'package:decimal/decimal.dart';
-// drift's isNull/isNotNull are SQL expressions; use the matchers.
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/db/deadline_guard.dart';
 import 'package:sielto/core/db/freeze_guard.dart';
 import 'package:sielto/core/db/repositories/budget_period_repository.dart';
 import 'package:sielto/core/db/repositories/category_repository.dart';
+import 'package:sielto/core/db/repositories/deadline_guard.dart';
 import 'package:sielto/core/db/repositories/income_repository.dart';
 import 'package:sielto/core/db/repositories/payment_repository.dart';
 import 'package:sielto/core/db/repositories/space_repository.dart';
@@ -51,6 +50,11 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  /// Files [row] in [period] as a recalculation does before the period closes.
+  Future<void> fileIn(BudgetPeriod period, Payment row) =>
+      (db.update(db.payments)..where(($PaymentsTable t) => t.id.equals(row.id)))
+          .write(PaymentsCompanion(budgetPeriodId: Value<String?>(period.id)));
 
   Future<Space> makeSpace({BudgetMode mode = BudgetMode.incomeDriven}) =>
       spaces.create(
@@ -225,7 +229,44 @@ void main() {
       final List<Payment> rows = await payments.inSpace(space.id);
       rows.sort((Payment a, Payment b) => a.dueDate.compareTo(b.dueDate));
       expect(rows.map((Payment p) => p.isPaid), <bool>[true, false, false]);
+      expect(rows.map((Payment p) => p.paidAt?.toUtc()), <DateTime?>[
+        // Midnight of 1 March in Berlin.
+        DateTime.utc(2026, 2, 28, 23),
+        null,
+        null,
+      ]);
     });
+
+    for (final (String scope, CalendarDate? from) in <(String, CalendarDate?)>[
+      ('all of it', null),
+      ('from its first date on', const CalendarDate(2026, 3, 1)),
+    ]) {
+      test('deleting a series, $scope, keeps its paid payments', () async {
+        final Space space = await makeSpace();
+        final String group = await payments.createSeries(
+          spaceId: space.id,
+          title: 'Gym',
+          amount: Decimal.one,
+          dates: const <CalendarDate>[
+            CalendarDate(2026, 3, 1),
+            CalendarDate(2026, 4, 1),
+            CalendarDate(2026, 5, 1),
+          ],
+          expenseType: ExpenseType.mandatory,
+          paidCount: 2,
+        );
+
+        await payments.deleteSeries(group, from: from);
+
+        expect(
+          (await payments.seriesOf(group)).map((Payment p) => p.dueDate),
+          const <CalendarDate>[
+            CalendarDate(2026, 3, 1),
+            CalendarDate(2026, 4, 1),
+          ],
+        );
+      });
+    }
 
     test('a series cannot pass a hard deadline', () async {
       final Space space = await makeSpace(mode: BudgetMode.budget);
@@ -305,12 +346,6 @@ void main() {
 
     test('series writes leave frozen occurrences alone', () async {
       final Space space = await makeSpace();
-      final BudgetPeriod closed = await periods.createIncomeDriven(
-        spaceId: space.id,
-        startDate: const CalendarDate(2026, 1, 1),
-        endDate: const CalendarDate(2026, 1, 31),
-        anchorDate: const CalendarDate(2026, 1, 1),
-      );
       final String group = await payments.createSeries(
         spaceId: space.id,
         title: 'Gym',
@@ -321,8 +356,14 @@ void main() {
         ],
         expenseType: ExpenseType.mandatory,
       );
+      final BudgetPeriod closed = await periods.createIncomeDriven(
+        spaceId: space.id,
+        startDate: const CalendarDate(2026, 1, 1),
+        endDate: const CalendarDate(2026, 1, 31),
+        anchorDate: const CalendarDate(2026, 1, 1),
+      );
       final Payment january = (await payments.seriesOf(group)).first;
-      await payments.setPeriod(january.id, closed.id);
+      await fileIn(closed, january);
 
       await payments.updateSeries(
         group,
@@ -344,12 +385,6 @@ void main() {
 
     test('a frozen note may only grow', () async {
       final Space space = await makeSpace();
-      final BudgetPeriod closed = await periods.createIncomeDriven(
-        spaceId: space.id,
-        startDate: const CalendarDate(2026, 1, 1),
-        endDate: const CalendarDate(2026, 1, 31),
-        anchorDate: const CalendarDate(2026, 1, 1),
-      );
       final Payment row = await payments.create(
         spaceId: space.id,
         title: 'Gym',
@@ -358,7 +393,13 @@ void main() {
         expenseType: ExpenseType.mandatory,
         notes: 'card',
       );
-      await payments.setPeriod(row.id, closed.id);
+      final BudgetPeriod closed = await periods.createIncomeDriven(
+        spaceId: space.id,
+        startDate: const CalendarDate(2026, 1, 1),
+        endDate: const CalendarDate(2026, 1, 31),
+        anchorDate: const CalendarDate(2026, 1, 1),
+      );
+      await fileIn(closed, row);
 
       await payments.update(row.id, notes: const Value<String?>('card, cash'));
       await expectLater(
@@ -415,6 +456,38 @@ void main() {
       expect((await payments.byId(p.id))!.title, 'Flat');
     });
 
+    test('the time of payment stays until the expense is unpaid', () async {
+      final Space space = await makeSpace();
+      final Payment p = await payments.create(
+        spaceId: space.id,
+        title: 'Rent',
+        amount: Decimal.one,
+        dueDate: const CalendarDate(2026, 3, 20),
+        expenseType: ExpenseType.mandatory,
+      );
+      Future<DateTime?> paidAt() async =>
+          (await payments.byId(p.id))!.paidAt?.toUtc();
+      final PaymentRepository later = PaymentRepository(
+        db: db,
+        clock: SpaceClock(
+          timezone: 'UTC',
+          now: () => DateTime.utc(2026, 3, 15),
+        ),
+        userId: 'user-1',
+      );
+      expect(await paidAt(), isNull);
+
+      await payments.setPaid(p.id, isPaid: true);
+      expect(await paidAt(), DateTime.utc(2026, 3, 10, 12));
+
+      await later.setPaid(p.id, isPaid: true);
+      await later.update(p.id, title: const Value<String>('Flat'));
+      expect(await paidAt(), DateTime.utc(2026, 3, 10, 12));
+
+      await later.setPaid(p.id, isPaid: false);
+      expect(await paidAt(), isNull);
+    });
+
     test('an update re-stamps the row', () async {
       final Space space = await makeSpace();
       final Payment p = await payments.create(
@@ -430,6 +503,35 @@ void main() {
       expect(updated.isPaid, isTrue);
       expect(updated.syncStatus, SyncStatus.pending);
       expect(updated.lastModifiedBy, 'user-1');
+    });
+
+    test('an edit is stamped after the one it replaces when the clock is set '
+        'back', () async {
+      final Space space = await makeSpace();
+      final Payment before = await payments.create(
+        spaceId: space.id,
+        title: 'Rent',
+        amount: Decimal.one,
+        dueDate: const CalendarDate(2026, 3, 1),
+        expenseType: ExpenseType.mandatory,
+      );
+      final SpaceClock behind = SpaceClock(
+        timezone: 'UTC',
+        now: () => before.clientEditedAt.subtract(const Duration(hours: 1)),
+      );
+
+      await PaymentRepository(
+        db: db,
+        clock: behind,
+        userId: 'user-1',
+      ).setPaid(before.id, isPaid: true);
+
+      final DateTime after = (await payments.byId(before.id))!.clientEditedAt;
+      expect(
+        after.difference(before.clientEditedAt).inMilliseconds,
+        inInclusiveRange(0, 1),
+      );
+      expect(after.isAfter(before.clientEditedAt), isTrue);
     });
   });
 
@@ -573,7 +675,10 @@ void main() {
       final Payment deleted = await pay('Aldi');
       await payments.softDelete(deleted.id);
 
-      expect(await payments.moveCategories(<String>[from.id], to.id), 1);
+      final List<Payment> moved = await payments.recategorize(<String>[
+        from.id,
+      ], to.id);
+      expect(moved.map((Payment p) => p.id), <String>[live.id]);
       expect((await payments.byId(live.id))!.categoryId, to.id);
       final Payment deletedRow = await (db.select(
         db.payments,

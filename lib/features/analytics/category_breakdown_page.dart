@@ -40,18 +40,6 @@ class CategoryBreakdownPage extends ConsumerWidget {
     final SageColors sage = context.sage;
     final TextTheme text = Theme.of(context).textTheme;
     final MoneyFormat money = context.moneyIn(space.currencyCode);
-    final List<AnalyticsSlice> slices =
-        ref
-            .watch(
-              analyticsSlicesProvider((
-                byTitle: true,
-                categoryKey: categoryKey,
-              )),
-            )
-            .value ??
-        const <AnalyticsSlice>[];
-    final AnalyticsSlice all = AnalyticsSlice.sum(slices);
-
     return Scaffold(
       backgroundColor: sage.surface,
       appBar: sageAppBar(
@@ -67,36 +55,58 @@ class CategoryBreakdownPage extends ConsumerWidget {
             children: <Widget>[
               const RangeCaption(),
               const SizedBox(height: SageSpace.xs),
-              Center(
-                child: Text(money.format(all.total), style: text.titleLarge),
-              ),
-              const SizedBox(height: SageSpace.md),
-              if (slices.isNotEmpty)
-                SageCard(
-                  color: sage.accentTint,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              AsyncBody<List<AnalyticsSlice>>(
+                ref.watch(
+                  analyticsSlicesProvider((
+                    byTitle: true,
+                    categoryKey: categoryKey,
+                  )),
+                ),
+                builder: (List<AnalyticsSlice> slices) {
+                  final AnalyticsSlice all = AnalyticsSlice.sum(slices);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Text(
-                        tr('analytics.averageTicket'),
-                        style: text.bodySmall?.copyWith(
-                          color: sage.accentStrong,
+                      Center(
+                        child: Text(
+                          money.format(all.total),
+                          style: text.titleLarge,
                         ),
                       ),
-                      const SizedBox(height: SageSpace.xs),
-                      Text(money.format(all.average), style: text.titleMedium),
+                      const SizedBox(height: SageSpace.md),
+                      if (slices.isNotEmpty)
+                        SageCard(
+                          color: sage.accentTint,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                tr('analytics.averageTicket'),
+                                style: text.bodySmall?.copyWith(
+                                  color: sage.accentStrong,
+                                ),
+                              ),
+                              const SizedBox(height: SageSpace.xs),
+                              Text(
+                                money.format(all.average),
+                                style: text.titleMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: SageSpace.lg),
+                      if (slices.isEmpty)
+                        EmptyState(message: tr('analytics.empty'))
+                      else
+                        for (final AnalyticsSlice slice in slices)
+                          SliceRow(
+                            label: slice.label,
+                            value: money.format(slice.total),
+                          ),
                     ],
-                  ),
-                ),
-              const SizedBox(height: SageSpace.lg),
-              if (slices.isEmpty)
-                EmptyState(message: tr('analytics.empty'))
-              else
-                for (final AnalyticsSlice slice in slices)
-                  SliceRow(
-                    label: slice.label,
-                    value: money.format(slice.total),
-                  ),
+                  );
+                },
+              ),
             ],
           ),
         ),

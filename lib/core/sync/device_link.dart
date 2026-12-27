@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
@@ -72,7 +73,7 @@ abstract final class DeviceLink {
     SupabaseClient client, {
     Duration timeout = const Duration(minutes: 5),
     bool Function()? keepGoing,
-  }) => _poll(timeout, keepGoing, () async {
+  }) => _poll(timeout, _every, keepGoing, () async {
     final Map<String, dynamic>? row = await client
         .from('device_link_codes')
         .select('id, ephemeral_pubkey, claimant_name')
@@ -110,8 +111,9 @@ abstract final class DeviceLink {
     SupabaseClient client,
     SimpleKeyPair keyPair, {
     Duration timeout = const Duration(minutes: 5),
+    Duration every = _every,
     bool Function()? keepGoing,
-  }) => _poll(timeout, keepGoing, () async {
+  }) => _poll(timeout, every, keepGoing, () async {
     final List<dynamic> rows = await client.rpc<List<dynamic>>(
       'device_link_claim',
     );
@@ -130,10 +132,11 @@ abstract final class DeviceLink {
     return null;
   });
 
-  /// [once] every two seconds until it finds something, [timeout] passes or
+  /// [once] at every interval until it finds something, [timeout] passes or
   /// [keepGoing] says stop.
   static Future<T?> _poll<T extends Object>(
     Duration timeout,
+    Duration every,
     bool Function()? keepGoing,
     Future<T?> Function() once,
   ) async {
@@ -143,12 +146,21 @@ abstract final class DeviceLink {
         if (await once() case final T found) return found;
       } on http.ClientException {
         // A lost request; the next one may get through.
+      } on TimeoutException {
+        // The same for one without an answer.
+      } on PostgrestException catch (e) {
+        if (!_isServerFault(e)) rethrow;
       }
-      await Future<void>.delayed(_every);
+      await Future<void>.delayed(every);
     }
     return null;
   }
 }
+
+/// True for trouble at the server that can pass: HTTP 5xx, PostgreSQL classes
+/// 53 to 58 and a lost database connection. A refusal stays one.
+bool _isServerFault(PostgrestException e) =>
+    e.code?.startsWith(RegExp(r'5\d\d$|5[3-8]|PGRST00')) ?? false;
 
 /// A claimed code, as the owner's device sees it.
 typedef LinkClaim = ({String id, String publicKey, String? name});

@@ -2,13 +2,18 @@ import 'package:decimal/decimal.dart';
 import 'package:intl/intl.dart';
 import 'package:sielto/core/format/currencies.dart';
 
-/// The only [Decimal]-to-double conversion: rounded first, display only.
+/// Amounts as text. Each is rounded before it becomes a double for intl.
 class MoneyFormat {
-  MoneyFormat({required this.locale, required this.currencyCode})
-    : _format = _currency(locale, currencyCode, _digitsOf(currencyCode)),
-      _whole = _currency(locale, currencyCode, 0),
-      _bare = NumberFormat.decimalPattern(locale)..maximumFractionDigits = 0,
-      _compact = NumberFormat.compact(locale: locale);
+  /// [locale] sets the marks of a number, [language] the words of a shortened
+  /// one; without it they come from [locale] too.
+  MoneyFormat({
+    required this.locale,
+    required this.currencyCode,
+    String? language,
+  }) : _format = _currency(locale, currencyCode, _digitsOf(currencyCode)),
+       _whole = _currency(locale, currencyCode, 0),
+       _bare = NumberFormat.decimalPattern(locale)..maximumFractionDigits = 0,
+       _compact = NumberFormat.compact(locale: language ?? locale);
 
   static int _digitsOf(String code) => Currencies.hasCents(code) ? 2 : 0;
 
@@ -63,7 +68,8 @@ class MoneyFormat {
   /// Whole units of the size, no symbol and no sign.
   String bare(Decimal amount) => _bare.format(amount.abs().round().toDouble());
 
-  /// [bare] shortened the locale's way: `12.3K`, `1,23 млн`.
-  String bareCompact(Decimal amount) =>
-      _compact.format(amount.abs().round().toDouble());
+  /// [bare] shortened the language's way: `12.3K`, `1,23 млн`.
+  String bareCompact(Decimal amount) => _compact
+      .format(amount.abs().round().toDouble())
+      .replaceFirst(_compact.symbols.DECIMAL_SEP, _bare.symbols.DECIMAL_SEP);
 }

@@ -24,4 +24,30 @@ void main() {
     expect(first.read(themeModeProvider), ThemeMode.dark);
     expect(start().read(themeModeProvider), ThemeMode.dark);
   });
+
+  test(
+    'the theme button goes from system over light to dark and back',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final ProviderContainer app = ProviderContainer(
+        overrides: [
+          localSettingsProvider.overrideWithValue(await LocalSettings.load()),
+        ],
+      );
+      addTearDown(app.dispose);
+      final List<ThemeMode> seen = <ThemeMode>[app.read(themeModeProvider)];
+
+      for (int press = 0; press < 3; press++) {
+        await app.read(themeModeProvider.notifier).cycle();
+        seen.add(app.read(themeModeProvider));
+      }
+
+      expect(seen, <ThemeMode>[
+        ThemeMode.system,
+        ThemeMode.light,
+        ThemeMode.dark,
+        ThemeMode.system,
+      ]);
+    },
+  );
 }

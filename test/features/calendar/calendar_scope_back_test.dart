@@ -8,22 +8,22 @@ void main() {
     () {
       final ProviderContainer c = ProviderContainer();
       addTearDown(c.dispose);
-      final CalendarViewController scales = c.read(
+      final CalendarViewController views = c.read(
         calendarViewProvider.notifier,
       );
 
-      scales.select(CalendarView.year);
-      scales.open(CalendarView.month);
-      scales.open(CalendarView.day);
-      expect(scales.back(), isTrue);
+      views.select(CalendarView.year);
+      views.open(CalendarView.month);
+      views.open(CalendarView.day);
+      expect(views.back(), isTrue);
       expect(c.read(calendarViewProvider), CalendarView.month);
-      expect(scales.back(), isTrue);
+      expect(views.back(), isTrue);
       expect(c.read(calendarViewProvider), CalendarView.year);
-      expect(scales.back(), isFalse);
+      expect(views.back(), isFalse);
 
-      scales.open(CalendarView.month);
-      scales.select(CalendarView.week);
-      expect(scales.canGoBack(), isFalse);
+      views.open(CalendarView.month);
+      views.select(CalendarView.week);
+      expect(views.canGoBack(), isFalse);
     },
   );
 }

@@ -22,6 +22,8 @@ import 'package:sielto/features/space/space_ledger.dart';
 void main() {
   late AppDatabase db;
   late ProviderContainer container;
+  late Repositories repos;
+  late Space space;
 
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,12 +38,8 @@ void main() {
       timezone: 'UTC',
       now: () => DateTime.utc(2026, 3, 11, 12),
     );
-    final Repositories repos = Repositories(
-      db: db,
-      clock: clock,
-      userId: 'user-1',
-    );
-    final Space space = await repos.spaces.create(
+    repos = Repositories(db: db, clock: clock, userId: 'user-1');
+    space = await repos.spaces.create(
       title: 'Household',
       spaceType: SpaceType.family,
       budgetMode: BudgetMode.flow,
@@ -83,6 +81,17 @@ void main() {
     await db.close();
   });
 
+  Future<void> loadCategories() {
+    final Completer<void> loaded = Completer<void>();
+    container.listen(categoryIndexProvider, (
+      _,
+      AsyncValue<Map<String, Category>> categories,
+    ) {
+      if (categories.hasValue && !loaded.isCompleted) loaded.complete();
+    }, fireImmediately: true);
+    return loaded.future;
+  }
+
   test('the month totals reach from its first day to its last', () async {
     container.listen(dailyTotalsProvider(CalendarView.month), (_, _) {});
 
@@ -97,17 +106,70 @@ void main() {
     });
   });
 
-  test('the week names the categories of each of its days', () async {
-    final Completer<void> categoriesLoaded = Completer<void>();
-    container.listen(categoryIndexProvider, (
+  test('the sums of a day keep its incomes and expenses apart', () async {
+    const CalendarDate day = CalendarDate(2026, 3, 12);
+    await repos.incomes.create(
+      spaceId: space.id,
+      title: 'Refund',
+      expectedDate: day,
+      amount: Decimal.fromInt(50),
+    );
+    final Completer<DayRecords> loaded = Completer<DayRecords>();
+    container.listen(dayRecordsProvider(day), (
       _,
-      AsyncValue<Map<String, Category>> categories,
+      AsyncValue<DayRecords> records,
     ) {
-      if (categories.hasValue && !categoriesLoaded.isCompleted) {
-        categoriesLoaded.complete();
+      if (records.value case final DayRecords r when !loaded.isCompleted) {
+        loaded.complete(r);
       }
     }, fireImmediately: true);
-    await categoriesLoaded.future;
+
+    final DayRecords records = await loaded.future;
+
+    expect(
+      (records.expenses, records.income),
+      (Decimal.fromInt(12), Decimal.fromInt(50)),
+    );
+  });
+
+  test('a day of the week names its largest category first', () async {
+    const CalendarDate day = CalendarDate(2026, 3, 9);
+    final Category home = await repos.categories.create(
+      spaceId: space.id,
+      title: 'Home',
+    );
+    final Category fun = await repos.categories.create(
+      spaceId: space.id,
+      title: 'Fun',
+    );
+    for (final (Category category, int amount) in <(Category, int)>[
+      (fun, 5),
+      (home, 40),
+    ]) {
+      await repos.payments.create(
+        spaceId: space.id,
+        title: 'Bought',
+        amount: Decimal.fromInt(amount),
+        dueDate: day,
+        expenseType: ExpenseType.variable,
+        categoryId: category.id,
+      );
+    }
+    await loadCategories();
+    container.listen(weekCategoriesProvider, (_, _) {});
+
+    final Map<CalendarDate, List<Category>> byDay = await container.read(
+      weekCategoriesProvider.future,
+    );
+
+    expect(
+      <String>[for (final Category c in byDay[day]!) c.title],
+      <String>['Home', 'Food', 'Fun'],
+    );
+  });
+
+  test('the week names the categories of each of its days', () async {
+    await loadCategories();
     container.listen(weekCategoriesProvider, (_, _) {});
 
     final Map<CalendarDate, List<Category>> byDay = await container.read(

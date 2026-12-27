@@ -9,11 +9,16 @@ import 'package:sielto/domain/value/enums.dart';
 CalendarDate d(String iso) => CalendarDate.parse(iso);
 Decimal m(String v) => Decimal.parse(v);
 
+/// A balance set at noon.
+BalanceTime balanceOn(String date) =>
+    (at: DateTime.parse('${date}T12:00:00Z'), day: d(date));
+
 LedgerEntry expense(
   String id,
   String date,
   String amount, {
   bool isPaid = false,
+  String? paidAt,
   ExpenseType type = ExpenseType.mandatory,
 }) => LedgerEntry(
   id: id,
@@ -22,47 +27,11 @@ LedgerEntry expense(
   isIncome: false,
   expenseType: type,
   isPaid: isPaid,
+  paidAt: paidAt == null ? null : DateTime.parse(paidAt),
   title: id,
 );
 
 void main() {
-  group('income-driven', () {
-    test('an empty period without a salary amount is not computable', () {
-      final IncomeDrivenContext ctx = IncomeDrivenContext(
-        anchorAmount: null,
-        arrivedSecondary: Decimal.zero,
-        entries: <LedgerEntry>[],
-      );
-      expect(ctx.isComputable, isFalse);
-      expect(ctx.toLedgerContext(), isNull);
-    });
-
-    test('a floating salary leaves the figure uncomputable, not wrong', () {
-      final IncomeDrivenContext ctx = IncomeDrivenContext(
-        anchorAmount: null,
-        arrivedSecondary: m('200'),
-        entries: <LedgerEntry>[expense('rent', '2026-03-01', '600')],
-      );
-      expect(ctx.toLedgerContext(), isNull);
-    });
-
-    test('secondary inflows add once the anchor is known', () {
-      final IncomeDrivenContext ctx = IncomeDrivenContext(
-        anchorAmount: m('3000'),
-        arrivedSecondary: m('200'),
-        entries: <LedgerEntry>[expense('rent', '2026-03-01', '600')],
-      );
-      final LedgerContext ledger = ctx.toLedgerContext()!;
-      expect(ledger.available, m('3200'));
-
-      final LedgerRun run = LedgerWalker.walk(
-        available: ledger.available,
-        entries: ledger.entries,
-      );
-      expect(run.finalBalance, m('2600'));
-    });
-  });
-
   group('flow, and the double-count rule', () {
     final List<LedgerEntry> entries = <LedgerEntry>[
       expense('rent', '2026-03-01', '600', isPaid: true),
@@ -74,7 +43,7 @@ void main() {
       final LedgerContext ctx = FlowContext.build(
         manualBalance: m('1000'),
         entries: entries,
-        balanceSetOn: d('2026-03-10'),
+        balanceSet: balanceOn('2026-03-10'),
       );
       expect(ctx.entries.map((LedgerEntry e) => e.id), <String>['groceries']);
 
@@ -92,7 +61,7 @@ void main() {
         entries: <LedgerEntry>[
           expense('prepaid', '2026-03-20', '150', isPaid: true),
         ],
-        balanceSetOn: d('2026-03-10'),
+        balanceSet: balanceOn('2026-03-10'),
       );
       expect(ctx.entries, hasLength(1));
     });
@@ -102,7 +71,7 @@ void main() {
       final LedgerContext ctx = FlowContext.build(
         manualBalance: m('1000'),
         entries: <LedgerEntry>[expense('overdue', '2026-03-01', '150')],
-        balanceSetOn: d('2026-03-10'),
+        balanceSet: balanceOn('2026-03-10'),
       );
       expect(ctx.entries, hasLength(1));
     });
@@ -114,10 +83,29 @@ void main() {
         entries: <LedgerEntry>[
           expense('sameDay', '2026-03-10', '150', isPaid: true),
         ],
-        balanceSetOn: d('2026-03-10'),
+        balanceSet: balanceOn('2026-03-10'),
       );
       expect(ctx.entries, isEmpty);
     });
+
+    for (final (String date, String paidAt, bool isDropped)
+        in <(String, String, bool)>[
+          ('2026-03-01', '2026-03-10T11:59:59Z', true),
+          ('2026-03-01', '2026-03-10T12:00:01Z', false),
+          ('2026-03-20', '2026-03-10T11:59:59Z', true),
+          ('2026-03-20', '2026-03-11T00:00:00Z', false),
+        ]) {
+      test('an expense of $date paid at $paidAt is dropped: $isDropped', () {
+        final LedgerContext ctx = FlowContext.build(
+          manualBalance: m('1000'),
+          entries: <LedgerEntry>[
+            expense('rent', date, '150', isPaid: true, paidAt: paidAt),
+          ],
+          balanceSet: balanceOn('2026-03-10'),
+        );
+        expect(ctx.entries, hasLength(isDropped ? 0 : 1));
+      });
+    }
 
     test('with no balance date nothing is dropped', () {
       final LedgerContext ctx = FlowContext.build(
@@ -131,7 +119,7 @@ void main() {
       expect(
         FlowContext.excludedCount(
           entries: entries,
-          balanceSetOn: d('2026-03-10'),
+          balanceSet: balanceOn('2026-03-10'),
         ),
         2,
       );
@@ -151,63 +139,31 @@ void main() {
       final LedgerContext ctx = FlowContext.build(
         manualBalance: m('100'),
         entries: withIncome,
-        balanceSetOn: d('2026-03-10'),
+        balanceSet: balanceOn('2026-03-10'),
       );
       expect(ctx.entries, hasLength(1));
     });
   });
 
   group('budget', () {
-    test('the fund is the target plus contributions', () {
-      final BudgetContext ctx = BudgetContext(
-        budgetTarget: m('2000'),
-        contributions: m('500'),
-        entries: <LedgerEntry>[expense('flights', '2026-06-01', '800')],
-      );
-      expect(ctx.toLedgerContext()!.available, m('2500'));
-    });
-
-    test('with no fund there is nothing to measure against', () {
-      // No fund: no cutoff.
-      final BudgetContext ctx = BudgetContext(
-        budgetTarget: null,
-        contributions: Decimal.zero,
-        entries: <LedgerEntry>[expense('flights', '2026-06-01', '800')],
-      );
-      expect(ctx.hasFund, isFalse);
-      expect(ctx.toLedgerContext(), isNull);
-    });
-
-    test('pulling a deadline back marks entries, never deletes them', () {
-      final BudgetContext ctx = BudgetContext(
-        budgetTarget: m('2000'),
-        contributions: Decimal.zero,
-        entries: <LedgerEntry>[
-          expense('hotel', '2026-08-10', '400'),
-          expense('souvenirs', '2026-08-20', '100'),
-        ],
-        deadlineDate: d('2026-08-15'),
-        deadlineIsHard: true,
-      );
-      expect(ctx.entries, hasLength(2));
-      expect(ctx.beyondDeadline.map((LedgerEntry e) => e.id), <String>[
-        'souvenirs',
-      ]);
-    });
-
-    test('a zero-amount entry is a dated to-do', () {
-      final BudgetContext ctx = BudgetContext(
-        budgetTarget: m('100'),
-        contributions: Decimal.zero,
-        entries: <LedgerEntry>[expense('renew passport', '2026-06-01', '0')],
-      );
-      final LedgerContext ledger = ctx.toLedgerContext()!;
-      final LedgerRun run = LedgerWalker.walk(
-        available: ledger.available,
-        entries: ledger.entries,
-      );
-      expect(run.finalBalance, m('100'));
-      expect(run.coverage, Coverage.covered);
-    });
+    for (final (String? deadline, bool isHard, List<String> beyond)
+        in <(String?, bool, List<String>)>[
+          ('2026-08-15', true, <String>['souvenirs']),
+          ('2026-08-15', false, <String>[]),
+          ('2026-08-20', true, <String>[]),
+          (null, false, <String>[]),
+        ]) {
+      test('beyond the deadline $deadline, hard: $isHard, lie $beyond', () {
+        final List<LedgerEntry> found = entriesBeyondDeadline(
+          <LedgerEntry>[
+            expense('hotel', '2026-08-10', '400'),
+            expense('souvenirs', '2026-08-20', '100'),
+          ],
+          deadline: deadline == null ? null : d(deadline),
+          isHard: isHard,
+        );
+        expect(found.map((LedgerEntry e) => e.id), beyond);
+      });
+    }
   });
 }

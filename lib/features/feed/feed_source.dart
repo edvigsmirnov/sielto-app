@@ -12,6 +12,26 @@ import 'package:sielto/features/space/budget_ledger.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
+/// One of the four figures above the list, named by a translation key.
+@immutable
+class FeedFigure {
+  const FeedFigure(this.label, this.amount, {this.runsShort = false});
+
+  final String label;
+
+  /// Null when it is unknown, or when the money runs short.
+  final Decimal? amount;
+
+  final bool runsShort;
+
+  /// Drawn in red.
+  bool get isShort => runsShort || (amount ?? Decimal.zero) < Decimal.zero;
+
+  /// The key of the text shown in place of a missing [amount].
+  String get withoutAmount =>
+      runsShort ? 'feed.runsShort' : 'income.amountUnknown';
+}
+
 /// What the Feed draws, in any mode.
 @immutable
 class FeedSource {
@@ -29,6 +49,7 @@ class FeedSource {
     this.emptyPeriodStarts = const <CalendarDate>[],
     this.beyondDeadline = const <String>{},
     this.hasIncome = true,
+    this.hasFund = true,
     this.leftAfter = const <String, Decimal>{},
   });
 
@@ -43,7 +64,8 @@ class FeedSource {
   /// Row id to the side of the row where the cutoff falls.
   final Map<String, bool> moneyEndsAt;
 
-  /// Null when the anchor income has no amount.
+  /// All money to spend, with every income of the period. Null when the
+  /// anchor income has no amount.
   final Decimal? available;
 
   /// Null when not covered or [available] is unknown.
@@ -67,21 +89,36 @@ class FeedSource {
   /// False for a cycle with no income; free money is then zero.
   final bool hasIncome;
 
+  /// False for a Budget Space without an amount to spend.
+  final bool hasFund;
+
   /// Free money as shown: zero in a cycle with no income.
   Decimal? get free => hasIncome ? freeCash : Decimal.zero;
 
   /// The money runs out before the cycle ends.
   bool get runsShort => free == null && available != null;
 
-  String get availableLabel => switch (mode) {
+  FeedFigure get start => FeedFigure(switch (mode) {
     BudgetMode.incomeDriven => 'feed.income',
     BudgetMode.flow => 'feed.currentMoney',
     BudgetMode.budget => 'budget.fund',
-  };
+  }, available);
 
-  /// The Dashboard's name for [freeCash].
-  String get freeLabel =>
-      mode == BudgetMode.budget ? 'budget.remaining' : 'dashboard.freeMoney';
+  /// Named as on the Dashboard. Without a fund nothing can be left, so it is
+  /// what was spent.
+  FeedFigure get left => hasFund
+      ? FeedFigure(
+          mode == BudgetMode.budget
+              ? 'budget.remaining'
+              : 'dashboard.freeMoney',
+          free,
+          runsShort: runsShort,
+        )
+      : FeedFigure('budget.spent', paid);
+
+  FeedFigure get paidFigure => FeedFigure('dashboard.paid', paid);
+
+  FeedFigure get leftToPay => FeedFigure('dashboard.leftToPay', remaining);
 }
 
 /// The list and its figures; null while loading. One continuous list in
@@ -146,7 +183,11 @@ final Provider<FeedSource?> feedSourceProvider = Provider<FeedSource?>((
       coverage: coverage,
       leftAfter: left,
       moneyEndsAt: endsAt,
-      available: selected.anchorAmount,
+      available: switch (selected.anchorAmount) {
+        final Decimal anchor =>
+          anchor + (selected.cascade?.all.incoming ?? Decimal.zero),
+        null => null,
+      },
       freeCash: selected.freeCash,
       paid: selected.totalPaid,
       remaining: selected.totalRemaining,
@@ -179,8 +220,8 @@ final Provider<FeedSource?> feedSourceProvider = Provider<FeedSource?>((
     leftAfter: ledger.balanceByEntry,
     moneyEndsAt: <String, bool>{if (end != null) end.entryId: end.below},
     available: ledger.available,
-    // Without a fund the Budget figure is what was spent.
-    freeCash: budget?.hasFund ?? true ? ledger.freeCash : ledger.available,
+    freeCash: ledger.freeCash,
+    hasFund: budget?.hasFund ?? true,
     paid: ledger.totalPaid,
     remaining: ledger.totalRemaining,
     mode: space.budgetMode,

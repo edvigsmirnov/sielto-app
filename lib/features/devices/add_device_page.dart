@@ -8,10 +8,10 @@ import 'package:sielto/core/sync/device_link.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/leaf_loader.dart';
-import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
+import 'package:sielto/core/ui/setup_scaffold.dart';
+import 'package:sielto/features/devices/device_actions.dart';
 import 'package:sielto/features/security/security_page.dart';
 import 'package:sielto/features/sync/codes.dart';
-import 'package:sielto/features/sync/sync_controller.dart';
 
 enum _Stage {
   loading,
@@ -52,8 +52,8 @@ class _AddDevicePageState extends ConsumerState<AddDevicePage> {
       setState(() => _stage = _Stage.offline);
       return;
     }
-    final SyncController sync = ref.read(syncProvider.notifier);
-    final String? code = await sync.newLinkCode();
+    final DeviceActions devices = ref.read(deviceActionsProvider.notifier);
+    final String? code = await devices.newLinkCode();
     if (!mounted) return;
     if (code == null) {
       setState(() => _stage = _Stage.failed);
@@ -64,7 +64,7 @@ class _AddDevicePageState extends ConsumerState<AddDevicePage> {
       _expires = DateTime.now().add(_life);
       _stage = _Stage.waiting;
     });
-    final LinkClaim? claim = await sync.waitForClaim(
+    final LinkClaim? claim = await devices.waitForClaim(
       keepGoing: () => mounted && DateTime.now().isBefore(_expires),
     );
     if (!mounted) return;
@@ -84,7 +84,7 @@ class _AddDevicePageState extends ConsumerState<AddDevicePage> {
       return;
     }
     final bool answered = await ref
-        .read(syncProvider.notifier)
+        .read(deviceActionsProvider.notifier)
         .answerClaim(claim, allow: allow);
     if (!mounted) return;
     setState(

@@ -1,25 +1,10 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/ui/character_limit.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/features/backup/backup_page.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 /// Five characters for the server, one sign for the reader.
 const String family = '👨‍👩‍👧';
@@ -28,37 +13,18 @@ const String family = '👨‍👩‍👧';
 const String flag = '🇩🇪';
 
 void main() {
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-  });
+  setUpAll(initializeTestApp);
 
   Future<BuildContext> pump(WidgetTester tester, Widget child) async {
     late BuildContext context;
     await tester.pumpWidget(
-      EasyLocalization(
-        supportedLocales: AppLocales.supported,
-        path: AppLocales.path,
-        fallbackLocale: AppLocales.fallback,
-        startLocale: AppLocales.en,
-        saveLocale: false,
-        ignorePluralRules: false,
-        assetLoader: const _FileAssetLoader(),
-        child: Builder(
-          builder: (BuildContext outer) => MaterialApp(
-            theme: SageTheme.light,
-            locale: outer.locale,
-            supportedLocales: outer.supportedLocales,
-            localizationsDelegates: outer.localizationDelegates,
-            home: Scaffold(
-              body: Builder(
-                builder: (BuildContext inner) {
-                  context = inner;
-                  return child;
-                },
-              ),
-            ),
+      testApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext inner) {
+              context = inner;
+              return child;
+            },
           ),
         ),
       ),
@@ -142,7 +108,7 @@ void main() {
         context,
         '[added 2026-02-30]: typed\n[added 2026-02-03]: stamped',
       ),
-      '[added 2026-02-30]: typed\nAdded February 3: stamped',
+      '[added 2026-02-30]: typed\nAdded February 3, 2026: stamped',
     );
   });
 

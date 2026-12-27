@@ -9,6 +9,10 @@ CalendarDate d(String iso) => CalendarDate.parse(iso);
 
 int lengthOf(MaterializedPeriod p) => p.startDate.daysUntil(p.endDate!) + 1;
 
+List<String> rulesOf(MaterializedPeriod p) => <String>[
+  for (final ({String ruleId, String month}) anchor in p.anchors) anchor.ruleId,
+];
+
 void main() {
   final WorkingDayCalendar weekends = WorkingDayCalendar.weekendsOnly();
 
@@ -61,6 +65,16 @@ void main() {
           expect(lengthOf(p), greaterThanOrEqualTo(1), reason: 'day $day: $p');
         }
       }
+    });
+
+    test('the last period ten years ahead has its end', () {
+      final List<MaterializedPeriod> periods = run(<AnchorSchedule>[
+        fixed('salary', 7),
+      ], count: 121);
+      expect(
+        (periods.last.startDate, periods.last.endDate),
+        (d('2036-03-07'), d('2036-04-06')),
+      );
     });
 
     test('a year boundary inside the horizon is crossed cleanly', () {
@@ -120,8 +134,8 @@ void main() {
         fixed('partner', 15),
       ]);
       for (final MaterializedPeriod p in periods) {
-        expect(p.ruleIds, hasLength(2));
-        expect(p.ruleIds, containsAll(<String>['mine', 'partner']));
+        expect(p.anchors, hasLength(2));
+        expect(rulesOf(p), containsAll(<String>['mine', 'partner']));
         expect(lengthOf(p), greaterThanOrEqualTo(1));
       }
     });
@@ -152,7 +166,7 @@ void main() {
       expect(
         <String, List<String>>{
           for (final MaterializedPeriod p in periods)
-            p.startDate.toIso(): p.ruleIds,
+            p.startDate.toIso(): rulesOf(p),
         },
         <String, List<String>>{
           '2026-01-30': <String>['b'],

@@ -21,7 +21,7 @@ class MaterializedPeriod {
     required this.anchorDate,
     required this.windowStart,
     required this.windowEnd,
-    required this.ruleIds,
+    required this.anchors,
     required this.slot,
   });
 
@@ -34,8 +34,9 @@ class MaterializedPeriod {
   final CalendarDate windowStart;
   final CalendarDate windowEnd;
 
-  /// More than one when anchors coincide and periods merge.
-  final List<String> ruleIds;
+  /// The rules that open the period, each with the schedule month (`YYYY-MM`)
+  /// of its income. More than one when anchors coincide and periods merge.
+  final List<({String ruleId, String month})> anchors;
 
   /// `<YYYY-MM>:<n>`: the schedule month that produced the anchor and its
   /// place among that month's anchor dates; the smallest when merged.
@@ -44,7 +45,7 @@ class MaterializedPeriod {
   @override
   String toString() =>
       'MaterializedPeriod($startDate..${endDate ?? '-'}, '
-      'anchor $anchorDate, rules $ruleIds)';
+      'anchor $anchorDate, anchors $anchors)';
 }
 
 /// Anchor schedules to periods `[anchor, next anchor - 1]`. A payment on the
@@ -83,7 +84,7 @@ abstract final class PeriodMaterializer {
           anchorDate: current.date,
           windowStart: current.windowStart,
           windowEnd: current.windowEnd,
-          ruleIds: current.ruleIds,
+          anchors: current.anchors,
           slot: current.slots.reduce(
             (String a, String b) => a.compareTo(b) <= 0 ? a : b,
           ),
@@ -102,7 +103,7 @@ abstract final class PeriodMaterializer {
   }) {
     final Map<String, _Anchor> byDate = <String, _Anchor>{};
 
-    // Starts a month early: a late schedule can resolve into this month.
+    // Starts a month early: the current period may have begun last month.
     int year = from.year;
     int month = from.month - 1;
     if (month == 0) {
@@ -112,8 +113,9 @@ abstract final class PeriodMaterializer {
 
     // Each schedule can land twice before `from`: last month and this one.
     final int wanted = needed + 2 * anchors.length;
-    // Guard against a schedule that never lands ahead of `from`.
-    const int maxMonths = 120;
+    // Guard against a schedule that never lands ahead of `from`. Three months
+    // past the furthest reach, so the last period there gets its end.
+    const int maxMonths = 123;
     for (int i = 0; i < maxMonths && byDate.length < wanted; i++) {
       final List<IncomeWindow> windows = <IncomeWindow>[
         for (final AnchorSchedule anchor in anchors)
@@ -126,19 +128,22 @@ abstract final class PeriodMaterializer {
         final AnchorSchedule anchor = anchors[j];
         final IncomeWindow window = windows[j];
         final String key = window.anchorDate.toIso();
-        final String slot =
-            '${scheduleMonth(year, month)}:${dates.indexOf(key)}';
+        final ({String ruleId, String month}) opened = (
+          ruleId: anchor.ruleId,
+          month: scheduleMonth(year, month),
+        );
+        final String slot = '${opened.month}:${dates.indexOf(key)}';
         final _Anchor? existing = byDate[key];
         if (existing == null) {
           byDate[key] = _Anchor(
             date: window.anchorDate,
             windowStart: window.windowStart,
             windowEnd: window.windowEnd,
-            ruleIds: <String>[anchor.ruleId],
+            anchors: <({String ruleId, String month})>[opened],
             slots: <String>[slot],
           );
         } else {
-          existing.ruleIds.add(anchor.ruleId);
+          existing.anchors.add(opened);
           existing.slots.add(slot);
           byDate[key] = existing.widenedTo(window);
         }
@@ -165,14 +170,14 @@ class _Anchor {
     required this.date,
     required this.windowStart,
     required this.windowEnd,
-    required this.ruleIds,
+    required this.anchors,
     required this.slots,
   });
 
   final CalendarDate date;
   final CalendarDate windowStart;
   final CalendarDate windowEnd;
-  final List<String> ruleIds;
+  final List<({String ruleId, String month})> anchors;
   final List<String> slots;
 
   /// The union of both windows.
@@ -182,7 +187,7 @@ class _Anchor {
         ? other.windowStart
         : windowStart,
     windowEnd: other.windowEnd.isAfter(windowEnd) ? other.windowEnd : windowEnd,
-    ruleIds: ruleIds,
+    anchors: anchors,
     slots: slots,
   );
 }

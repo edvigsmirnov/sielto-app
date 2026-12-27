@@ -15,7 +15,9 @@ import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/incomes/schedule_editor.dart';
+import 'package:sielto/features/payments/entry_form.dart';
 import 'package:sielto/features/periods/period_service.dart';
+import 'package:sielto/features/space/space_ledger.dart';
 
 /// Edits a regular income's rule. The occurrence form edits one month.
 Future<void> openIncomeRuleForm(
@@ -32,7 +34,8 @@ class IncomeRuleFormPage extends ConsumerStatefulWidget {
   ConsumerState<IncomeRuleFormPage> createState() => _IncomeRuleFormPageState();
 }
 
-class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
+class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage>
+    with EntryForm<IncomeRuleFormPage> {
   late final TextEditingController _title = TextEditingController(
     text: widget.rule.title,
   );
@@ -41,7 +44,6 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
   );
 
   late ScheduleDraft _schedule = _draftOf(widget.rule);
-  bool _saving = false;
 
   static ScheduleDraft _draftOf(IncomeRecurrenceRule rule) =>
       const ScheduleDraft().copyWith(
@@ -58,12 +60,7 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
   @override
   void initState() {
     super.initState();
-    for (final TextEditingController c in <TextEditingController>[
-      _title,
-      _amount,
-    ]) {
-      c.addListener(() => setState(() {}));
-    }
+    redrawOnChange(<TextEditingController>[_title, _amount]);
   }
 
   @override
@@ -82,7 +79,7 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
       _title.text.trim().isNotEmpty &&
       _amountIsWellFormed &&
       _schedule.isValid &&
-      !_saving;
+      !isSaving;
 
   bool get _scheduleChanged => _schedule != _draftOf(widget.rule);
 
@@ -92,28 +89,20 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
       _parsedAmount != widget.rule.amount ||
       _scheduleChanged;
 
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      final PeriodService service = await ref.read(
-        periodServiceProvider.future,
-      );
-      await service.editRegularIncome(
-        ref.read(currentSpaceProvider)!,
-        widget.rule,
-        title: _title.text,
-        amount: _parsedAmount,
-        schedule: _schedule.schedule,
-        isRescheduled: _scheduleChanged,
-        today: ref.read(spaceClockProvider).today(),
-      );
-
-      ref.invalidate(periodRefreshProvider);
-      if (mounted) Navigator.of(context).pop();
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
+  Future<void> _save() => whileSaving(() async {
+    final PeriodService service = await ref.read(periodServiceProvider.future);
+    await service.editRegularIncome(
+      ref.read(currentSpaceProvider)!,
+      widget.rule,
+      title: _title.text,
+      amount: _parsedAmount,
+      schedule: _schedule.schedule,
+      isRescheduled: _scheduleChanged,
+      today: ref.read(spaceClockProvider).today(),
+    );
+    ref.invalidate(periodRefreshProvider);
+    close();
+  });
 
   Future<void> _regenerate() async {
     final bool confirmed = await confirmDialog(
@@ -127,8 +116,7 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
     );
     if (!confirmed || !mounted) return;
 
-    setState(() => _saving = true);
-    try {
+    await whileSaving(() async {
       final PeriodService service = await ref.read(
         periodServiceProvider.future,
       );
@@ -144,14 +132,16 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
             ? tr('income.regenerateNothing')
             : plural('income.regenerated', changed),
       );
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final Space space = ref.space;
+    closeWhenGone(
+      incomeRulesProvider,
+      (IncomeRecurrenceRule r) => r.id == widget.rule.id,
+    );
     final MoneyFormat money = context.moneyIn(space.currencyCode);
 
     return DiscardGuard(
@@ -211,7 +201,7 @@ class _IncomeRuleFormPageState extends ConsumerState<IncomeRuleFormPage> {
               if (space.budgetMode == BudgetMode.incomeDriven) ...<Widget>[
                 const SizedBox(height: SageSpace.sm),
                 TextButton.icon(
-                  onPressed: _saving ? null : _regenerate,
+                  onPressed: isSaving ? null : _regenerate,
                   icon: const Icon(Icons.restart_alt),
                   label: Text(tr('income.regenerate')),
                 ),

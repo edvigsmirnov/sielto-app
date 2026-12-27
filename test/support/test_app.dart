@@ -68,6 +68,22 @@ Future<LocalSettings> freshSettings() {
   return LocalSettings.load();
 }
 
+/// [child] inside the app's translations. Another [locale] starts it anew.
+Widget withTranslations({
+  required Widget child,
+  Locale locale = AppLocales.en,
+}) => EasyLocalization(
+  key: ValueKey<Locale>(locale),
+  supportedLocales: AppLocales.supported,
+  path: AppLocales.path,
+  fallbackLocale: AppLocales.fallback,
+  startLocale: locale,
+  saveLocale: false,
+  ignorePluralRules: false,
+  assetLoader: const PseudoAssetLoader(base: _FileAssetLoader()),
+  child: child,
+);
+
 /// [home] inside the app's translations, providers and theme. With
 /// [disableAnimations] the loader stands still, so `pumpAndSettle` can settle.
 /// [above] wraps the navigator, as the lock screen does in the app.
@@ -81,14 +97,8 @@ Widget testApp({
   double textScale = 1,
   bool disableAnimations = false,
   Widget Function(Widget navigator)? above,
-}) => EasyLocalization(
-  supportedLocales: AppLocales.supported,
-  path: AppLocales.path,
-  fallbackLocale: AppLocales.fallback,
-  startLocale: locale,
-  saveLocale: false,
-  ignorePluralRules: false,
-  assetLoader: const PseudoAssetLoader(base: _FileAssetLoader()),
+}) => withTranslations(
+  locale: locale,
   child: ProviderScope(
     overrides: overrides,
     child: Builder(

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +58,54 @@ void main() {
     return opened;
   }
 
+  testWidgets('a day that moved under the mouse loses its grey when the mouse '
+      'leaves it', (WidgetTester tester) async {
+    final GlobalKey cell = GlobalKey();
+    Future<void> pumpCell({required bool framed}) {
+      final Widget day = DayCellTap(
+        key: cell,
+        label: 'day',
+        isSelected: false,
+        onTap: () {},
+        onHold: () {},
+        child: const SizedBox.square(dimension: 40),
+      );
+      return tester.pumpWidget(
+        MaterialApp(
+          theme: SageTheme.light,
+          home: Scaffold(
+            body: Center(child: framed ? RepaintBoundary(child: day) : day),
+          ),
+        ),
+      );
+    }
+
+    await pumpCell(framed: false);
+    final Finder grey = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is DecoratedBox &&
+          widget.position == DecorationPosition.foreground &&
+          widget.decoration ==
+              BoxDecoration(
+                color: SageColors.light.ink.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(SageRadius.chip),
+              ),
+    );
+    final TestGesture mouse = await tester.createGesture(
+      kind: ui.PointerDeviceKind.mouse,
+    );
+    await mouse.addPointer(location: tester.getCenter(find.byKey(cell)));
+    addTearDown(mouse.removePointer);
+    await tester.pumpAndSettle();
+    await pumpCell(framed: true);
+    await tester.pumpAndSettle();
+    expect(grey, findsOneWidget);
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(grey, findsNothing);
+  });
+
   testWidgets('draws six whole weeks of cells', (WidgetTester tester) async {
     await pumpMonth(tester);
     expect(find.byType(CellDecoration), findsNWidgets(monthGridDays));
@@ -107,11 +158,36 @@ void main() {
       },
     );
 
-    expect(find.text('35'), findsOneWidget);
+    expect(find.text('+35'), findsOneWidget);
     expect(find.text('75'), findsNothing);
   });
 
-  testWidgets('figures are unsigned and share one size', (
+  testWidgets('a narrow month gives spending a minus only today', (
+    WidgetTester tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    DayTotals spent(int amount) => DayTotals.empty.add(
+      Decimal.fromInt(amount),
+      isIncome: false,
+      isPaid: false,
+      amountKnown: true,
+    );
+    await pumpMonth(
+      tester,
+      totals: <CalendarDate, DayTotals>{
+        today: spent(75),
+        const CalendarDate(2026, 8, 12): spent(64),
+      },
+    );
+
+    expect(find.text('−75'), findsOneWidget);
+    expect(find.text('64'), findsOneWidget);
+  });
+
+  testWidgets('income has a plus, spending no sign, and both share one size', (
     WidgetTester tester,
   ) async {
     await pumpMonth(
@@ -134,9 +210,71 @@ void main() {
 
     final Text small = tester.widget<Text>(find.text('75'));
     final Text large = tester.widget<Text>(find.textContaining('224'));
-    expect(large.data, isNot(contains('+')));
+    expect(large.data, startsWith('+'));
     expect(small.style!.fontSize, large.style!.fontSize);
   });
+
+  for (final (String which, CalendarDate day) in <(String, CalendarDate)>[
+    ('today', today),
+    ('another day', const CalendarDate(2026, 8, 18)),
+  ]) {
+    testWidgets('the stripes of a salary day keep clear of its date, $which', (
+      WidgetTester tester,
+    ) async {
+      await pumpMonth(
+        tester,
+        marks: DayMarks(<CalendarDate, DayMark>{
+          day: const DayMark(isUncertainIncome: true),
+        }, threshold: null),
+      );
+      final SageColors sage = SageColors.light;
+      final Color ground = CellDecoration.groundOf(
+        sage,
+        DayMark.none,
+        isToday: day == today,
+      );
+      final Color stripe = Color.alphaBlend(
+        sage.sand.withValues(alpha: 0.75),
+        ground,
+      );
+      final Finder cell = find.byWidgetPredicate(
+        (Widget w) => w is CellDecoration && w.mark.isUncertainIncome,
+      );
+      final Rect date = tester.getRect(
+        find.descendant(of: cell, matching: find.text('${day.day}')),
+      );
+      final Rect whole = tester.getRect(cell);
+
+      final ui.Image image = (await tester.runAsync(
+        () => captureImage(tester.element(find.byType(MonthView))),
+      ))!;
+      final ByteData pixels = (await tester.runAsync<ByteData?>(
+        () => image.toByteData(),
+      ))!;
+      // Sand is warm; the ground, the ink and their mixes are not.
+      double warmth(Color c) => c.r - c.b;
+      int stripedIn(Rect area) {
+        int count = 0;
+        for (int y = area.top.ceil(); y < area.bottom.floor(); y++) {
+          for (int x = area.left.ceil(); x < area.right.floor(); x++) {
+            final int at = (y * image.width + x) * 4;
+            final Color pixel = Color.fromARGB(
+              255,
+              pixels.getUint8(at),
+              pixels.getUint8(at + 1),
+              pixels.getUint8(at + 2),
+            );
+            if (warmth(pixel) > 0.6 * warmth(stripe)) count++;
+          }
+        }
+        return count;
+      }
+
+      expect(stripedIn(whole), greaterThan(0));
+      expect(stripedIn(date), 0);
+      image.dispose();
+    });
+  }
 
   testWidgets('a day with a record but no figure still shows something', (
     WidgetTester tester,

@@ -8,12 +8,13 @@ import 'package:sielto/core/ui/choice_field.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
+import 'package:sielto/core/ui/setup_scaffold.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/members/join_space_page.dart';
-import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
 import 'package:sielto/features/spaces/starter_categories.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
@@ -35,16 +36,7 @@ class SpaceDraft {
 
 /// Creates a Space. The budget mode is permanent.
 class SpaceFormPage extends ConsumerStatefulWidget {
-  const SpaceFormPage({
-    this.isFirstSpace = false,
-    this.draft,
-    this.step,
-    this.stepCount,
-    super.key,
-  });
-
-  /// Onboarding: no app bar.
-  final bool isFirstSpace;
+  const SpaceFormPage({this.draft, this.step, this.stepCount, super.key});
 
   /// Keeps the answers when the form leaves the screen. The caller disposes
   /// it. Null when the form starts empty each time.
@@ -95,10 +87,12 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
         starters: starterCategories(),
       );
       if (result != CloudResult.done) {
-        messenger.say(tr('storage.${result.name}'));
+        messenger.say(
+          '${tr('storage.createdLocal')} ${tr('storage.${result.name}')}',
+        );
       }
-      // Pops to the shell.
-      if (mounted && !widget.isFirstSpace) {
+      // Pops to the shell. After onboarding it is already in place.
+      if (mounted && widget.step == null) {
         Navigator.of(context).popUntil((Route<void> r) => r.isFirst);
       }
     } finally {
@@ -165,6 +159,7 @@ class _SpaceFormPageState extends ConsumerState<SpaceFormPage> {
       label: tr('space.fieldTitle'),
       child: TextField(
         controller: _draft.title,
+        autofocus: desktopInput,
         inputFormatters: titleLimit,
         textInputAction: TextInputAction.next,
         textCapitalization: TextCapitalization.sentences,

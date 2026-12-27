@@ -5,6 +5,7 @@ import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/form_fields.dart';
+import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/categories/category_colors.dart';
@@ -123,6 +124,7 @@ class _CategoryPickerPageState extends ConsumerState<_CategoryPickerPage> {
             Padding(
               padding: const EdgeInsets.all(SageSpace.gutter),
               child: TextField(
+                autofocus: desktopInput,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search, size: 20),
                   hintText: tr('category.search'),

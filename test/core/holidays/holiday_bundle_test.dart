@@ -84,6 +84,19 @@ void main() {
     expect(germany, contains(const CalendarDate(2026, 4, 6)));
   });
 
+  test(
+    'a day that only authorities or schools have off is not bundled',
+    () async {
+      final List<CalendarDate> netherlands = (await const HolidayBundle()
+          .datesFor('NL', 2026))!;
+
+      expect(netherlands, contains(const CalendarDate(2026, 4, 27)));
+      // Good Friday and Liberation Day.
+      expect(netherlands, isNot(contains(const CalendarDate(2026, 4, 3))));
+      expect(netherlands, isNot(contains(const CalendarDate(2026, 5, 5))));
+    },
+  );
+
   test('a region adds its own days to the nationwide ones', () async {
     final List<CalendarDate> germany = (await bundle.datesFor('DE', 2026))!;
     final List<CalendarDate> bavaria = (await bundle.datesFor(

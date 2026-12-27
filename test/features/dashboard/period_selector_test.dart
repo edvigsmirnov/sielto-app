@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/dashboard/period_selector.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
@@ -17,13 +19,17 @@ void main() {
     await initializeDateFormatting();
   });
 
-  BudgetPeriod periodOf(String id, CalendarDate start) => BudgetPeriod(
+  BudgetPeriod periodOf(
+    String id,
+    CalendarDate start, {
+    bool holidayDataIncomplete = false,
+  }) => BudgetPeriod(
     id: id,
     spaceId: 's1',
     periodType: PeriodType.incomeDriven,
     startDate: start,
     endDate: start.addMonths(1).addDays(-1),
-    holidayDataIncomplete: false,
+    holidayDataIncomplete: holidayDataIncomplete,
     deadlineIsHard: false,
     isDeleted: false,
     syncStatus: SyncStatus.values.first,
@@ -35,7 +41,6 @@ void main() {
     WidgetTester tester, {
     required List<BudgetPeriod> periods,
     required BudgetPeriod selected,
-    void Function(BudgetPeriod period)? onJump,
   }) async {
     await tester.pumpWidget(
       testApp(
@@ -47,9 +52,9 @@ void main() {
         ],
         home: Scaffold(
           body: const SizedBox.expand(key: ValueKey<String>('body')),
-          bottomNavigationBar: SafeArea(
+          bottomNavigationBar: const SafeArea(
             top: false,
-            child: PeriodSelector(onJump: onJump),
+            child: PeriodSelector(),
           ),
         ),
       ),
@@ -69,7 +74,6 @@ void main() {
         'current',
         const CalendarDate(2026, 9, 5),
       );
-      final List<String> jumps = <String>[];
       await pumpSelector(
         tester,
         periods: <BudgetPeriod>[
@@ -78,13 +82,16 @@ void main() {
           periodOf('next', const CalendarDate(2026, 10, 5)),
         ],
         selected: current,
-        onJump: (BudgetPeriod p) => jumps.add(p.id),
       );
 
       await tester.fling(find.byType(PeriodSelector), Offset(dx, 0), 1000);
       await tester.pumpAndSettle();
 
-      expect(jumps, <String>[expected]);
+      expect(
+        ProviderScope.containerOf(tester.element(find.byType(PeriodSelector)))
+            .read(selectedPeriodIdProvider),
+        expected,
+      );
     });
   }
 
@@ -99,6 +106,26 @@ void main() {
     );
 
     expect(find.text('September 5 – October 4'), findsOneWidget);
+  });
+
+  testWidgets('a tap explains that dates may still shift', (
+    WidgetTester tester,
+  ) async {
+    final BudgetPeriod period = periodOf(
+      'p1',
+      const CalendarDate(2026, 9, 5),
+      holidayDataIncomplete: true,
+    );
+    await pumpSelector(
+      tester,
+      periods: <BudgetPeriod>[period],
+      selected: period,
+    );
+
+    await tester.tap(find.byType(InfoButton));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('holidays aren’t loaded yet'), findsOneWidget);
   });
 
   testWidgets('as a bottom bar it stays short and leaves the body its room', (

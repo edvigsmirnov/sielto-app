@@ -14,11 +14,12 @@ import 'package:sielto/core/db/repositories/payment_repository.dart';
 import 'package:sielto/core/db/repositories/space_repository.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/domain/schedule/working_days.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/periods/holiday_service.dart';
 import 'package:sielto/features/periods/period_service.dart';
-import 'package:sielto/features/sync/activity.dart';
+import 'package:sielto/features/periods/released_pins.dart';
 
 /// Overridden at startup once the database is open.
 final Provider<AppDatabase> databaseProvider = Provider<AppDatabase>(
@@ -201,46 +202,85 @@ final StreamProvider<List<CustomNonWorkingDay>> customNonWorkingDaysProvider =
       (Ref ref) => ref.watch(repositoriesProvider).customDays.watchAll(),
     );
 
-/// Non-working days for income dates. Country: the Space's, else the default,
-/// else none.
+/// Whose public holidays count in the open Space.
+class HolidayPlaceController extends Notifier<HolidayPlace> {
+  @override
+  HolidayPlace build() {
+    final HolidayPlace? stored = ref.watch(
+      currentSpaceProvider.select((Space? s) => s?.holidayPlace),
+    );
+    if (stored != null) return stored;
+    return (
+      country: ref.watch(defaultCountryProvider),
+      region: ref.watch(holidayRegionProvider),
+    );
+  }
+
+  /// Kept in a cloud Space for all its members, else on this device.
+  Future<void> set(HolidayPlace place) async {
+    final Space? space = ref.read(currentSpaceProvider);
+    if (space != null && space.storageMode == StorageMode.cloud) {
+      await ref
+          .read(repositoriesProvider)
+          .spaces
+          .setHolidayPlace(space.id, place);
+      return;
+    }
+    await ref.read(defaultCountryProvider.notifier).set(place.country);
+    await ref.read(holidayRegionProvider.notifier).set(place.region);
+  }
+}
+
+final NotifierProvider<HolidayPlaceController, HolidayPlace>
+holidayPlaceProvider = NotifierProvider<HolidayPlaceController, HolidayPlace>(
+  HolidayPlaceController.new,
+);
+
+/// Working days for income dates, for every year periods reach. The user's own
+/// days stay on the device, so a cloud Space leaves them out: its members have
+/// to arrive at the same periods.
 final FutureProvider<ResolvedCalendar> resolvedCalendarProvider =
     FutureProvider<ResolvedCalendar>((Ref ref) {
       final CalendarDate today = ref.watch(spaceClockProvider).today();
-      // Every year periods can reach.
+      final CalendarDate horizon = today.addMonths(PeriodService.horizonMonths);
+      final CalendarDate? asked = ref.watch(periodReachProvider);
+      final int lastYear =
+          (asked != null && asked.isAfter(horizon) ? asked : horizon).year;
+      final StorageMode? storage = ref.watch(
+        currentSpaceProvider.select((Space? s) => s?.storageMode),
+      );
       return _resolveCalendar(ref, <int>{
-        for (
-          int y = today.year;
-          y <= today.addMonths(PeriodService.horizonMonths).year;
-          y++
-        )
-          y,
-      });
+        for (int y = today.year; y <= lastYear; y++) y,
+      }, withCustomDays: storage != StorageMode.cloud);
     });
 
-/// The calendar for one year, for browsing outside the materialisation years.
+/// The calendar for one year, for browsing outside the materialization years.
 /// Type inferred: `flutter_riverpod` does not export `FutureProviderFamily`.
 final calendarForYearProvider = FutureProvider.family<ResolvedCalendar, int>(
-  (Ref ref, int year) => _resolveCalendar(ref, <int>{year}),
+  (Ref ref, int year) =>
+      _resolveCalendar(ref, <int>{year}, withCustomDays: true),
 );
 
-Future<ResolvedCalendar> _resolveCalendar(Ref ref, Set<int> years) {
-  final Space? space = ref.watch(currentSpaceProvider);
-
+Future<ResolvedCalendar> _resolveCalendar(
+  Ref ref,
+  Set<int> years, {
+  required bool withCustomDays,
+}) {
   // Watched through the controllers, which notify on change.
-  final String? defaultCountry = ref.watch(defaultCountryProvider);
-  final String? region = ref.watch(holidayRegionProvider);
+  final HolidayPlace place = ref.watch(holidayPlaceProvider);
   final bool consented = ref.watch(holidayConsentProvider) ?? false;
   final bool offline = ref.watch(offlineModeProvider);
 
-  ref.watch(customNonWorkingDaysProvider);
+  if (withCustomDays) ref.watch(customNonWorkingDaysProvider);
 
   return ref
       .watch(holidayServiceProvider)
       .resolve(
-        countryCode: space?.countryCode ?? defaultCountry,
-        region: space?.countryCode == null ? region : null,
+        countryCode: place.country,
+        region: place.region,
         years: years,
         mayFetch: !offline && consented,
+        withCustomDays: withCustomDays,
       );
 }
 
@@ -290,19 +330,39 @@ final FutureProvider<PeriodService> periodServiceProvider =
       );
     });
 
+/// The calendar of the last recompute of each Space.
+final Provider<Map<String, WorkingDayCalendar>> _lastCalendarsProvider =
+    Provider<Map<String, WorkingDayCalendar>>(
+      (Ref ref) => <String, WorkingDayCalendar>{},
+    );
+
 /// Recomputes periods and future occurrences for the open Space.
 final FutureProvider<PeriodRefresh> periodRefreshProvider =
     FutureProvider<PeriodRefresh>((Ref ref) async {
       final Space? space = ref.watch(currentSpaceProvider);
       if (space == null) return const PeriodRefresh();
+      // The owner's choice becomes the one of all members.
+      if (space.storageMode == StorageMode.cloud &&
+          space.countryCode == null &&
+          space.ownerId == ref.read(userIdProvider)) {
+        await ref
+            .read(holidayPlaceProvider.notifier)
+            .set(ref.read(holidayPlaceProvider));
+      }
       final PeriodService service = await ref.watch(
         periodServiceProvider.future,
       );
-      return service.refresh(
+      final Map<String, WorkingDayCalendar> lastCalendars = ref.read(
+        _lastCalendarsProvider,
+      );
+      final PeriodRefresh result = await service.refresh(
         space,
         ref.watch(spaceClockProvider).today(),
         until: ref.watch(periodReachProvider),
+        calendarBefore: lastCalendars[space.id],
       );
+      lastCalendars[space.id] = service.calendar;
+      return result;
     });
 
 /// Live rows of the open Space. Loading after a switch: one stream per Space

@@ -138,7 +138,7 @@ void main() {
     },
   );
 
-  test('the anchor is counted once, not once per materialised month', () async {
+  test('the anchor is counted once, not once per materialized month', () async {
     await repos.payments.create(
       spaceId: space.id,
       title: 'Rent',
@@ -189,6 +189,14 @@ void main() {
       final PeriodLedger ledger = await ledgerOf(await currentPeriod());
       expect(ledger.anchorAmount, isNull);
       expect(ledger.isComputable, isFalse);
+    });
+
+    test('one of two salaries without an amount leaves the other', () async {
+      await addSalary();
+      await addSalary(amount: null);
+
+      final PeriodLedger ledger = await ledgerOf(await currentPeriod());
+      expect(ledger.anchorAmount, m('3224'));
     });
 
     test('the amount is asked for the anchor of this cycle', () async {

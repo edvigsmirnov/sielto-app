@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/dialogs.dart';
@@ -195,6 +199,65 @@ void main() {
     }
   });
 
+  group('a page over the first one', () {
+    Future<BuildContext> pushPage(WidgetTester tester) async {
+      await pumpHost(tester);
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute<void>(
+              builder: (BuildContext _) => const Scaffold(body: Text('page')),
+            ),
+          )
+          .ignore();
+      await tester.pumpAndSettle();
+      return tester.element(find.text('page'));
+    }
+
+    testWidgets('stays open when its amount window was closed during the '
+        'saving', (WidgetTester tester) async {
+      final BuildContext page = await pushPage(tester);
+      final Completer<void> saved = Completer<void>();
+      showAmountSheet(
+        page,
+        title: 'Balance',
+        body: 'What you have.',
+        money: MoneyFormat(locale: 'en', currencyCode: 'EUR'),
+        initial: Decimal.one,
+        onSave: (Decimal? _) => saved.future,
+      ).ignore();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('common.save'));
+      await tester.pump();
+      await tester.tapAt(const Offset(180, 10));
+      await tester.pump();
+
+      saved.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Balance'), findsNothing);
+      expect(find.text('page'), findsOne);
+    });
+
+    testWidgets('closes below an open question, which stays', (
+      WidgetTester tester,
+    ) async {
+      final BuildContext page = await pushPage(tester);
+      confirmDialog(
+        page,
+        title: 'Delete?',
+        body: 'Body',
+        confirmLabel: 'Confirm',
+      ).ignore();
+      await tester.pumpAndSettle();
+
+      closeOwnRoute(page);
+      await tester.pumpAndSettle();
+
+      expect(find.text('page', skipOffstage: false), findsNothing);
+      expect(find.text('Delete?'), findsOne);
+    });
+  });
+
   group('the message with Undo', () {
     Future<void> showUndo(WidgetTester tester, {VoidCallback? onUndo}) async {
       showUndoSnackbar(
@@ -212,6 +275,25 @@ void main() {
       await showUndo(tester);
       expect(find.text('Entry deleted'), findsNothing);
     });
+
+    for (final (bool animates, String name, Matcher ring)
+        in <(bool, String, Matcher)>[
+          (true, 'counts down in a ring', findsOne),
+          (false, 'shows no ring without animations', findsNothing),
+        ]) {
+      testWidgets(name, (WidgetTester tester) async {
+        await pumpHost(tester);
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(disableAnimations: !animates);
+        await tester.pump();
+        showUndoSnackbar(context, message: 'Entry deleted', onUndo: () {});
+        await tester.pump();
+        await tester.pump(undoWindow ~/ 4);
+
+        expect(find.text('Entry deleted'), findsOne);
+        expect(find.byType(CircularProgressIndicator), ring);
+      });
+    }
 
     testWidgets('stays with a screen reader until Undo is pressed', (
       WidgetTester tester,

@@ -1,6 +1,9 @@
-import 'package:flutter/services.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sielto/core/format/money_format.dart';
+import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/ui/amount_formatter.dart';
+import 'package:sielto/core/ui/form_fields.dart';
 
 void main() {
   /// Types [keys] one by one at the caret, from an empty field.
@@ -109,6 +112,17 @@ void main() {
     expect(value.text, '1.234,50');
   });
 
+  test('a pasted unit price is rounded to cents', () {
+    final TextEditingValue value = german.formatEditUpdate(
+      TextEditingValue.empty,
+      const TextEditingValue(
+        text: '0.125',
+        selection: TextSelection.collapsed(offset: 5),
+      ),
+    );
+    expect(value.text, '0,13');
+  });
+
   test('text set in code takes the locale grouping', () {
     expect(german.normalize('1234.50'), '1.234,50');
     expect(english.normalize('40'), '40');
@@ -132,4 +146,48 @@ void main() {
       expect(value.selection.baseOffset, 2);
     });
   }
+
+  group('an amount field', () {
+    Future<TextEditingController> pumpField(
+      WidgetTester tester, {
+      String text = '',
+    }) async {
+      final TextEditingController amount = TextEditingController(text: text);
+      addTearDown(amount.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SageTheme.light,
+          home: Scaffold(
+            body: MoneyField(
+              controller: amount,
+              money: MoneyFormat(locale: 'en', currencyCode: 'EUR'),
+            ),
+          ),
+        ),
+      );
+      return amount;
+    }
+
+    testWidgets('stops at 12 whole digits', (WidgetTester tester) async {
+      final TextEditingController amount = await pumpField(tester);
+      await tester.enterText(find.byType(TextField), '123 456 789 012,34');
+      expect(amount.text, '123,456,789,012.34');
+      await tester.enterText(find.byType(TextField), '1234567890123');
+      expect(amount.text, '123,456,789,012.34');
+    });
+
+    testWidgets('groups an amount set by the form like a typed one', (
+      WidgetTester tester,
+    ) async {
+      final TextEditingController amount = await pumpField(
+        tester,
+        text: '1234.5',
+      );
+      expect(amount.text, '1,234.5');
+
+      amount.text = '9876543';
+
+      expect(amount.text, '9,876,543');
+    });
+  });
 }

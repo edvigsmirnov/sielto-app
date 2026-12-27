@@ -83,7 +83,7 @@ void main() {
     });
   });
 
-  group('materialisation', () {
+  group('materialization', () {
     test('one anchor reaches 24 months ahead', () async {
       await anchorOn(26);
       await service.refresh(space, today);
@@ -93,6 +93,13 @@ void main() {
       expect(rows.first.startDate, d('2026-02-26'));
       expect(rows.first.endDate, d('2026-03-25'));
       expect(rows.last.startDate, d('2028-02-28'));
+    });
+
+    test('no request reaches further ahead than ten years', () async {
+      await anchorOn(26);
+      await service.refresh(space, today, until: d('2050-01-01'));
+
+      expect((await periods()).last.startDate, d('2036-02-26'));
     });
 
     test('boundaries abut without gaps or overlaps', () async {
@@ -150,7 +157,7 @@ void main() {
 
   group('future incomes', () {
     test(
-      'each rule materialises its occurrences up to the last boundary',
+      'each rule materializes its occurrences up to the last boundary',
       () async {
         // Occurrences stop at the last period.
         await anchorOn(26);
@@ -191,7 +198,7 @@ void main() {
       expect(
         rows.every((Income i) => !i.expectedDate.isBefore(today)),
         isTrue,
-        reason: 'materialised ${rows.map((Income i) => i.expectedDate)}',
+        reason: 'materialized ${rows.map((Income i) => i.expectedDate)}',
       );
     });
 
@@ -235,12 +242,12 @@ void main() {
       final int first = (await repos.incomes.inSpace(space.id)).length;
 
       final PeriodRefresh again = await service.refresh(space, today);
-      expect(again.incomesMaterialised, 0);
+      expect(again.incomesMaterialized, 0);
       expect(await repos.incomes.inSpace(space.id), hasLength(first));
     });
 
     test('a deleted occurrence stays deleted', () async {
-      // Deleted rows count as materialised.
+      // Deleted rows count as materialized.
       await anchorOn(26);
       await service.refresh(space, today);
       final List<Income> rows = await repos.incomes.inSpace(space.id);
@@ -270,7 +277,7 @@ void main() {
       expect(after.amount, m('3500'));
     });
 
-    test('a floating salary materialises with no amount', () async {
+    test('a floating salary materializes with no amount', () async {
       // Unknown, not zero.
       await anchorOn(26, amount: null);
       await service.refresh(space, today);
@@ -280,7 +287,7 @@ void main() {
       expect(rows.every((Income i) => i.amount == null), isTrue);
     });
 
-    test('non-anchor rules materialise too', () async {
+    test('non-anchor rules materialize too', () async {
       await anchorOn(26);
       await repos.incomeRules.create(
         spaceId: space.id,
@@ -329,11 +336,14 @@ void main() {
         timezone: 'UTC',
         currencyCode: 'EUR',
       );
-      await repos.periods.ensureContinuous(
+      final BudgetPeriod period = await repos.periods.ensureContinuous(
         spaceId: budget.id,
         startDate: today,
-        deadlineDate: d('2026-05-31'),
-        deadlineIsHard: true,
+      );
+      await repos.periods.setDeadline(
+        period.id,
+        date: d('2026-05-31'),
+        isHard: true,
       );
       await repos.incomeRules.create(
         spaceId: budget.id,
@@ -417,6 +427,111 @@ void main() {
         for (final Income i in await live()) i.expectedDate,
       ], original);
     });
+
+    test(
+      'dates past the planned time move along and keep their months',
+      () async {
+        final IncomeRecurrenceRule rule = await anchorOn(5);
+        await service.refresh(space, today, until: d('2030-03-10'));
+        List<String> monthsOf(List<Income> rows) => <String>[
+          for (final Income i in rows) i.expectedDate.toIso().substring(0, 7),
+        ];
+        final List<String> months = monthsOf(await live());
+        expect(months.last.compareTo('2030-01'), greaterThanOrEqualTo(0));
+
+        await service.editRegularIncome(
+          space,
+          rule,
+          title: rule.title,
+          amount: rule.amount,
+          schedule: const FixedDateSchedule(8),
+          isRescheduled: true,
+          today: today,
+        );
+
+        final List<Income> after = await live();
+        expect(monthsOf(after), months);
+        expect(after.first.expectedDate, d('2026-04-08'));
+      },
+    );
+
+    for (final (String name, int from, String date, int to, String moved)
+        in <(String, int, String, int, String)>[
+          (
+            'an income expected before it was entered',
+            3,
+            '2026-03-03',
+            30,
+            '2026-03-30',
+          ),
+          (
+            'an income whose new day lies before the running period',
+            20,
+            '2026-02-20',
+            10,
+            '2026-02-16',
+          ),
+        ]) {
+      test('moves $name', () async {
+        await anchorOn(15);
+        await service.refresh(space, today);
+        final IncomeRecurrenceRule rule = await repos.incomeRules.create(
+          spaceId: space.id,
+          title: 'Bonus',
+          schedule: FixedDateSchedule(from),
+          amount: m('100'),
+          isAnchor: false,
+        );
+        final CalendarDate expected = d(date);
+        final Income income = await repos.incomes.create(
+          id: incomeSlotId(rule.id, expected.year, expected.month),
+          spaceId: space.id,
+          title: rule.title,
+          expectedDate: expected,
+          amount: rule.amount,
+          recurrenceRuleId: rule.id,
+        );
+
+        await service.editRegularIncome(
+          space,
+          rule,
+          title: rule.title,
+          amount: rule.amount,
+          schedule: FixedDateSchedule(to),
+          isRescheduled: true,
+          today: today,
+        );
+
+        expect((await repos.incomes.byId(income.id))?.expectedDate, d(moved));
+      });
+    }
+  });
+
+  test('a new name reaches the dates that were not renamed by hand', () async {
+    final IncomeRecurrenceRule rule = await anchorOn(26);
+    await service.refresh(space, today);
+    final List<Income> before = await repos.incomes.inSpace(space.id);
+    await repos.incomes.update(
+      before[1].id,
+      title: const Value<String>('With a bonus'),
+    );
+
+    await service.editRegularIncome(
+      space,
+      rule,
+      title: 'Pension',
+      amount: rule.amount,
+      schedule: const FixedDateSchedule(26),
+      isRescheduled: false,
+      today: today,
+    );
+
+    expect(
+      (await repos.incomes.inSpace(space.id))
+          .take(3)
+          .map((Income i) => i.title),
+      <String>['Pension', 'With a bonus', 'Pension'],
+    );
   });
 
   group('closed periods are history', () {
@@ -546,6 +661,82 @@ void main() {
         '2026-03-20..2026-04-05',
       ]);
       expect((await repos.payments.byId(food.id))!.budgetPeriodId, running);
+    });
+  });
+
+  group('salaries that were deleted leave no hole and no overlap', () {
+    Future<void> delete(IncomeRecurrenceRule rule, CalendarDate day) async {
+      await repos.incomeRules.deleteRule(
+        rule.id,
+        mode: space.budgetMode,
+        today: day,
+      );
+      await service.refresh(space, day);
+    }
+
+    Future<void> expectWhole(CalendarDate day) async {
+      final List<BudgetPeriod> all = await periods();
+      for (int i = 1; i < all.length; i++) {
+        expect(all[i].startDate, all[i - 1].endDate!.addDays(1));
+      }
+      expect(all.first.startDate.isAfter(day), isFalse);
+    }
+
+    test('when the one left moves to a later day', () async {
+      final CalendarDate day = d('2026-04-23');
+      final IncomeRecurrenceRule first = await anchorOn(16);
+      await service.refresh(space, d('2026-03-20'));
+      final IncomeRecurrenceRule second = await repos.incomeRules.create(
+        spaceId: space.id,
+        title: 'Second',
+        schedule: const BoundaryDaysSchedule(BoundaryAnchor.start, 1),
+        amount: m('1000'),
+        isAnchor: true,
+      );
+      await service.refresh(space, d('2026-03-20'));
+      await service.refresh(space, day);
+      await delete(first, day);
+
+      await service.editRegularIncome(
+        space,
+        second,
+        title: second.title,
+        amount: second.amount,
+        schedule: const FixedDateSchedule(24),
+        isRescheduled: true,
+        today: day,
+      );
+
+      await expectWhole(day);
+    });
+
+    test('when one of them had come early', () async {
+      final CalendarDate day = d('2026-07-13');
+      await anchorOn(21);
+      await service.refresh(space, day);
+      final IncomeRecurrenceRule early = await repos.incomeRules.create(
+        spaceId: space.id,
+        title: 'Early',
+        schedule: const WeekdayRuleSchedule(
+          WeekdayOrdinal.third,
+          Weekday.saturday,
+        ),
+        amount: m('1000'),
+        isAnchor: true,
+      );
+      await service.refresh(space, day);
+      final IncomeRecurrenceRule other = await anchorOn(9, title: 'Other');
+      await service.refresh(space, day);
+      final Income received = (await repos.incomes.occurrencesWithDeleted(
+        early.id,
+      )).firstWhere((Income i) => i.expectedDate.month == 7);
+      await repos.incomes.markReceived(received.id, actualDate: day);
+      await service.refresh(space, day);
+
+      await delete(other, day);
+      await expectWhole(day);
+      await delete(early, day);
+      await expectWhole(day);
     });
   });
 
@@ -906,7 +1097,31 @@ void main() {
       );
     });
 
-    test('an unconfirmed receipt moves nothing', () async {
+    test('two early receipts give the same periods at every refresh', () async {
+      await anchorOn(30);
+      await service.refresh(space, today);
+      final List<Income> salaries = await repos.incomes.inSpace(space.id);
+      for (final Income salary in salaries.take(2)) {
+        await repos.incomes.markReceived(salary.id, actualDate: today);
+      }
+
+      await service.refresh(space, today);
+      final List<CalendarDate> starts = <CalendarDate>[
+        for (final BudgetPeriod p in await periods()) p.startDate,
+      ];
+      for (int i = 0; i < 2; i++) {
+        final PeriodRefresh again = await service.refresh(space, today);
+        expect(again.isEmpty, isTrue, reason: 'refresh $i');
+      }
+
+      expect(starts.take(3), <CalendarDate>[
+        d('2026-02-27'),
+        d('2026-03-10'),
+        d('2026-03-11'),
+      ]);
+    });
+
+    test('a receipt without a date moves nothing', () async {
       await anchorOn(15);
       await service.refresh(space, today);
       final CalendarDate before = (await periodAt(1)).startDate;
@@ -917,6 +1132,85 @@ void main() {
       await service.refresh(space, today);
 
       expect((await periodAt(1)).startDate, before);
+    });
+  });
+
+  group('a day off added on a payday', () {
+    // 6 April 2026 is a Monday; 5 April falls on the Sunday before it.
+    PeriodService withDayOff() => PeriodService(
+      repos: repos,
+      calendar: WorkingDayCalendar(
+        customNonWorkingDays: <CalendarDate>{d('2026-04-06')},
+      ),
+    );
+
+    Future<Income> aprilOf(IncomeRecurrenceRule rule) async =>
+        (await repos.incomes.byId(incomeSlotId(rule.id, 2026, 4)))!;
+
+    Future<void> refreshWithDayOff() =>
+        withDayOff().refresh(space, today, calendarBefore: service.calendar);
+
+    test('moves the salary together with its period', () async {
+      final IncomeRecurrenceRule rule = await anchorOn(5);
+      await service.refresh(space, today);
+      final BudgetPeriod april = (await periods())[1];
+      expect(april.startDate, d('2026-04-06'));
+
+      await refreshWithDayOff();
+
+      final Income salary = await aprilOf(rule);
+      expect(
+        (await repos.periods.anyById(april.id))!.startDate,
+        d('2026-04-07'),
+      );
+      expect(salary.expectedDate, d('2026-04-07'));
+      expect(salary.budgetPeriodId, april.id);
+    });
+
+    test('moves it without the earlier calendar, as after a restart', () async {
+      final IncomeRecurrenceRule rule = await anchorOn(5);
+      await service.refresh(space, today);
+      await withDayOff().refresh(space, today);
+      expect((await aprilOf(rule)).expectedDate, d('2026-04-07'));
+    });
+
+    test('moves a salary whose amount changed', () async {
+      final IncomeRecurrenceRule rule = await anchorOn(5);
+      await service.refresh(space, today);
+      await repos.incomes.updateFutureAmounts(rule.id, m('3500'), from: today);
+      await refreshWithDayOff();
+      final Income salary = await aprilOf(rule);
+      expect(
+        (salary.expectedDate, salary.amount),
+        (d('2026-04-07'), m('3500')),
+      );
+    });
+
+    test('keeps a date moved by hand', () async {
+      final IncomeRecurrenceRule rule = await anchorOn(5);
+      await service.refresh(space, today);
+      await repos.incomes.update(
+        (await aprilOf(rule)).id,
+        expectedDate: Value<CalendarDate>(d('2026-04-03')),
+      );
+      await refreshWithDayOff();
+      expect((await aprilOf(rule)).expectedDate, d('2026-04-03'));
+    });
+
+    test('keeps a received salary', () async {
+      final IncomeRecurrenceRule rule = await anchorOn(5);
+      await service.refresh(space, today);
+      await repos.incomes.markReceived((await aprilOf(rule)).id);
+      await refreshWithDayOff();
+      expect((await aprilOf(rule)).expectedDate, d('2026-04-06'));
+    });
+
+    test('brings the salary back when it is removed again', () async {
+      final IncomeRecurrenceRule rule = await anchorOn(5);
+      await service.refresh(space, today);
+      await refreshWithDayOff();
+      await service.refresh(space, today);
+      expect((await aprilOf(rule)).expectedDate, d('2026-04-06'));
     });
   });
 
@@ -948,7 +1242,7 @@ void main() {
       );
 
       final List<Income> rows =
-          (await repos.incomes.occurrencesOf(rule.id))
+          (await repos.incomes.occurrencesWithDeleted(rule.id))
               .where((Income i) => !i.expectedDate.isAfter(today))
               .toList()
             ..sort(
@@ -987,9 +1281,65 @@ void main() {
         today: today,
         currentReceived: true,
       );
-      final Income current = (await repos.incomes.occurrencesOf(rule.id))
-          .firstWhere((Income i) => i.expectedDate == d('2026-03-05'));
+      final Income current = (await repos.incomes.occurrencesWithDeleted(
+        rule.id,
+      )).firstWhere((Income i) => i.expectedDate == d('2026-03-05'));
       expect(current.isPaid, isTrue);
+    });
+
+    test('leaves a deleted date deleted and not received', () async {
+      final IncomeRecurrenceRule rule = await anchorOn(5);
+      Future<void> backfill({required bool currentReceived}) =>
+          service.backfill(
+            space,
+            rule,
+            from: d('2026-03-05'),
+            today: today,
+            currentReceived: currentReceived,
+          );
+      Future<Income> current() async =>
+          (await repos.incomes.occurrencesWithDeleted(rule.id))
+              .singleWhere((Income i) => i.expectedDate == d('2026-03-05'));
+      await backfill(currentReceived: false);
+      await repos.incomes.softDelete((await current()).id);
+
+      await backfill(currentReceived: true);
+
+      final Income after = await current();
+      expect((after.isDeleted, after.isPaid), (true, false));
+    });
+
+    test('of a second income leaves out periods already closed', () async {
+      final IncomeRecurrenceRule salary = await anchorOn(5);
+      await service.backfill(
+        space,
+        salary,
+        from: d('2026-01-01'),
+        today: today,
+        currentReceived: true,
+      );
+      final IncomeRecurrenceRule rent = await repos.incomeRules.create(
+        spaceId: space.id,
+        title: 'Rent from tenants',
+        schedule: FixedDateSchedule(20),
+        amount: m('400'),
+      );
+
+      await service.backfill(
+        space,
+        rent,
+        from: d('2026-01-01'),
+        today: today,
+        currentReceived: true,
+      );
+
+      final List<Income> past = <Income>[
+        for (final Income i in await repos.incomes.occurrencesOf(rent.id))
+          if (!i.expectedDate.isAfter(today)) i,
+      ];
+      expect(past.map((Income i) => i.expectedDate), <CalendarDate>[
+        d('2026-02-20'),
+      ]);
     });
   });
 }

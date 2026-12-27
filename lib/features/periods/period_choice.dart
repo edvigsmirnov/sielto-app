@@ -16,8 +16,6 @@ class PeriodPair {
 
   final BudgetPeriod? next;
 
-  bool get isEmpty => current == null && next == null;
-
   BudgetPeriod? forChoice(PeriodChoice choice) => switch (choice) {
     PeriodChoice.byDate || PeriodChoice.current => current,
     PeriodChoice.next => next,

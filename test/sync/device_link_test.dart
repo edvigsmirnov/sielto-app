@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/space_repository.dart';
@@ -34,6 +38,41 @@ void main() {
       DeviceLink.open(sealed, await DeviceLink.newKeyPair()),
       throwsA(isA<SecretBoxAuthenticationError>()),
     );
+  });
+
+  test('a refused device is sent no Recovery Key', () async {
+    final List<Object?> bodies = <Object?>[];
+    final SupabaseClient client = SupabaseClient(
+      'https://example.invalid',
+      'key',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      httpClient: MockClient((http.Request request) async {
+        bodies.add(jsonDecode(request.body));
+        return http.Response(
+          'true',
+          200,
+          headers: <String, String>{'content-type': 'application/json'},
+          request: request,
+        );
+      }),
+    );
+    addTearDown(client.dispose);
+    final SimpleKeyPair pair = await DeviceLink.newKeyPair();
+
+    await DeviceLink.answer(
+      client,
+      (
+        id: 'link',
+        publicKey: await DeviceLink.publicKeyOf(pair),
+        name: 'Tablet',
+      ),
+      allow: false,
+      recoveryKey: 'RK-1234',
+    );
+
+    expect(bodies, <Map<String, Object?>>[
+      <String, Object?>{'p_link': 'link', 'p_allow': false, 'p_payload': null},
+    ]);
   });
 
   test('a new device joins with a code, receives the Recovery Key and can be unlinked', () async {

@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/character_limit.dart';
 import 'package:sielto/core/ui/layout.dart';
@@ -164,6 +165,19 @@ class DiscardGuard extends StatelessWidget {
   );
 }
 
+/// Closes the page or sheet that [context] stands in, even below an open
+/// dialog. Does nothing when it is already closing.
+void closeOwnRoute(BuildContext context, [Object? result]) {
+  final ModalRoute<Object?>? route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return;
+  final NavigatorState navigator = Navigator.of(context);
+  if (route.isCurrent) {
+    navigator.pop(result);
+  } else {
+    navigator.removeRoute(route, result);
+  }
+}
+
 enum MandatoryChange { move, unpay, delete }
 
 /// Confirmation before a mandatory payment is moved, unpaid or deleted.
@@ -187,10 +201,26 @@ extension Say on ScaffoldMessengerState {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
+/// Runs [save]. When it fails, says so and returns false.
+Future<bool> saveOrSay(
+  BuildContext context,
+  Future<void> Function() save,
+) async {
+  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  try {
+    await save();
+    return true;
+  } on Exception catch (e) {
+    logFailure('save', e);
+    messenger.say(tr('common.saveFailed'));
+    return false;
+  }
+}
+
 const Duration undoWindow = Duration(seconds: 5);
 
-/// Shown after a soft delete; the action restores the row. Stays until closed
-/// while a screen reader is on.
+/// Shown after a deletion; the action takes it back. Stays until closed while
+/// a screen reader is on.
 void showUndoSnackbar(
   BuildContext context, {
   required String message,
@@ -230,7 +260,7 @@ void showUndoSnackbar(
 }
 
 /// Undo button, with a ring that empties over [undoWindow] when
-/// [showsCountdown].
+/// [showsCountdown] and animations are on.
 class _UndoButton extends StatefulWidget {
   const _UndoButton({required this.showsCountdown, required this.onUndo});
 
@@ -259,13 +289,15 @@ class _UndoButtonState extends State<_UndoButton>
     final Color ink =
         Theme.of(context).snackBarTheme.actionTextColor ??
         context.sage.accentStrong;
+    final bool showsRing =
+        widget.showsCountdown && !MediaQuery.disableAnimationsOf(context);
     return TextButton(
       onPressed: widget.onUndo,
       style: TextButton.styleFrom(foregroundColor: ink),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (widget.showsCountdown) ...<Widget>[
+          if (showsRing) ...<Widget>[
             SizedBox(
               width: 16,
               height: 16,
@@ -358,7 +390,7 @@ class ChoiceGrid extends StatelessWidget {
 }
 
 /// Typed text, trimmed; null when cancelled. Without [allowEmpty] the
-/// confirming button waits for some text.
+/// confirming button waits for some text. [digitsOnly] refuses other characters.
 Future<String?> textDialog(
   BuildContext context, {
   required String title,
@@ -369,6 +401,7 @@ Future<String?> textDialog(
   int? maxLength,
   int maxLines = 1,
   bool allowEmpty = true,
+  bool digitsOnly = false,
   TextInputType? keyboardType,
   TextCapitalization capitalization = TextCapitalization.words,
 }) => showDialog<String>(
@@ -382,6 +415,7 @@ Future<String?> textDialog(
       autofocus: true,
       maxLength: maxLength,
       inputFormatters: <TextInputFormatter>[
+        if (digitsOnly) FilteringTextInputFormatter.digitsOnly,
         if (maxLength != null) CharacterLimit(maxLength),
       ],
       buildCounter: characterCounter(controller),

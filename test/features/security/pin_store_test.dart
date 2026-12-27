@@ -44,4 +44,18 @@ void main() {
     await store.clear();
     expect(await store.isSet(), isFalse);
   });
+
+  test('a clock set back does not make the wait longer', () async {
+    const PinStore store = PinStore();
+    final DateTime ahead = DateTime.utc(2027);
+    final DateTime now = DateTime.utc(2026, 9, 30, 12);
+    await store.set('1234');
+    for (int i = 0; i < 3; i++) {
+      await store.check('0000', ahead);
+    }
+
+    final DateTime until = now.add(const Duration(seconds: 5));
+    expect(await store.check('1234', now), until);
+    expect(await store.check('1234', until), isNull);
+  });
 }

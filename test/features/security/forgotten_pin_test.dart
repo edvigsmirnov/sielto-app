@@ -10,8 +10,8 @@ import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/features/security/app_lock.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/security/pin_store.dart';
-import 'package:sielto/features/security/recovery_key.dart';
 
 import '../../support/test_app.dart';
 

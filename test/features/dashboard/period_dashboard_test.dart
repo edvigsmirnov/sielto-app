@@ -15,7 +15,7 @@ import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/dashboard_page.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
 import 'package:sielto/features/dashboard/period_selector.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
 import '../../support/test_app.dart';

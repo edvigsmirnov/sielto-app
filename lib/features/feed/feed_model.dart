@@ -96,6 +96,9 @@ class FeedRecord {
 
   bool get isMandatory => expenseType == ExpenseType.mandatory;
 
+  /// Only an income can; it cannot be marked as received then.
+  bool get lacksAmount => amount == null;
+
   /// Incomes, then mandatory, then variable.
   int get groupRank => isIncome ? 0 : (isMandatory ? 1 : 2);
 

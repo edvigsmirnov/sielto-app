@@ -3,23 +3,29 @@ import 'dart:typed_data';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:sielto/core/backup/backup_service.dart';
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
+import 'package:sielto/core/ui/setup_scaffold.dart';
 import 'package:sielto/features/backup/backup_page.dart';
-import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
 import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/settings/error_log_page.dart';
 
 /// Shown when the database exists but its key is lost or cannot be read.
-class DecryptionFailurePage extends StatelessWidget {
+class DecryptionFailurePage extends StatefulWidget {
   const DecryptionFailurePage({
     required this.onRetry,
     required this.canRecover,
     required this.onRecover,
     required this.onRestore,
     required this.onStartOver,
+    this.damaged = false,
     super.key,
   });
+
+  /// The data itself is damaged, so no key opens it.
+  final bool damaged;
 
   /// Null when the key is lost, so another try cannot help.
   final Future<void> Function()? onRetry;
@@ -36,9 +42,34 @@ class DecryptionFailurePage extends StatelessWidget {
   onRestore;
   final Future<void> Function() onStartOver;
 
-  Future<void> _restore(BuildContext context) async {
+  @override
+  State<DecryptionFailurePage> createState() => _DecryptionFailurePageState();
+}
+
+class _DecryptionFailurePageState extends State<DecryptionFailurePage> {
+  bool _busy = false;
+
+  Future<void> _whileBusy(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _retry() async {
+    try {
+      await widget.onRetry!();
+    } on Exception catch (e) {
+      logFailure('open the database again', e);
+      if (mounted) ScaffoldMessenger.of(context).say(tr('common.loadFailed'));
+    }
+  }
+
+  Future<void> _restore() async {
     final Uint8List? bytes = await pickBackup(context);
-    if (bytes == null || !context.mounted) return;
+    if (bytes == null || !mounted) return;
     await pushPage<void>(
       context,
       fullWindow: true,
@@ -47,7 +78,7 @@ class DecryptionFailurePage extends StatelessWidget {
         bytes: bytes,
         conflictsOf: (_) async => <String, List<RestoreChoice>>{},
         onRestore: (BackupContents backup, String recoveryKey, _) =>
-            onRestore!(backup, recoveryKey),
+            widget.onRestore!(backup, recoveryKey),
       ),
     );
   }
@@ -70,18 +101,33 @@ class DecryptionFailurePage extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
         Text(
-          tr(onRetry == null ? 'decryption.body' : 'decryption.readFailed'),
+          tr(
+            widget.damaged
+                ? 'decryption.damaged'
+                : widget.onRetry == null
+                ? 'decryption.body'
+                : 'decryption.readFailed',
+          ),
           style: text.bodyMedium?.copyWith(color: c.inkSecondary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: SageSpace.md),
-        if (onRetry != null)
-          FilledButton(onPressed: onRetry, child: Text(tr('devices.tryAgain'))),
-
-        if (canRecover)
+        if (widget.onRetry != null)
           FilledButton(
-            onPressed: () =>
-                showRecoveryKeyPrompt(context, onSubmit: onRecover),
+            onPressed: _busy ? null : () => _whileBusy(_retry),
+            child: Text(tr(_busy ? 'recovery.working' : 'devices.tryAgain')),
+          ),
+
+        if (widget.damaged)
+          const SizedBox.shrink()
+        else if (widget.canRecover)
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => showRecoveryKeyPrompt(
+                    context,
+                    onSubmit: widget.onRecover,
+                  ),
             child: Text('decryption.enterRecoveryKey'.tr()),
           )
         else
@@ -89,18 +135,23 @@ class DecryptionFailurePage extends StatelessWidget {
             label: 'decryption.enterRecoveryKey'.tr(),
             reason: 'decryption.noRecoveryKey'.tr(),
           ),
-        if (onRestore != null)
+        if (widget.onRestore != null)
           FilledButton.tonal(
-            onPressed: () => _restore(context),
+            onPressed: _busy ? null : _restore,
             child: Text('decryption.restoreFromBackup'.tr()),
           ),
 
         const SizedBox(height: SageSpace.sm),
         OutlinedButton(
-          onPressed: () => confirmStartOver(context, onStartOver),
+          onPressed: _busy
+              ? null
+              : () => _whileBusy(
+                  () => confirmStartOver(context, widget.onStartOver),
+                ),
           style: OutlinedButton.styleFrom(foregroundColor: c.danger),
           child: Text('decryption.startOver'.tr()),
         ),
+        const ErrorLogButton(),
       ],
     );
 
@@ -110,7 +161,8 @@ class DecryptionFailurePage extends StatelessWidget {
   }
 }
 
-/// Asks before [onStartOver] deletes the unreadable data.
+/// Asks before [onStartOver] deletes the unreadable data, and says when it
+/// failed.
 Future<void> confirmStartOver(
   BuildContext context,
   Future<void> Function() onStartOver,
@@ -122,7 +174,13 @@ Future<void> confirmStartOver(
     confirmLabel: tr('decryption.confirmAction'),
     isDestructive: true,
   )) {
-    await onStartOver();
+    try {
+      await onStartOver();
+    } on Exception catch (e) {
+      logFailure('start over', e);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).say(tr('decryption.startOverFailed'));
+    }
   }
 }
 

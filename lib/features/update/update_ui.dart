@@ -9,6 +9,7 @@ import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/links.dart';
 import 'package:sielto/core/ui/plain_markdown.dart';
 import 'package:sielto/core/ui/plate.dart';
+import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/core/update/update_service.dart';
 import 'package:sielto/features/update/update_controller.dart';
 
@@ -79,16 +80,19 @@ class UpdateSection extends ConsumerWidget {
                 ? Icons.check_circle_outline
                 : Icons.system_update_outlined,
           ),
-          title: Text(status),
-          subtitle: offline ? Text(tr('update.offline')) : null,
-          trailing: available == null
-              ? TextButton(
-                  onPressed: offline || update.checking
-                      ? null
-                      : controller.check,
-                  child: Text(tr('update.checkNow')),
+          title: available == null
+              ? TextWithButton(
+                  text: status,
+                  button: TextButton(
+                    onPressed: offline || update.checking
+                        ? null
+                        : controller.check,
+                    child: Text(tr('update.checkNow')),
+                  ),
                 )
-              : const Icon(Icons.chevron_right),
+              : Text(status),
+          subtitle: offline ? Text(tr('update.offline')) : null,
+          trailing: available == null ? null : const Icon(Icons.chevron_right),
           onTap: available == null
               ? null
               : () => pushPage<void>(context, WhatsNewPage(release: available)),

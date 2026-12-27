@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sielto/core/ui/dialogs.dart';
@@ -74,6 +76,8 @@ class DetailHost extends StatefulWidget {
         if (guard.isDirty()) found.add(e);
         return;
       }
+      // The pages of a navigator inside stay open with it.
+      if (e.widget is Navigator) return;
       e.visitChildElements(visit);
     }
 
@@ -126,21 +130,36 @@ class _DetailHostState extends State<DetailHost> {
           const SingleActivator(LogicalKeyboardKey.escape): () =>
               _navigator.currentState?.maybePop(),
         },
-        child: Navigator(
-          key: _navigator,
-          observers: <NavigatorObserver>[_observer, ...widget.observers],
-          onGenerateRoute: (RouteSettings _) => PageRouteBuilder<void>(
-            pageBuilder: (
-              BuildContext _,
-              Animation<double> _,
-              Animation<double> _,
-            ) => widget.root ?? const SizedBox.shrink(),
+        child: SemanticColumn(
+          child: Navigator(
+            key: _navigator,
+            observers: <NavigatorObserver>[_observer, ...widget.observers],
+            onGenerateRoute: (RouteSettings _) => PageRouteBuilder<void>(
+              pageBuilder: (
+                BuildContext _,
+                Animation<double> _,
+                Animation<double> _,
+              ) => widget.root ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),
       open: _shown,
     ),
   );
+}
+
+/// Goes around a navigator that shares the window with other columns. A route
+/// hides everything drawn before it from screen readers, up to the nearest
+/// semantics container.
+class SemanticColumn extends StatelessWidget {
+  const SemanticColumn({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, child: child);
 }
 
 /// A panel of [width] beside [child] that slides in while [open], on the
@@ -258,7 +277,7 @@ class ColumnRoutes extends NavigatorObserver with ChangeNotifier {
       _remember(previousRoute);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _other?._close(_titleOf(route));
+      _closeTwin(route);
       if (previousRoute != null) onOpened?.call();
     });
   }
@@ -272,15 +291,30 @@ class ColumnRoutes extends NavigatorObserver with ChangeNotifier {
     value._other = this;
   }
 
-  void _close(String? title) {
-    final List<Route<dynamic>> open = stack
+  /// Closes the page of the other column with the title of [route]. A form
+  /// with unsaved edits asks first; [route] goes again when the user keeps it.
+  Future<void> _closeTwin(Route<dynamic> route) async {
+    final ColumnRoutes? other = _other;
+    final NavigatorState? column = other?.navigator;
+    final String? title = _titleOf(route);
+    if (other == null || column == null || title == null) return;
+    final List<Route<dynamic>> open = other.stack
         .where((Route<dynamic> r) => r.isActive)
         .toList();
     final int at = open.indexWhere(
       (Route<dynamic> r) => !r.isFirst && _titleOf(r) == title,
     );
-    if (title == null || at <= 0) return;
-    navigator?.popUntil((Route<dynamic> r) => r == open[at - 1]);
+    if (at <= 0) return;
+    final List<Element> unsaved = DetailHost._unsavedForms(column)
+        .where((Element form) => open.indexOf(ModalRoute.of(form)!) >= at)
+        .toList();
+    if (!await DetailHost._mayDiscard(unsaved)) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+      return;
+    }
+    if (column.mounted && open[at].isActive) {
+      column.popUntil((Route<dynamic> r) => r == open[at - 1]);
+    }
   }
 
   @override
@@ -337,7 +371,10 @@ Widget? columnBack(BuildContext context) {
     alignment: AlignmentDirectional.centerStart,
     child: TextButton.icon(
       onPressed: () => Navigator.of(context).maybePop(),
-      icon: const Icon(Icons.chevron_left),
+      icon: Icon(
+        Icons.chevron_left,
+        semanticLabel: MaterialLocalizations.of(context).backButtonTooltip,
+      ),
       label: Text(label, overflow: TextOverflow.ellipsis),
     ),
   );
@@ -381,6 +418,7 @@ String? _titleOf(Route<dynamic> route) {
 String? _textOf(Widget? w) => switch (w) {
   final Text t => t.data,
   final Semantics s => _textOf(s.child),
+  final FittedBox f => _textOf(f.child),
   _ => null,
 };
 
@@ -397,7 +435,8 @@ Future<T?> pushPage<T>(
 );
 
 /// The app bar for pushed pages. In a column the back button gets its own
-/// row and the title sits centred under it.
+/// row and the title sits centred under it. A title too long for its row gets
+/// smaller.
 PreferredSizeWidget sageAppBar(
   BuildContext context, {
   Widget? title,
@@ -407,9 +446,12 @@ PreferredSizeWidget sageAppBar(
   PreferredSizeWidget? bottom,
 }) {
   final Widget? back = columnBack(context);
+  final Widget? fittedTitle = title == null
+      ? null
+      : FittedBox(fit: BoxFit.scaleDown, child: title);
   if (back == null) {
     return AppBar(
-      title: title,
+      title: fittedTitle,
       // Desktop titles are centred.
       centerTitle: isWide(context) ? true : null,
       actions: actions,
@@ -418,7 +460,8 @@ PreferredSizeWidget sageAppBar(
       bottom: bottom,
     );
   }
-  const double titleRow = 44;
+  // High enough up to a text size of 1.5.
+  final double titleRow = 44 * math.max(1, textGrowth(context) / 1.5);
   return AppBar(
     automaticallyImplyLeading: false,
     backgroundColor: backgroundColor,
@@ -440,11 +483,9 @@ PreferredSizeWidget sageAppBar(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: DefaultTextStyle.merge(
                   style: Theme.of(context).textTheme.titleLarge,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   child: Semantics(
                     header: true,
-                    child: _PageTitle(child: title ?? const SizedBox()),
+                    child: _PageTitle(child: fittedTitle ?? const SizedBox()),
                   ),
                 ),
               ),

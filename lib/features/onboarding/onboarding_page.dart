@@ -9,16 +9,17 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/character_limit.dart';
 import 'package:sielto/core/ui/choice_field.dart';
 import 'package:sielto/core/ui/detail_host.dart';
+import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/leaf_scatter.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
+import 'package:sielto/core/ui/setup_scaffold.dart';
 import 'package:sielto/features/backup/backup_page.dart';
-import 'package:sielto/features/backup/drive.dart';
 import 'package:sielto/features/devices/join_page.dart';
-import 'package:sielto/features/onboarding/onboarding_scaffold.dart';
 import 'package:sielto/features/onboarding/welcome_page.dart';
 import 'package:sielto/features/security/app_lock.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/spaces/space_form_page.dart';
@@ -84,6 +85,13 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     if (page == _page) _go(page + 1);
   }
 
+  /// To the step before, and from the first one to the welcome screen.
+  void _back() {
+    if (_page > 0) return _go(_page - 1);
+    _left();
+    setState(() => _started = false);
+  }
+
   /// Narrow, steps slide sideways; wide, the card changes in place.
   Widget _transition(Widget child, Animation<double> animation) {
     if (isWide(context)) {
@@ -112,8 +120,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         key: _welcome,
         child: WelcomePage(
           onStart: _start,
-          onJoin: () =>
-              pushPage<void>(context, const JoinPage(), fullWindow: true),
+          onJoin: () => pushPage<void>(
+            context,
+            const JoinPage(inSetup: true),
+            fullWindow: true,
+          ),
         ),
       );
     }
@@ -129,16 +140,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         onContinue: () => _leave(_stepCount - 2),
       ),
       SpaceFormPage(
-        isFirstSpace: true,
         draft: _firstSpace,
         step: _stepCount,
         stepCount: _stepCount,
       ),
     ];
     final Widget steps = PopScope(
-      canPop: _page == 0,
+      canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? _) {
-        if (!didPop) _go(_page - 1);
+        if (!didPop) _back();
       },
       child: Scaffold(
         backgroundColor: context.sage.surface,
@@ -185,7 +195,6 @@ class _ProfileStepState extends ConsumerState<_ProfileStep> {
     text: ref.read(nameProvider),
   );
   String? _currency;
-  bool _restoreOpen = false;
   late bool _updateChecks =
       ref.read(localSettingsProvider).updateChecks ?? false;
 
@@ -215,14 +224,7 @@ class _ProfileStepState extends ConsumerState<_ProfileStep> {
       body: tr('onboarding.profileWhy'),
       primaryLabel: tr('common.next'),
       onPrimary: () => _save(currency),
-      secondaryLabel: tr('backup.restoreInstead'),
-      // Wide, the sources slide open in the card; a second click closes them.
-      onSecondary: isWide(context) && driveSupported
-          ? () => setState(() => _restoreOpen = !_restoreOpen)
-          : () => restoreBackup(context, ref, inSetup: true),
-      footer: isWide(context) && driveSupported
-          ? RestoreOptions(open: _restoreOpen, inSetup: true)
-          : null,
+      footer: const SetupRestore(),
       children: <Widget>[
         LabelledField(
           label: tr('onboarding.fieldName'),
@@ -292,7 +294,7 @@ class _RecoveryKeyStep extends ConsumerStatefulWidget {
 }
 
 class _RecoveryKeyStepState extends ConsumerState<_RecoveryKeyStep> {
-  final NewRecoveryKey _draft = NewRecoveryKey();
+  final NewSecret _draft = NewSecret();
   bool _busy = false;
 
   @override
@@ -303,9 +305,13 @@ class _RecoveryKeyStepState extends ConsumerState<_RecoveryKeyStep> {
 
   Future<void> _save() async {
     setState(() => _busy = true);
-    await ref.read(recoveryKeySetProvider.notifier).set(_draft.first.text);
+    final bool saved = await saveOrSay(
+      context,
+      () => ref.read(recoveryKeySetProvider.notifier).set(_draft.first.text),
+    );
     if (!mounted) return;
     setState(() => _busy = false);
+    if (!saved) return;
     FocusScope.of(context).unfocus();
     widget.onContinue();
   }
@@ -323,7 +329,7 @@ class _RecoveryKeyStepState extends ConsumerState<_RecoveryKeyStep> {
       secondaryLabel: tr('recovery.later'),
       onSecondary: _busy ? null : widget.onContinue,
       children: <Widget>[
-        NewRecoveryKeyFields(draft: _draft, onDone: _busy ? null : _save),
+        NewSecretFields(draft: _draft, onDone: _busy ? null : _save),
       ],
     ),
   );
@@ -338,12 +344,12 @@ class _ProtectStep extends ConsumerWidget {
 
   Future<void> _setUp(BuildContext context, WidgetRef ref) async {
     final String? pin = await choosePin(context);
-    if (pin == null) return;
-    await ref.read(appLockEnabledProvider.notifier).enable(pin);
-    if (await ref.read(biometricAvailableProvider.future)) {
-      await ref.read(biometricUnlockProvider.notifier).set(value: true);
-    }
-    onContinue();
+    if (pin == null || !context.mounted) return;
+    final bool saved = await saveOrSay(
+      context,
+      () => ref.read(appLockEnabledProvider.notifier).enable(pin),
+    );
+    if (saved) onContinue();
   }
 
   @override

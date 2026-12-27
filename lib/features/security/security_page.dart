@@ -11,7 +11,7 @@ import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/features/security/app_lock.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/sync/sync_controller.dart';
 
 /// `FLAG_SECURE` on Android. Desktop platforms have nothing equivalent.
@@ -50,12 +50,15 @@ Future<bool> confirmPin(BuildContext context, WidgetRef ref) =>
 Future<bool> confirmIdentity(BuildContext context, WidgetRef ref) async {
   if (!ref.read(appLockEnabledProvider)) return true;
   final bool biometric = ref.read(biometricUnlockProvider);
-  if (biometric && await authenticateBiometric() == BiometricResult.passed) {
+  if (biometric && await _confirmBiometric() == BiometricResult.passed) {
     return true;
   }
   if (!context.mounted) return false;
   return _askPin(context, ref, tr('lock.confirmAction'), biometric: biometric);
 }
+
+Future<BiometricResult> _confirmBiometric() =>
+    authenticateBiometric(reason: tr('lock.confirmReason'));
 
 Future<bool> _askPin(
   BuildContext context,
@@ -68,21 +71,22 @@ Future<bool> _askPin(
         builder: (BuildContext context) => Scaffold(
           backgroundColor: context.sage.surface,
           appBar: AppBar(),
-          body: PinEntry(
-            title: title,
-            check: (String pin) =>
-                ref.read(pinStoreProvider).check(pin, DateTime.now()),
-            onAccepted: (_) => Navigator.of(context).pop(true),
-            onBiometric: biometric
-                ? () async {
-                    final BiometricResult result =
-                        await authenticateBiometric();
-                    if (result == BiometricResult.passed && context.mounted) {
-                      Navigator.of(context).pop(true);
+          body: SafeArea(
+            child: PinEntry(
+              title: title,
+              check: (String pin) =>
+                  ref.read(pinStoreProvider).check(pin, DateTime.now()),
+              onAccepted: (_) => Navigator.of(context).pop(true),
+              onBiometric: biometric
+                  ? () async {
+                      final BiometricResult result = await _confirmBiometric();
+                      if (result == BiometricResult.passed && context.mounted) {
+                        Navigator.of(context).pop(true);
+                      }
+                      return result;
                     }
-                    return result;
-                  }
-                : null,
+                  : null,
+            ),
           ),
         ),
       ),
@@ -100,23 +104,37 @@ class SecurityPage extends ConsumerWidget {
   }) async {
     if (on) {
       final String? pin = await choosePin(context);
-      if (pin == null) return;
-      await ref.read(appLockEnabledProvider.notifier).enable(pin);
-      final bool biometric = await ref.read(biometricAvailableProvider.future);
-      if (biometric) {
-        await ref.read(biometricUnlockProvider.notifier).set(value: true);
-      }
-    } else if (await confirmPin(context, ref)) {
-      await ref.read(appLockEnabledProvider.notifier).disable();
+      if (pin == null || !context.mounted) return;
+      await saveOrSay(
+        context,
+        () => ref.read(appLockEnabledProvider.notifier).enable(pin),
+      );
+    } else if (await confirmPin(context, ref) && context.mounted) {
+      await saveOrSay(
+        context,
+        ref.read(appLockEnabledProvider.notifier).disable,
+      );
     }
+  }
+
+  Future<void> _toggleBiometric(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool on,
+  }) async {
+    if (on && !await confirmPin(context, ref)) return;
+    await ref.read(biometricUnlockProvider.notifier).set(value: on);
   }
 
   Future<void> _changePin(BuildContext context, WidgetRef ref) async {
     if (!await confirmPin(context, ref) || !context.mounted) return;
     final String? pin = await choosePin(context);
-    if (pin == null) return;
-    await ref.read(pinStoreProvider).set(pin);
-    if (context.mounted) {
+    if (pin == null || !context.mounted) return;
+    final bool saved = await saveOrSay(
+      context,
+      () => ref.read(pinStoreProvider).set(pin),
+    );
+    if (saved && context.mounted) {
       ScaffoldMessenger.of(context).say(tr('lock.pinChanged'));
     }
   }
@@ -157,8 +175,7 @@ class SecurityPage extends ConsumerWidget {
               secondary: const Icon(Icons.fingerprint),
               title: Text(tr('security.biometric')),
               value: ref.watch(biometricUnlockProvider),
-              onChanged: (bool value) =>
-                  ref.read(biometricUnlockProvider.notifier).set(value: value),
+              onChanged: (bool on) => _toggleBiometric(context, ref, on: on),
             ),
           if (enabled)
             LinkTile(

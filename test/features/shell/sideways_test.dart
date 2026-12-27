@@ -19,7 +19,7 @@ import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
 import 'package:sielto/features/periods/period_service.dart';
 import 'package:sielto/features/security/app_lock.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/shell/main_shell.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 

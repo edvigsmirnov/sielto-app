@@ -14,7 +14,9 @@ import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/l10n/locale_rebuilder.dart';
 import 'package:sielto/core/l10n/pseudo_asset_loader.dart';
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/settings/local_settings.dart';
+import 'package:sielto/core/settings/settings_file.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
@@ -26,8 +28,8 @@ import 'package:sielto/features/launch/launch_curtain.dart';
 import 'package:sielto/features/onboarding/onboarding_page.dart';
 import 'package:sielto/features/security/app_lock.dart';
 import 'package:sielto/features/security/decryption_failure_page.dart';
+import 'package:sielto/features/security/key_manager.dart';
 import 'package:sielto/features/security/passphrase_page.dart';
-import 'package:sielto/features/security/recovery_key.dart';
 import 'package:sielto/features/security/security_page.dart';
 import 'package:sielto/features/shell/main_shell.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
@@ -36,7 +38,10 @@ import 'package:sielto/features/sync/vanished_prompt.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   trackPointer();
+  await openErrorLog();
   WidgetsBinding.instance.platformDispatcher.onError = reportUncaughtError;
+  FlutterError.onError = reportWidgetError;
+  await repairSettingsFile();
   await EasyLocalization.ensureInitialized();
 
   final LocalSettings settings = await LocalSettings.load();
@@ -71,15 +76,17 @@ class _BudgetAppRootState extends State<BudgetAppRoot> {
   late Startup _startup = widget.startup;
 
   /// The deleted database held the cloud session, and the server ties the user
-  /// id to it: the fresh install needs an id of its own.
-  Future<Startup> _freshStart(StartupLocked locked) async {
-    final Startup next = await startOver(locked.manager);
-    await widget.settings.startOver();
-    return next;
+  /// id to it: the fresh data needs an id of its own. The PIN went with the
+  /// old data too.
+  Future<void> _forgetUser({String? newUserId}) async {
+    await widget.settings.startOver(userId: newUserId);
+    await widget.settings.setAppLockEnabled(value: false);
+    await widget.settings.setAppLockBiometric(value: false);
   }
 
   Future<void> _startOver(StartupLocked locked) async {
-    final Startup next = await _freshStart(locked);
+    final Startup next = await startOver(locked.manager);
+    await _forgetUser();
     if (mounted) setState(() => _startup = next);
   }
 
@@ -88,13 +95,18 @@ class _BudgetAppRootState extends State<BudgetAppRoot> {
     BackupContents backup,
     String recoveryKey,
   ) async {
-    final StartupReady next = await _freshStart(locked) as StartupReady;
-    await BackupService(
-      db: next.database,
-      clock: SpaceClock(timezone: 'UTC'),
-      userId: widget.settings.userId,
-    ).restore(backup, const <String, RestoreChoice>{});
-    await next.manager.setRecoveryKey(recoveryKey);
+    final String userId = LocalSettings.newUserId();
+    final StartupReady next = await replaceData(locked.manager, (
+      StartupReady fresh,
+    ) async {
+      await BackupService(
+        db: fresh.database,
+        clock: SpaceClock(timezone: 'UTC'),
+        userId: userId,
+      ).restore(backup, const <String, RestoreChoice>{});
+      await fresh.manager.setRecoveryKey(recoveryKey);
+    });
+    await _forgetUser(newUserId: userId);
     if (mounted) setState(() => _startup = next);
   }
 
@@ -156,6 +168,7 @@ class _BudgetAppRootState extends State<BudgetAppRoot> {
     return ProviderScope(
       // A new container per startup: the override count changes with it.
       key: ObjectKey(startup),
+      observers: const <ProviderObserver>[LoadErrorObserver()],
       overrides: [
         localSettingsProvider.overrideWithValue(widget.settings),
         if (startup is StartupReady) ...[
@@ -204,6 +217,7 @@ class _BudgetAppRootState extends State<BudgetAppRoot> {
               onRetry: locked.reason == DatabaseKeyFailure.keyStoreFailed
                   ? () => _retry(locked.manager.directory)
                   : null,
+              damaged: locked.reason == DatabaseKeyFailure.databaseDamaged,
               canRecover: locked.manager.hasRecoveryKey,
               onRecover: (String key) => _recover(locked, key),
               onRestore: locked.manager.usesPassphrase
@@ -318,6 +332,7 @@ class BudgetApp extends ConsumerWidget {
           child: LocaleRebuilder(
             child: FocusRing(
               child: LaunchCurtain(
+                databaseOpen: lockable,
                 child: lockable
                     ? AppLockGate(child: child ?? const SizedBox.shrink())
                     : child ?? const SizedBox.shrink(),

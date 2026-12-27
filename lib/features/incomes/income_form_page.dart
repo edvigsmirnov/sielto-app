@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:decimal/decimal.dart';
-import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,19 +21,20 @@ import 'package:sielto/domain/period/freeze.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/figure_info.dart';
-import 'package:sielto/features/feed/feed_menu.dart';
 import 'package:sielto/features/feed/feed_model.dart';
+import 'package:sielto/features/feed/record_menu.dart';
 import 'package:sielto/features/feed/record_writes.dart';
 import 'package:sielto/features/incomes/anchor_help.dart';
 import 'package:sielto/features/incomes/income_rule_form_page.dart';
 import 'package:sielto/features/incomes/income_scope_dialog.dart';
+import 'package:sielto/features/incomes/receipt_dialog.dart';
 import 'package:sielto/features/incomes/schedule_editor.dart';
+import 'package:sielto/features/payments/entry_form.dart';
 import 'package:sielto/features/payments/series_scope_dialog.dart';
 import 'package:sielto/features/periods/freeze_providers.dart';
 import 'package:sielto/features/periods/freeze_ui.dart';
 import 'package:sielto/features/periods/period_choice.dart';
 import 'package:sielto/features/periods/period_service.dart';
-import 'package:sielto/features/space/budget_ledger.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
@@ -72,7 +72,8 @@ class IncomeFormPage extends ConsumerStatefulWidget {
   ConsumerState<IncomeFormPage> createState() => _IncomeFormPageState();
 }
 
-class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
+class _IncomeFormPageState extends ConsumerState<IncomeFormPage>
+    with EntryForm<IncomeFormPage> {
   final TextEditingController _title = TextEditingController();
   final TextEditingController _amount = TextEditingController();
   final TextEditingController _notes = TextEditingController();
@@ -88,6 +89,7 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
 
   late bool _isRegular = widget.regular;
   ScheduleDraft _schedule = const ScheduleDraft();
+  bool _isScheduleTouched = false;
 
   /// [_fingerprint] as loaded; back asks before losing a change.
   String? _pristine;
@@ -102,7 +104,8 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
     _isReceived,
     _actualDate,
     _isRegular,
-    identityHashCode(_schedule),
+    // By value: a schedule set back to what it was is no change.
+    if (_isRegular) _schedule.hashCode,
     _isAnchor,
   ].join('|');
 
@@ -115,7 +118,6 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
 
   Income? _existing;
   bool _loaded = false;
-  bool _saving = false;
 
   /// Frozen: amount, both dates and the receipt flag are read-only.
   FreezeState _freeze = FreezeState.open;
@@ -125,12 +127,7 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
   @override
   void initState() {
     super.initState();
-    for (final TextEditingController c in <TextEditingController>[
-      _title,
-      _amount,
-    ]) {
-      c.addListener(() => setState(() {}));
-    }
+    redrawOnChange(<TextEditingController>[_title, _amount]);
     _load();
   }
 
@@ -144,7 +141,6 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
   }
 
   Future<void> _load() async {
-    final Space space = ref.read(currentSpaceProvider)!;
     final Repositories repos = ref.read(repositoriesProvider);
     final String? id = widget.incomeId;
 
@@ -160,22 +156,30 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
         _actualDate = row.actualDate;
         _freeze = ref.read(freezeLookupProvider).of(row.budgetPeriodId);
 
-        final String? ruleId = row.recurrenceRuleId;
-        if (ruleId != null) {
-          _isAnchorOccurrence =
-              (await repos.incomeRules.byId(ruleId))?.isAnchor ?? false;
-        }
+        _isAnchorOccurrence = await repos.incomeRules.isAnchor(
+          row.recurrenceRuleId,
+        );
       }
-    } else if (space.budgetMode == BudgetMode.incomeDriven) {
-      // The first regular income becomes the anchor without asking.
-      final List<IncomeRecurrenceRule> anchors = await repos.incomeRules
-          .anchorsInSpace(space.id);
-      _anchorChoiceApplies = anchors.isNotEmpty;
+    } else {
+      await _loadAnchorChoice();
     }
 
-    _date ??= widget.initialDate ?? _todayWithin();
+    _date ??= widget.initialDate ?? todayWithinDeadline;
     _pristine = _fingerprint;
     if (mounted) setState(() => _loaded = true);
+  }
+
+  /// The first regular income of a Space becomes the anchor without asking.
+  Future<void> _loadAnchorChoice() async {
+    final Space? space = ref.read(currentSpaceProvider);
+    final bool applies =
+        space?.budgetMode == BudgetMode.incomeDriven &&
+        (await ref
+                .read(repositoriesProvider)
+                .incomeRules
+                .anchorsInSpace(space!.id))
+            .isNotEmpty;
+    if (mounted) setState(() => _anchorChoiceApplies = applies);
   }
 
   /// Null: amount not known yet.
@@ -191,64 +195,67 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
       (_isRegular
           ? _schedule.isValid
           : !_isReceived || _parsedAmount != null) &&
-      !_saving;
+      !isSaving;
 
-  Future<void> _save() async {
-    final CalendarDate? date = _date;
-    if (date == null) return;
-    setState(() => _saving = true);
-
-    try {
-      final Space space = ref.read(currentSpaceProvider)!;
-      final Repositories repos = ref.read(repositoriesProvider);
-      final String? notes = _notes.text.trim().isEmpty
-          ? null
-          : _notes.text.trim();
-      final Income? existing = _existing;
-
-      if (existing != null && _isFrozen) {
-        await _saveFrozen(existing, repos);
-      } else if (existing != null) {
-        // Dismissed: nothing is saved and the form stays.
-        if (!await _saveExisting(existing, repos, date, notes)) return;
-      } else if (_isRegular) {
-        final _PastAnswer? past = space.budgetMode == BudgetMode.incomeDriven
-            ? await _askPastDates()
-            : const _PastAnswer.skip();
-        // Dismissed: nothing is saved and the form stays.
-        if (past == null || !mounted) return;
-        final PeriodService service = await ref.read(
-          periodServiceProvider.future,
-        );
-        await service.addRegularIncome(
-          space,
-          title: _title.text,
-          amount: _parsedAmount,
-          schedule: _schedule.schedule,
-          isAnchor: _anchorChoiceApplies && _isAnchor,
-          today: ref.read(spaceClockProvider).today(),
-          pastFrom: past.from,
-          currentReceived: past.received,
-        );
-      } else {
+  Future<void> _save() => whileSaving(() async {
+    final Repositories repos = ref.read(repositoriesProvider);
+    final Income? existing = _existing;
+    if (existing != null && _isFrozen) {
+      await repos.editClosed(
+        FeedRecord.fromIncome(existing),
+        title: _title.text,
+        addition: _addedNote.text,
+        today: ref.read(spaceClockProvider).today(),
+      );
+    } else if (existing == null && _isRegular) {
+      if (!await _addRegular()) return;
+    } else {
+      final String notes = _notes.text.trim();
+      final IncomeFields fields = (
+        title: _title.text,
+        amount: _parsedAmount,
+        expectedDate: _date!,
+        notes: notes.isEmpty ? null : notes,
+        isReceived: _isReceived,
+        actualDate: _isReceived ? _actualDate ?? _date : null,
+      );
+      if (existing == null) {
         await repos.incomes.create(
-          spaceId: space.id,
-          title: _title.text,
-          expectedDate: date,
-          amount: _parsedAmount,
-          notes: notes,
-          isPaid: _isReceived,
-          actualDate: _isReceived ? _actualDate ?? date : null,
+          spaceId: ref.read(currentSpaceProvider)!.id,
+          title: fields.title,
+          expectedDate: fields.expectedDate,
+          amount: fields.amount,
+          notes: fields.notes,
+          isPaid: fields.isReceived,
+          actualDate: fields.actualDate,
         );
+      } else if (!await _edit(existing, fields)) {
+        return;
       }
-
-      ref.invalidate(periodRefreshProvider);
-      _close();
-    } on Exception catch (e) {
-      if (!mounted || !sayRefusal(context, e)) rethrow;
-    } finally {
-      if (mounted) setState(() => _saving = false);
     }
+    ref.invalidate(periodRefreshProvider);
+    close();
+  });
+
+  /// False when a question is dismissed: nothing is saved then.
+  Future<bool> _addRegular() async {
+    final Space space = ref.read(currentSpaceProvider)!;
+    final _PastAnswer? past = space.budgetMode == BudgetMode.incomeDriven
+        ? await _askPastDates()
+        : const _PastAnswer.skip();
+    if (past == null || !mounted) return false;
+    final PeriodService service = await ref.read(periodServiceProvider.future);
+    await service.addRegularIncome(
+      space,
+      title: _title.text,
+      amount: _parsedAmount,
+      schedule: _schedule.schedule,
+      isAnchor: _anchorChoiceApplies && _isAnchor,
+      today: ref.read(spaceClockProvider).today(),
+      pastFrom: past.from,
+      currentReceived: past.received,
+    );
+    return true;
   }
 
   /// A schedule already under way asks whether its latest date arrived, and
@@ -295,12 +302,14 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
               context,
               title: tr('income.pastEarlierAsk'),
               keyboardType: TextInputType.number,
+              digitsOnly: true,
+              allowEmpty: false,
               maxLength: 3,
             ) ??
             '',
       );
     }
-    if (months == null || months < 0) return null;
+    if (months == null) return null;
     // Ten years back at most.
     months = min(months, 120);
     final CalendarDate start = last.addMonths(-months);
@@ -310,75 +319,43 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
     );
   }
 
-  /// A frozen period allows the title and an appended note.
-  Future<void> _saveFrozen(Income existing, Repositories repos) async {
-    final String addition = _addedNote.text.trim();
-    await repos.incomes.update(
-      existing.id,
-      title: Value<String>(_title.text),
-      notes: addition.isEmpty
-          ? const Value<String?>.absent()
-          : Value<String?>(
-              FreezeEvaluator.appendNote(
-                existing.notes,
-                addition,
-                ref.read(spaceClockProvider).today(),
-              ),
-            ),
-    );
-  }
-
   /// Amount changes on a series ask how far they reach; date and note change
-  /// this occurrence only. False when the question is dismissed.
-  Future<bool> _saveExisting(
-    Income existing,
-    Repositories repos,
-    CalendarDate date,
-    String? notes,
-  ) async {
+  /// this occurrence only. False when a question is dismissed: nothing is
+  /// saved then.
+  Future<bool> _edit(Income existing, IncomeFields fields) async {
+    final bool isRepeated = existing.recurrenceRuleId != null;
     IncomeScope scope = IncomeScope.thisOne;
-    final bool amountChanged = _parsedAmount != existing.amount;
-    if (existing.recurrenceRuleId != null && amountChanged) {
-      if (!mounted) return false;
+    if (isRepeated && fields.amount != existing.amount) {
       scope = await askIncomeScope(context);
-      if (scope == IncomeScope.cancelled) return false;
+      if (scope == IncomeScope.cancelled || !mounted) return false;
     }
-    final String? ruleId = existing.recurrenceRuleId;
     StatusScope receivedScope = StatusScope.thisOne;
-    if (ruleId != null && _isReceived != existing.isPaid) {
-      if (!mounted) return false;
+    if (isRepeated && fields.isReceived != existing.isPaid) {
       receivedScope = await askStatusScope(
         context,
-        titleKey: _isReceived
+        titleKey: fields.isReceived
             ? 'statusScope.received'
             : 'statusScope.notReceived',
-        bodyKey: _isReceived ? 'statusScope.receivedBody' : null,
+        bodyKey: fields.isReceived ? 'statusScope.receivedBody' : null,
       );
-      if (receivedScope == StatusScope.cancelled) return false;
+      if (receivedScope == StatusScope.cancelled || !mounted) return false;
     }
-
-    await repos.editIncome(
-      existing,
-      (
-        title: _title.text,
-        amount: _parsedAmount,
-        expectedDate: date,
-        notes: notes,
-        isReceived: _isReceived,
-        actualDate: _isReceived ? _actualDate ?? date : null,
-      ),
-      scope: scope,
-      receivedScope: receivedScope,
-    );
+    await ref
+        .read(repositoriesProvider)
+        .editIncome(
+          existing,
+          fields,
+          scope: scope,
+          receivedScope: receivedScope,
+        );
     return true;
   }
 
-  Future<void> _delete() async {
-    final Income? existing = _existing;
-    if (existing == null) return;
-    await ref.read(repositoriesProvider).incomes.softDelete(existing.id);
-    ref.invalidate(periodRefreshProvider);
-    _close();
+  Future<void> _showMore(Income income) async {
+    final FeedRecord record = FeedRecord.fromIncome(income);
+    final RecordAction? action = await askRecordAction(context, ref, record);
+    if (action == null || !mounted) return;
+    await openIncomeForm(context, date: record.date.addDays(action.dayShift));
   }
 
   Future<void> _openRule() async {
@@ -393,15 +370,6 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
     await openIncomeRuleForm(context, rule: rule);
   }
 
-  /// Today, or a fixed deadline already passed.
-  CalendarDate _todayWithin() {
-    final CalendarDate today = ref.read(spaceClockProvider).today();
-    final CalendarDate? last = _hardDeadline;
-    return last != null && today.isAfter(last) ? last : today;
-  }
-
-  CalendarDate? get _hardDeadline => ref.read(hardDeadlineProvider);
-
   Future<void> _pickDate({required bool actual}) async {
     final CalendarDate current =
         (actual ? _actualDate : null) ??
@@ -410,9 +378,9 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
     final CalendarDate? picked = await pickDate(
       context,
       current,
-      last: _hardDeadline,
+      last: hardDeadline,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       if (actual) {
         _actualDate = picked;
@@ -422,39 +390,49 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
     });
   }
 
-  bool _closed = false;
-
-  /// Pops at most once.
-  void _close() {
-    if (_closed || !mounted) return;
-    _closed = true;
-    Navigator.of(context).pop();
-  }
+  /// A new schedule starts at the chosen day, until the schedule itself was
+  /// changed.
+  void _setRegular(bool isRegular) => setState(() {
+    _isRegular = isRegular;
+    if (isRegular && !_isScheduleTouched) {
+      _schedule = ScheduleDraft(fixedDay: _date!.day);
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
     final Space space = ref.space;
-    final String? id = _existing?.id;
-    if (id != null) {
-      ref.listen(spaceIncomesProvider, (
-        AsyncValue<List<Income>>? _,
-        AsyncValue<List<Income>> next,
-      ) {
-        final List<Income>? rows = next.value;
-        if (rows != null && !rows.any((Income r) => r.id == id)) _close();
-      });
+    final CalendarDate today = ref.watch(todayProvider);
+    if (_existing?.id case final String id) {
+      closeWhenGone(spaceIncomesProvider, (Income i) => i.id == id);
     }
+    ref.listen(currentSpaceIdProvider, (_, _) {
+      if (_existing == null) _loadAnchorChoice();
+    });
     final MoneyFormat money = context.moneyIn(space.currencyCode);
     final DateLabels dates = context.dates;
 
+    final Widget title = Text(
+      tr(
+        widget.incomeId != null
+            ? 'income.edit'
+            : ref.space.budgetMode == BudgetMode.budget
+            ? 'budget.topUp'
+            : 'income.add',
+      ),
+    );
     if (!_loaded) {
-      return const Scaffold(body: Center(child: LeafLoader()));
+      return Scaffold(
+        appBar: sageAppBar(context, title: title),
+        body: const Center(child: LeafLoader()),
+      );
     }
 
     final bool isOccurrence = _existing != null;
     final bool partOfSeries = _existing?.recurrenceRuleId != null;
 
     final bool canDelete = isOccurrence && !_isFrozen && !_isAnchorOccurrence;
+    void delete() => deleteAndClose(FeedRecord.fromIncome(_existing!));
     final bool wide = isWide(context);
     return DiscardGuard(
       isDirty: () => _pristine != null && _fingerprint != _pristine,
@@ -462,23 +440,13 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
         backgroundColor: context.sage.surface,
         appBar: sageAppBar(
           context,
-          title: Text(
-            isOccurrence
-                ? tr('income.edit')
-                : (ref.space.budgetMode == BudgetMode.budget
-                      ? tr('budget.topUp')
-                      : tr('income.add')),
-          ),
+          title: title,
           actions: <Widget>[
             if (_existing case final Income existing)
               IconButton(
                 icon: const Icon(Icons.more_horiz),
                 tooltip: tr('common.more'),
-                onPressed: () => showRecordMoreMenu(
-                  context,
-                  ref,
-                  record: FeedRecord.fromIncome(existing),
-                ),
+                onPressed: () => _showMore(existing),
               ),
             // No delete in a frozen period or for an anchor occurrence; the rule is
             // deleted from the regular income list.
@@ -486,12 +454,12 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
               IconButton(
                 icon: const Icon(Icons.delete_outline),
                 tooltip: tr('common.delete'),
-                onPressed: _delete,
+                onPressed: delete,
               ),
           ],
         ),
         bottomNavigationBar: FormActionBar(
-          onDelete: canDelete && wide ? _delete : null,
+          onDelete: canDelete && wide ? delete : null,
           child: FilledButton(
             onPressed: _isValid ? _save : null,
             child: Text(tr('common.save')),
@@ -573,7 +541,7 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
                 LabelledField(
                   label: tr('income.fieldDate'),
                   child: DateField(
-                    label: dates.dayMonth(_date!),
+                    label: dates.dayMonth(_date!, reference: today),
                     onTap: _isFrozen ? null : () => _pickDate(actual: false),
                   ),
                 ),
@@ -592,14 +560,16 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
                   value: _isRegular,
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('income.makeRegular')),
-                  onChanged: (bool value) => setState(() => _isRegular = value),
+                  onChanged: _setRegular,
                 ),
                 if (_isRegular) ...<Widget>[
                   const SizedBox(height: SageSpace.md),
                   ScheduleEditor(
                     draft: _schedule,
-                    onChanged: (ScheduleDraft next) =>
-                        setState(() => _schedule = next),
+                    onChanged: (ScheduleDraft next) => setState(() {
+                      _schedule = next;
+                      _isScheduleTouched = true;
+                    }),
                   ),
                   // income_driven only.
                   if (_anchorChoiceApplies &&
@@ -655,13 +625,15 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
                       ? null
                       : (bool value) => setState(() => _isReceived = value),
                 ),
-                // Actual receipt date. Changes no calculation.
                 if (_isReceived) ...<Widget>[
                   const SizedBox(height: SageSpace.sm),
                   LabelledField(
                     label: tr('income.fieldActualDate'),
                     child: DateField(
-                      label: dates.dayMonth(_actualDate ?? _date!),
+                      label: dates.dayMonth(
+                        _actualDate ?? _date!,
+                        reference: today,
+                      ),
                       onTap: _isFrozen ? null : () => _pickDate(actual: true),
                     ),
                   ),
@@ -669,7 +641,11 @@ class _IncomeFormPageState extends ConsumerState<IncomeFormPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: SageSpace.xs),
                       child: Text(
-                        tr('income.actualDateNote'),
+                        receiptDateNote(
+                          expected: _date!,
+                          received: _actualDate!,
+                          isAnchor: _isAnchorOccurrence,
+                        ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),

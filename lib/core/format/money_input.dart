@@ -8,8 +8,15 @@ final RegExp _groupMarks = RegExp('[\\s  ’\']');
 final RegExp _amountChars = RegExp(r'^-?[\d.,]*$');
 final RegExp _separator = RegExp('[.,]');
 
-/// Reads typed text in any locale. The last `.` or `,` is the decimal
-/// separator when at most two digits follow it; the others group thousands.
+/// Thousands grouped by one mark, as in `1,234` or `12.34.567`.
+final RegExp _grouped = RegExp(
+  r'^[1-9]\d{0,2}(?:,(?:\d{2,3},)*\d{3}|\.(?:\d{2,3}\.)*\d{3})$',
+);
+
+/// Reads typed text in any locale, rounded to two decimals. The last `.` or
+/// `,` is the decimal separator when at most two digits follow it, or when it
+/// stands once and cannot group thousands, as in `0.125`; the others group
+/// thousands.
 AmountDigits? readAmount(String input) {
   final String cleaned = input.replaceAll(_groupMarks, '');
   if (cleaned.isEmpty || !_amountChars.hasMatch(cleaned)) return null;
@@ -17,11 +24,20 @@ AmountDigits? readAmount(String input) {
   final bool negative = cleaned.startsWith('-');
   final String unsigned = negative ? cleaned.substring(1) : cleaned;
   final int last = unsigned.lastIndexOf(_separator);
-  final bool hasFraction = last >= 0 && unsigned.length - last - 1 <= 2;
-  final String whole = (hasFraction ? unsigned.substring(0, last) : unsigned)
+  final bool hasFraction =
+      last >= 0 &&
+      (unsigned.length - last - 1 <= 2 ||
+          (!_grouped.hasMatch(unsigned) &&
+              unsigned.indexOf(unsigned[last]) == last));
+  String whole = (hasFraction ? unsigned.substring(0, last) : unsigned)
       .replaceAll(_separator, '');
-  final String? fraction = hasFraction ? unsigned.substring(last + 1) : null;
+  String? fraction = hasFraction ? unsigned.substring(last + 1) : null;
   if (whole.isEmpty && (fraction == null || fraction.isEmpty)) return null;
+  if (fraction != null && fraction.length > 2) {
+    [whole, fraction] = Decimal.parse('0$whole.$fraction')
+        .toStringAsFixed(2)
+        .split('.');
+  }
   return (negative: negative, whole: whole, fraction: fraction);
 }
 

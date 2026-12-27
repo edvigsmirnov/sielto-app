@@ -68,9 +68,6 @@ class AnalyticsRange {
     ),
   };
 
-  AnalyticsRange withUnit(RangeUnit next) =>
-      AnalyticsRange(unit: next, anchor: from);
-
   @override
   bool operator ==(Object other) =>
       other is AnalyticsRange &&
@@ -136,7 +133,8 @@ AnalyticsRange? steppedRange(
   return periodRange(periods[next], today);
 }
 
-/// [range] switched to [unit] around its first day. A day without a period
+/// [range] switched to [unit] around today, or around its first day when it
+/// does not hold today. A day without a period
 /// takes the next one in [periods], oldest first, or the last.
 AnalyticsRange rangeInUnit(
   AnalyticsRange range,
@@ -144,11 +142,16 @@ AnalyticsRange rangeInUnit(
   required List<BudgetPeriod> periods,
   required CalendarDate today,
 }) {
-  if (unit != RangeUnit.period) return range.withUnit(unit);
+  final bool holdsToday =
+      !today.isBefore(range.from) && !today.isAfter(range.to);
+  final CalendarDate around = holdsToday ? today : range.from;
+  if (unit != RangeUnit.period) {
+    return AnalyticsRange(unit: unit, anchor: around);
+  }
   if (periods.isEmpty) return range;
   final BudgetPeriod period = periods.firstWhere((BudgetPeriod p) {
     final CalendarDate? end = p.endDate;
-    return end == null || !end.isBefore(range.from);
+    return end == null || !end.isBefore(around);
   }, orElse: () => periods.last);
   return periodRange(period, today);
 }

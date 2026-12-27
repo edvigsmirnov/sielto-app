@@ -51,6 +51,7 @@ LedgerEntry paymentEntry(Payment p) => LedgerEntry(
   sortOrder: p.sortOrder,
   expenseType: p.expenseType,
   isPaid: p.isPaid,
+  paidAt: p.paidAt,
   title: p.title,
 );
 
@@ -67,6 +68,29 @@ LedgerEntry? incomeEntry(Income i) {
     isPaid: i.isPaid,
     title: i.title,
   );
+}
+
+/// The sum of [payments], and the part of it that is paid.
+({Decimal planned, Decimal paid}) totalsOf(Iterable<Payment> payments) {
+  Decimal planned = Decimal.zero;
+  Decimal paid = Decimal.zero;
+  for (final Payment p in payments) {
+    planned += p.amount;
+    if (p.isPaid) paid += p.amount;
+  }
+  return (planned: planned, paid: paid);
+}
+
+/// The first income on or after [from] that has not arrived; null without one.
+Income? nearestIncome(Iterable<Income> incomes, {required CalendarDate from}) {
+  Income? nearest;
+  for (final Income i in incomes) {
+    if (i.isPaid || i.expectedDate.isBefore(from)) continue;
+    if (nearest == null || i.expectedDate.isBefore(nearest.expectedDate)) {
+      nearest = i;
+    }
+  }
+  return nearest;
 }
 
 /// What every mode's figures share: one walk of [entries] and its totals.
@@ -160,21 +184,27 @@ class FlowLedger extends SpaceLedger {
 }
 
 extension BalanceDay on Space {
-  /// Day of the balance snapshot in the Space's timezone.
-  CalendarDate? get balanceSetOn => manualBalanceUpdatedAt == null
-      ? null
-      : SpaceClock(timezone: timezone).dateOf(manualBalanceUpdatedAt!);
+  /// Null while no balance is set. The day is in the Space's timezone.
+  BalanceTime? get balanceSet => switch (manualBalanceUpdatedAt) {
+    final DateTime at => (
+      at: at,
+      day: SpaceClock(timezone: timezone).dateOf(at),
+    ),
+    null => null,
+  };
+
+  CalendarDate? get balanceSetOn => balanceSet?.day;
 }
 
-/// Incomes dated on or before the balance snapshot are part of it; later ones
-/// are added. An income past its date and not received counts nowhere.
+/// Incomes received by the day of the balance snapshot are part of it; later
+/// ones are added. An income past its date and not received counts nowhere.
 FlowLedger buildFlowLedger({
   required Space space,
   required List<Payment> payments,
   required List<Income> incomes,
   required CalendarDate today,
 }) {
-  final CalendarDate? balanceSetOn = space.balanceSetOn;
+  final BalanceTime? balanceSet = space.balanceSet;
   final Decimal manualBalance = space.manualBalance ?? Decimal.zero;
 
   Decimal receivedSinceSnapshot = Decimal.zero;
@@ -191,31 +221,19 @@ FlowLedger buildFlowLedger({
       if (!entry.date.isBefore(today)) entries.add(entry);
       continue;
     }
+    final CalendarDate receivedOn = i.actualDate ?? i.expectedDate;
     final bool insideSnapshot =
-        balanceSetOn != null && !entry.date.isAfter(balanceSetOn);
+        balanceSet != null && !receivedOn.isAfter(balanceSet.day);
     if (!insideSnapshot) receivedSinceSnapshot += entry.amount;
   }
 
   final LedgerContext context = FlowContext.build(
     manualBalance: manualBalance + receivedSinceSnapshot,
     entries: entries,
-    balanceSetOn: balanceSetOn,
+    balanceSet: balanceSet,
   );
 
-  Decimal planned = Decimal.zero;
-  Decimal paid = Decimal.zero;
-  for (final Payment p in payments) {
-    planned += p.amount;
-    if (p.isPaid) paid += p.amount;
-  }
-
-  Income? nearest;
-  for (final Income i in incomes) {
-    if (i.isPaid || i.expectedDate.isBefore(today)) continue;
-    if (nearest == null || i.expectedDate.isBefore(nearest.expectedDate)) {
-      nearest = i;
-    }
-  }
+  final (:Decimal planned, :Decimal paid) = totalsOf(payments);
 
   return FlowLedger(
     available: context.available,
@@ -226,12 +244,12 @@ FlowLedger buildFlowLedger({
     entries: context.entries,
     excludedCount: FlowContext.excludedCount(
       entries: entries,
-      balanceSetOn: balanceSetOn,
+      balanceSet: balanceSet,
     ),
     today: today,
     totalPlanned: planned,
     totalPaid: paid,
-    nearestIncome: nearest,
+    nearestIncome: nearestIncome(incomes, from: today),
     projection: DailyProjection.walk(
       available: context.available,
       entries: context.entries,

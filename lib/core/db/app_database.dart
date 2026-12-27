@@ -35,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   /// Bump with a new [migration] step and a new schema snapshot.
-  static const int currentSchemaVersion = 6;
+  static const int currentSchemaVersion = 7;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -57,46 +57,54 @@ class AppDatabase extends _$AppDatabase {
         _isFromNewerApp = true;
         throw StateError('database version $from, this app supports $to');
       }
-      if (from < 2) {
-        // v2: title autocomplete index only.
-        await _createIndexes(m.database);
-      }
-      if (from < 3) {
-        await m.addColumn(categories, categories.starterKey);
-        for (final MapEntry<String, List<String>> e
-            in _v2StarterTitles.entries) {
-          for (final String title in e.value) {
-            await customUpdate(
-              'UPDATE categories SET starter_key = ? '
-              'WHERE starter_key IS NULL AND title = ?',
-              variables: <Variable<Object>>[
-                Variable<String>(e.key),
-                Variable<String>(title),
-              ],
-              updates: <TableInfo<Table, Object?>>{categories},
-            );
+      // One unit with the version: a stopped upgrade starts over from the old
+      // state.
+      await transaction(() async {
+        if (from < 2) {
+          // v2: title autocomplete index only.
+          await _createIndexes(m.database);
+        }
+        if (from < 3) {
+          await m.addColumn(categories, categories.starterKey);
+          for (final MapEntry<String, List<String>> e
+              in _v2StarterTitles.entries) {
+            for (final String title in e.value) {
+              await customUpdate(
+                'UPDATE categories SET starter_key = ? '
+                'WHERE starter_key IS NULL AND title = ?',
+                variables: <Variable<Object>>[
+                  Variable<String>(e.key),
+                  Variable<String>(title),
+                ],
+                updates: <TableInfo<Table, Object?>>{categories},
+              );
+            }
           }
         }
-      }
-      if (from < 4) {
-        // v4: `lower` folds Unicode; rebuild the indexes that use it.
-        await _renameCaseVariantCategories(this);
-        await customStatement(
-          'DROP INDEX IF EXISTS categories_unique_active_title',
-        );
-        await customStatement('DROP INDEX IF EXISTS payments_space_title');
-        await _createIndexes(this);
-      }
-      if (from < 5) {
-        await m.createTable(cloudIdentity);
-      }
-      if (from < 6) {
-        await m.addColumn(spaces, spaces.clientEditedAt);
-        await m.addColumn(spaces, spaces.serverReceivedAt);
-        await m.addColumn(spaces, spaces.lastModifiedBy);
-        await m.addColumn(spaces, spaces.syncStatus);
-        await m.addColumn(spaces, spaces.syncedUntil);
-      }
+        if (from < 4) {
+          // v4: `lower` folds Unicode; rebuild the indexes that use it.
+          await _renameCaseVariantCategories(this);
+          await customStatement(
+            'DROP INDEX IF EXISTS categories_unique_active_title',
+          );
+          await customStatement('DROP INDEX IF EXISTS payments_space_title');
+          await _createIndexes(this);
+        }
+        if (from < 5) {
+          await m.createTable(cloudIdentity);
+        }
+        if (from < 6) {
+          await m.addColumn(spaces, spaces.clientEditedAt);
+          await m.addColumn(spaces, spaces.serverReceivedAt);
+          await m.addColumn(spaces, spaces.lastModifiedBy);
+          await m.addColumn(spaces, spaces.syncStatus);
+          await m.addColumn(spaces, spaces.syncedUntil);
+        }
+        if (from < 7) {
+          await m.addColumn(payments, payments.paidAt);
+        }
+        await customStatement('PRAGMA user_version = $to');
+      });
     },
     beforeOpen: (OpeningDetails details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -238,6 +246,22 @@ extension PeriodSpan on BudgetPeriod {
   bool covers(CalendarDate date) {
     final CalendarDate? end = endDate;
     return !startDate.isAfter(date) && (end == null || !end.isBefore(date));
+  }
+}
+
+/// A country, and the region whose own holidays count too.
+typedef HolidayPlace = ({String? country, String? region});
+
+extension SpaceHolidays on Space {
+  /// Null until one is chosen. `countryCode` holds the region's code when there
+  /// is one (`DE-BY`), and is empty for "no country".
+  HolidayPlace? get holidayPlace {
+    final String? code = countryCode;
+    if (code == null) return null;
+    return (
+      country: code.isEmpty ? null : code.split('-').first,
+      region: code.contains('-') ? code : null,
+    );
   }
 }
 

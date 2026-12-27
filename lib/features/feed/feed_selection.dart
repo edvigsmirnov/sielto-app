@@ -1,17 +1,15 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
-import 'package:sielto/core/db/deadline_guard.dart';
-import 'package:sielto/core/db/freeze_guard.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/features/feed/feed_menu.dart';
 import 'package:sielto/features/feed/feed_model.dart';
+import 'package:sielto/features/feed/record_actions.dart';
+import 'package:sielto/features/feed/record_menu.dart';
 import 'package:sielto/features/feed/record_writes.dart';
 import 'package:sielto/features/payments/category_picker.dart';
-import 'package:sielto/features/periods/freeze_providers.dart';
 import 'package:sielto/features/space/budget_ledger.dart';
 
 /// The Feed's selection mode and its selected record ids. The mode can be
@@ -53,6 +51,13 @@ feedSelectionProvider =
     );
 
 enum _Bulk { done, notDone, category, delete }
+
+/// Long-press menu on a row outside the Feed: the Feed row's actions.
+Future<void> showRecordMenu(
+  BuildContext context,
+  WidgetRef ref, {
+  required FeedRecord record,
+}) => showBulkActions(context, ref, records: <FeedRecord>[record]);
 
 /// Actions over [records]; one record also gets the long-press menu items.
 Future<void> showBulkActions(
@@ -115,6 +120,11 @@ Future<void> showBulkActions(
   if (choice is! _Bulk || !context.mounted) return;
 
   final Future<bool> action = switch (choice) {
+    _Bulk.done || _Bulk.notDone when records.length == 1 => togglePaid(
+      context,
+      ref,
+      records.single,
+    ).then((_) => true),
     _Bulk.done => _setDone(context, ref, records, done: true),
     _Bulk.notDone => _setDone(context, ref, records, done: false),
     _Bulk.category => _setCategory(context, ref, records),
@@ -123,64 +133,52 @@ Future<void> showBulkActions(
   if (await action) ref.read(feedSelectionProvider.notifier).clear();
 }
 
-/// Runs [write] per record; frozen or refused ones are counted as skipped.
-Future<List<FeedRecord>> _each(
-  WidgetRef ref,
-  List<FeedRecord> records,
-  Future<void> Function(FeedRecord r) write, {
-  bool frozenAllowed = false,
-}) async {
-  final FreezeLookup freeze = ref.read(freezeLookupProvider);
-  final List<FeedRecord> written = <FeedRecord>[];
-  for (final FeedRecord r in records) {
-    if (!frozenAllowed && freeze.isFrozen(r.budgetPeriodId)) continue;
-    try {
-      await write(r);
-      written.add(r);
-    } on PeriodFrozen {
-      continue;
-    } on BeyondHardDeadline {
-      continue;
-    }
-  }
-  return written;
+/// Says how many entries were left out, and why.
+String? _leftOut({required int closed, int withoutAmount = 0}) {
+  final String text = <String>[
+    if (closed > 0)
+      tr('feed.bulk.skipped', namedArgs: <String, String>{'count': '$closed'}),
+    if (withoutAmount > 0)
+      tr(
+        'feed.bulk.withoutAmount',
+        namedArgs: <String, String>{'count': '$withoutAmount'},
+      ),
+  ].join(' · ');
+  return text.isEmpty ? null : text;
 }
 
-void _saySkipped(BuildContext context, int skipped) {
-  if (skipped == 0 || !context.mounted) return;
-  ScaffoldMessenger.of(context).say(
-    tr('feed.bulk.skipped', namedArgs: <String, String>{'count': '$skipped'}),
-  );
-}
-
-/// An income without an amount is left alone: a receipt needs one.
 Future<bool> _setDone(
   BuildContext context,
   WidgetRef ref,
   List<FeedRecord> records, {
   required bool done,
 }) async {
-  final List<FeedRecord> targets = <FeedRecord>[
+  final List<FeedRecord> open = <FeedRecord>[
     for (final FeedRecord r in records)
-      if (r.isPaid != done && !(done && r.isIncome && r.amount == null)) r,
+      if (r.isPaid != done) r,
   ];
   if (!done &&
-      targets.any((FeedRecord r) => r.isMandatory) &&
+      open.any((FeedRecord r) => r.isMandatory) &&
       !await confirmMandatory(context, MandatoryChange.unpay)) {
     return false;
   }
-  final Repositories repos = ref.read(repositoriesProvider);
-  final List<FeedRecord> written = await _each(
-    ref,
-    targets,
-    (FeedRecord r) => repos.setRecordDone(r, done: done),
-  );
+  final int withoutAmount = done
+      ? open.where((FeedRecord r) => r.lacksAmount).length
+      : 0;
+  final List<FeedRecord> written = await ref
+      .read(repositoriesProvider)
+      .setAllDone(open, done: done);
   ref.invalidate(periodRefreshProvider);
-  if (context.mounted) _saySkipped(context, targets.length - written.length);
+  final String? leftOut = _leftOut(
+    closed: open.length - withoutAmount - written.length,
+    withoutAmount: withoutAmount,
+  );
+  if (leftOut != null && context.mounted) {
+    ScaffoldMessenger.of(context).say(leftOut);
+  }
   return true;
 }
 
-/// Incomes have no category.
 Future<bool> _setCategory(
   BuildContext context,
   WidgetRef ref,
@@ -188,19 +186,9 @@ Future<bool> _setCategory(
 ) async {
   final CategoryChoice? choice = await pickCategory(context, selectedId: null);
   if (choice == null) return false;
-  final Repositories repos = ref.read(repositoriesProvider);
-  await _each(
-    ref,
-    <FeedRecord>[
-      for (final FeedRecord r in records)
-        if (!r.isIncome) r,
-    ],
-    (FeedRecord r) => repos.payments.update(
-      r.id,
-      categoryId: Value<String?>(choice.category?.id),
-    ),
-    frozenAllowed: true,
-  );
+  await ref
+      .read(repositoriesProvider)
+      .setCategory(records, choice.category?.id);
   return true;
 }
 
@@ -213,17 +201,18 @@ Future<bool> _delete(
       !await confirmMandatory(context, MandatoryChange.delete)) {
     return false;
   }
+  if (!context.mounted) return false;
   final Repositories repos = ref.read(repositoriesProvider);
-  final List<FeedRecord> deleted = await _each(
-    ref,
-    records,
-    repos.softDeleteRecord,
+  final ProviderContainer container = ProviderScope.containerOf(
+    context,
+    listen: false,
   );
-  ref.invalidate(periodRefreshProvider);
+  final List<FeedRecord> deleted = await repos.softDeleteAll(records);
+  container.invalidate(periodRefreshProvider);
   if (!context.mounted) return true;
-  final int skipped = records.length - deleted.length;
+  final String? leftOut = _leftOut(closed: records.length - deleted.length);
   if (deleted.isEmpty) {
-    _saySkipped(context, skipped);
+    if (leftOut != null) ScaffoldMessenger.of(context).say(leftOut);
     return true;
   }
   showUndoSnackbar(
@@ -239,17 +228,14 @@ Future<bool> _delete(
           'feed.bulk.deleted',
           namedArgs: <String, String>{'count': '${deleted.length}'},
         ),
-      if (skipped > 0)
-        tr(
-          'feed.bulk.skipped',
-          namedArgs: <String, String>{'count': '$skipped'},
-        ),
+      ?leftOut,
     ].join(' · '),
+    // Undo outlives the page, and with it [ref].
     onUndo: () async {
       for (final FeedRecord r in deleted) {
         await repos.restoreRecord(r);
       }
-      ref.invalidate(periodRefreshProvider);
+      container.invalidate(periodRefreshProvider);
     },
   );
   return true;

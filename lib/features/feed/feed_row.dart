@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback, LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show HapticFeedback, HardwareKeyboard, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/format/money_format.dart';
@@ -42,7 +43,8 @@ const double rowBorder = 0.5;
 bool hasRowBorder(FeedDensity density, {required bool table}) =>
     table || density == FeedDensity.spacious;
 
-/// Frozen rows keep only tap and long-press.
+/// A row of a closed period cannot be marked as paid or deleted; it opens,
+/// has a menu and can be moved within its day.
 class FeedRowTile extends StatelessWidget {
   const FeedRowTile({
     required this.record,
@@ -206,17 +208,15 @@ class FeedRowTile extends StatelessWidget {
                 // it.
                 Expanded(
                   child: CallbackShortcuts(
-                    bindings: <ShortcutActivator, VoidCallback>{
-                      ...menuKeys(onSecondaryTap ?? onLongPress),
-                      if (!selecting &&
-                          !isFrozen) ...<ShortcutActivator, VoidCallback>{
-                        const SingleActivator(LogicalKeyboardKey.delete):
-                            onDelete,
-                        const SingleActivator(LogicalKeyboardKey.space):
-                            onTogglePaid,
+                    bindings: menuKeys(onSecondaryTap ?? onLongPress),
+                    child: _KeyedInkWell(
+                      keys: <LogicalKeyboardKey, VoidCallback>{
+                        if (!selecting &&
+                            !isFrozen) ...<LogicalKeyboardKey, VoidCallback>{
+                          LogicalKeyboardKey.delete: onDelete,
+                          LogicalKeyboardKey.space: onTogglePaid,
+                        },
                       },
-                    },
-                    child: InkWell(
                       onTap: onTap,
                       onSecondaryTap: onSecondaryTap ?? onLongPress,
                       onLongPress: () {
@@ -230,7 +230,7 @@ class FeedRowTile extends StatelessWidget {
                           dragHandle != null
                               ? SageSpace.xs
                               : table != null
-                              ? FeedColumns.trail
+                              ? FeedTableInsets.trail
                               : SageSpace.gutter,
                           density == FeedDensity.compact ? 4 : SageSpace.sm,
                         ),
@@ -386,8 +386,60 @@ class FeedTableCells {
   final FeedColumnLayout layout;
 }
 
+/// An InkWell with [keys] of its own. They work only while the InkWell itself
+/// has the focus, so a button inside it keeps Space.
+class _KeyedInkWell extends StatefulWidget {
+  const _KeyedInkWell({
+    required this.keys,
+    required this.onTap,
+    required this.onSecondaryTap,
+    required this.onLongPress,
+    required this.child,
+  });
+
+  final Map<LogicalKeyboardKey, VoidCallback> keys;
+  final VoidCallback onTap;
+  final VoidCallback onSecondaryTap;
+  final VoidCallback onLongPress;
+  final Widget child;
+
+  @override
+  State<_KeyedInkWell> createState() => _KeyedInkWellState();
+}
+
+class _KeyedInkWellState extends State<_KeyedInkWell> {
+  late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
+    for (final MapEntry<LogicalKeyboardKey, VoidCallback> e
+        in widget.keys.entries) {
+      if (SingleActivator(e.key).accepts(event, HardwareKeyboard.instance)) {
+        e.value();
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    focusNode: _focus,
+    onTap: widget.onTap,
+    onSecondaryTap: widget.onSecondaryTap,
+    onLongPress: widget.onLongPress,
+    child: widget.child,
+  );
+}
+
 /// Space the table keeps before and after its columns.
-abstract final class FeedColumns {
+abstract final class FeedTableInsets {
   /// The paid circle and its gaps.
   static const double lead =
       SageSpace.gutter -
@@ -429,8 +481,7 @@ class FeedTableHeader extends ConsumerWidget {
     Widget cell(FeedColumn c, double room) {
       final Widget edge = _ColumnEdge(
         onLeft: c.dragsLeftEdge,
-        onDrag: (double dx) =>
-            columns.resize(c, layout.widthOf(c) + (c.dragsLeftEdge ? -dx : dx)),
+        onDrag: (double dx) => columns.widen(c, c.dragsLeftEdge ? -dx : dx),
         onDragEnd: columns.save,
         onFit: switch (fitWidth) {
           final double Function(FeedColumn) fit => () {
@@ -481,11 +532,15 @@ class FeedTableHeader extends ConsumerWidget {
     );
 
     return GestureDetector(
+      // The Columns button opens the same menu.
+      excludeFromSemantics: true,
       onSecondaryTapUp: (TapUpDetails d) =>
           _menu(context, d.globalPosition, layout, columns),
       child: Container(
-        height: 32,
-        padding: const EdgeInsets.only(left: FeedColumns.lead),
+        // A finger needs a taller Columns button than a mouse. The border
+        // takes one pixel of it.
+        height: desktopInput ? 32 : kMinInteractiveDimension + 1,
+        padding: const EdgeInsets.only(left: FeedTableInsets.lead),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: sage.hairline)),
         ),
@@ -505,7 +560,7 @@ class FeedTableHeader extends ConsumerWidget {
                 ),
               ),
             ),
-            SizedBox(width: FeedColumns.trail, child: columnsButton),
+            SizedBox(width: FeedTableInsets.trail, child: columnsButton),
           ],
         ),
       ),
@@ -520,7 +575,7 @@ class FeedTableHeader extends ConsumerWidget {
   ) async {
     final double Function(FeedColumn)? fit = fitWidth;
     final double room =
-        context.size!.width - FeedColumns.lead - FeedColumns.trail;
+        context.size!.width - FeedTableInsets.lead - FeedTableInsets.trail;
     final Object? picked = await showMenu<Object>(
       context: context,
       popUpAnimationStyle: AnimationStyle.noAnimation,
@@ -1017,50 +1072,54 @@ class _PaidCircleState extends State<_PaidCircle>
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final bool paid = widget.record.isPaid;
-    return Semantics(
-      button: widget.onTap != null,
-      label: tr(
-        'feed.bulk.${paid ? 'unmark' : 'mark'}.'
-        '${widget.record.isIncome ? 'received' : 'paid'}',
-      ),
-      excludeSemantics: true,
-      onTap: widget.onTap,
-      child: InkWell(
-        onTap: widget.onTap == null
-            ? null
-            : () {
-                HapticFeedback.lightImpact();
-                widget.onTap!();
-              },
-        customBorder: const CircleBorder(),
-        child: SizedBox.square(
-          dimension: kMinInteractiveDimension,
-          child: Center(
-            child: SizedBox(
-              width: 26,
-              height: 26,
-              child: CustomPaint(
-                foregroundPainter: _RaysPainter(
-                  progress: _rays,
-                  color: sage.accentStrong,
-                ),
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 140),
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: paid ? sage.accent : Colors.transparent,
-                      border: Border.all(
-                        color: paid ? sage.accent : sage.border,
-                        width: 1.5,
+    // Without an action it repeats what the row already says.
+    return ExcludeSemantics(
+      excluding: widget.onTap == null,
+      child: Semantics(
+        button: true,
+        label: tr(
+          'feed.bulk.${paid ? 'unmark' : 'mark'}.'
+          '${widget.record.isIncome ? 'received' : 'paid'}',
+        ),
+        excludeSemantics: true,
+        onTap: widget.onTap,
+        child: InkWell(
+          onTap: widget.onTap == null
+              ? null
+              : () {
+                  HapticFeedback.lightImpact();
+                  widget.onTap!();
+                },
+          customBorder: const CircleBorder(),
+          child: SizedBox.square(
+            dimension: kMinInteractiveDimension,
+            child: Center(
+              child: SizedBox(
+                width: 26,
+                height: 26,
+                child: CustomPaint(
+                  foregroundPainter: _RaysPainter(
+                    progress: _rays,
+                    color: sage.accentStrong,
+                  ),
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: paid ? sage.accent : Colors.transparent,
+                        border: Border.all(
+                          color: paid ? sage.accent : sage.border,
+                          width: 1.5,
+                        ),
                       ),
-                    ),
-                    child: Icon(
-                      Icons.check,
-                      size: 15,
-                      color: paid ? sage.accentOn : sage.border,
+                      child: Icon(
+                        Icons.check,
+                        size: 15,
+                        color: paid ? sage.accentOn : sage.border,
+                      ),
                     ),
                   ),
                 ),

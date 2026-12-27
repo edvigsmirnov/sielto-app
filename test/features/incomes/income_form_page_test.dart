@@ -1,36 +1,23 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:decimal/decimal.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
+import 'package:sielto/core/ui/choice_field.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
+import 'package:sielto/features/incomes/income_rule_form_page.dart';
+
+import '../../support/test_app.dart';
 
 /// The income form over a real database.
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
-
 void main() {
   late AppDatabase db;
   late LocalSettings settings;
@@ -39,16 +26,10 @@ void main() {
 
   const CalendarDate expected = CalendarDate(2026, 3, 20);
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
     repos = Repositories(
       db: db,
@@ -67,39 +48,25 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness(IncomeFormPage form) => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
+  Widget harness(Widget form, SpaceClock? clock) => testApp(
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+      if (clock != null) ...[
+        spaceClockProvider.overrideWithValue(clock),
+        repositoriesProvider.overrideWithValue(
+          Repositories(db: db, clock: clock, userId: 'user-1'),
+        ),
       ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : Scaffold(
-                    body: TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (BuildContext _) => form,
-                        ),
-                      ),
-                      child: const Text('open'),
-                    ),
-                  ),
+    ],
+    home: WithSpace(
+      Scaffold(
+        body: Builder(
+          builder: (BuildContext context) => TextButton(
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => form)),
+            child: const Text('open'),
           ),
         ),
       ),
@@ -107,32 +74,26 @@ void main() {
   );
 
   /// Lets the database answer in real time.
-  Future<void> settle(WidgetTester tester) => tester.runAsync(() async {
-    for (int i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  });
-
-  /// Closes the database streams, whose timers would outlive the test.
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
+  Future<void> settle(WidgetTester tester) =>
+      tester.runAsync(() => pumpUntilIdle(tester));
 
   Future<void> tap(WidgetTester tester, Finder target) async {
     await tester.tap(target);
     await settle(tester);
   }
 
-  Future<void> openForm(WidgetTester tester, IncomeFormPage form) async {
+  Future<void> openForm(
+    WidgetTester tester,
+    Widget form, {
+    SpaceClock? clock,
+  }) async {
     tester.view
       ..physicalSize = const Size(420, 2400)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     // After a failed expectation too, else closing the database hangs.
     addTearDown(() => unmount(tester));
-    await tester.runAsync(() => tester.pumpWidget(harness(form)));
+    await tester.runAsync(() => tester.pumpWidget(harness(form, clock)));
     await settle(tester);
     await tap(tester, find.text('open'));
   }
@@ -241,6 +202,168 @@ void main() {
 
     expect(find.text('Note'), findsNothing);
     expect(tester.widget<FilledButton>(saveButton()).enabled, isTrue);
+    await unmount(tester);
+  });
+
+  testWidgets('a regular income starts on the day chosen before', (
+    WidgetTester tester,
+  ) async {
+    await openForm(tester, const IncomeFormPage(initialDate: expected));
+
+    await tap(tester, find.byType(Switch).first);
+
+    expect(find.widgetWithText(ChoiceField<int>, '20'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a schedule changed and set back closes without a question', (
+    WidgetTester tester,
+  ) async {
+    await openForm(tester, const IncomeFormPage(regular: true));
+    await tap(tester, find.text('A weekday'));
+    await tap(tester, find.text('A fixed date'));
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    expect(find.byType(IncomeFormPage), findsNothing);
+    await unmount(tester);
+  });
+
+  /// The next form opens in a Space that plans by its incomes.
+  Future<void> planByIncomes(WidgetTester tester) => tester.runAsync(
+    () => db
+        .update(db.spaces)
+        .write(
+          const SpacesCompanion(
+            budgetMode: Value<BudgetMode>(BudgetMode.incomeDriven),
+          ),
+        ),
+  );
+
+  testWidgets('a regular income adds the earlier dates asked for', (
+    WidgetTester tester,
+  ) async {
+    await planByIncomes(tester);
+    await openForm(
+      tester,
+      const IncomeFormPage(regular: true),
+      clock: SpaceClock(
+        timezone: 'UTC',
+        now: () => DateTime.utc(2026, 10, 14, 12),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).at(0), 'Salary');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await settle(tester);
+    await tap(tester, saveButton());
+    await tap(tester, find.text('Yes, it arrived'));
+    await tap(tester, find.text('3 months back'));
+
+    final List<Income> incomes = (await tester.runAsync(
+      () => repos.incomes.inSpace(space.id),
+    ))!;
+    expect(
+      <String>[
+        for (final Income i in incomes)
+          if (i.isPaid) i.expectedDate.toIso(),
+      ],
+      <String>['2026-07-01', '2026-08-03', '2026-09-01', '2026-10-01'],
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('the number of earlier months takes digits only', (
+    WidgetTester tester,
+  ) async {
+    await planByIncomes(tester);
+    await openForm(tester, const IncomeFormPage(regular: true));
+    await tester.enterText(find.byType(TextField).at(0), 'Salary');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await settle(tester);
+    await tap(tester, saveButton());
+    await tap(tester, find.text('Yes, it arrived'));
+    await tap(tester, find.text('Another number of months'));
+
+    await tester.enterText(find.byType(TextField).last, 'five');
+    await settle(tester);
+    expect(tester.widget<FilledButton>(saveButton().last).enabled, isFalse);
+    await tester.enterText(find.byType(TextField).last, '2');
+    await settle(tester);
+
+    expect(tester.widget<FilledButton>(saveButton().last).enabled, isTrue);
+    await unmount(tester);
+  });
+
+  for (final (bool isAnchor, int day, String note) in <(bool, int, String)>[
+    (true, 18, 'The period starts on this day.'),
+    (true, 22, 'This date doesn’t change the numbers.'),
+    (false, 18, 'This date doesn’t change the numbers.'),
+  ]) {
+    testWidgets('received on the $day., anchor $isAnchor: "$note"', (
+      WidgetTester tester,
+    ) async {
+      final Income income = (await tester.runAsync(() async {
+        final IncomeRecurrenceRule rule = await repos.incomeRules.create(
+          spaceId: space.id,
+          title: 'Salary',
+          schedule: FixedDateSchedule(20),
+          isAnchor: isAnchor,
+        );
+        return repos.incomes.create(
+          spaceId: space.id,
+          title: 'Salary',
+          expectedDate: expected,
+          amount: Decimal.fromInt(300),
+          recurrenceRuleId: rule.id,
+          isPaid: true,
+          actualDate: CalendarDate(2026, 3, day),
+        );
+      }))!;
+      await openForm(tester, IncomeFormPage(incomeId: income.id));
+
+      expect(find.text(note), findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
+  testWidgets('an income deleted in its form comes back with Undo', (
+    WidgetTester tester,
+  ) async {
+    final Income income = await createIncome(tester);
+    await openForm(tester, IncomeFormPage(incomeId: income.id));
+
+    await tap(tester, find.byIcon(Icons.delete_outline));
+    expect(find.byType(IncomeFormPage), findsNothing);
+    await tap(tester, find.text('Undo'));
+
+    expect((await stored(tester)).id, income.id);
+    await unmount(tester);
+  });
+
+  testWidgets('the form of a regular income deleted elsewhere closes', (
+    WidgetTester tester,
+  ) async {
+    final IncomeRecurrenceRule rule = (await tester.runAsync(
+      () => repos.incomeRules.create(
+        spaceId: space.id,
+        title: 'Rent',
+        schedule: FixedDateSchedule(5),
+      ),
+    ))!;
+    await openForm(tester, IncomeRuleFormPage(rule: rule));
+    expect(find.byType(IncomeRuleFormPage), findsOneWidget);
+
+    await tester.runAsync(
+      () => repos.incomeRules.deleteRule(
+        rule.id,
+        mode: BudgetMode.flow,
+        today: expected,
+      ),
+    );
+    await settle(tester);
+
+    expect(find.byType(IncomeRuleFormPage), findsNothing);
     await unmount(tester);
   });
 }

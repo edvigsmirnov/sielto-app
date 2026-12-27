@@ -2,14 +2,12 @@ import 'dart:math' as math;
 
 import 'package:decimal/decimal.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart' show HapticFeedback, HardwareKeyboard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/db/repositories/payment_repository.dart';
 import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/format/money_format.dart';
@@ -32,10 +30,12 @@ import 'package:sielto/features/feed/feed_menu.dart';
 import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/feed/feed_reorder.dart';
 import 'package:sielto/features/feed/feed_row.dart';
+import 'package:sielto/features/feed/feed_scroll.dart';
 import 'package:sielto/features/feed/feed_selection.dart';
 import 'package:sielto/features/feed/feed_source.dart';
 import 'package:sielto/features/feed/feed_window.dart';
 import 'package:sielto/features/feed/record_actions.dart';
+import 'package:sielto/features/feed/record_deletion.dart';
 import 'package:sielto/features/feed/record_writes.dart';
 import 'package:sielto/features/overdue/overdue.dart';
 import 'package:sielto/features/periods/freeze_providers.dart';
@@ -52,23 +52,13 @@ class FeedPage extends ConsumerStatefulWidget {
   ConsumerState<FeedPage> createState() => _FeedPageState();
 }
 
-/// Fixed extents map scroll offsets to rows without measuring.
-const double _headerExtent = 40;
-const double _cutoffExtent = 34;
-
 class _FeedPageState extends ConsumerState<FeedPage> {
-  final ScrollController _scroll = ScrollController();
+  final FeedScroll _scroll = FeedScroll();
 
-  /// Last built list, for the scroll listener and the arrows.
-  List<FeedItem> _items = const <FeedItem>[];
+  /// The last built list, for the scroll listener and the arrows.
+  FeedExtents _extents = FeedExtents.empty;
 
   List<FeedRecord> _records = const <FeedRecord>[];
-
-  /// Offset of each item in [_items], plus the total at the end.
-  List<double> _starts = const <double>[0];
-
-  /// Date of the last header at or before each item in [_items].
-  List<CalendarDate?> _headers = const <CalendarDate?>[];
 
   bool _edgeCheckQueued = false;
 
@@ -81,154 +71,90 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   /// Top item before older rows were added above, to keep the view in place.
   FeedItem? _keptTop;
 
-  /// The Space the list was last placed in: its period, or today.
+  /// The Space the list was last placed in: its period, or today. Null while
+  /// a search shows other rows.
   String? _placedIn;
+
+  /// The period chosen by scrolling, which the list already shows.
+  String? _scrolledTo;
 
   /// The [feedGrowth] behind the current offsets.
   double? _grow;
 
-  /// Height of the figures lying over the list's top; 0 when they stand above
-  /// the list.
-  double _floatingHeight = 0;
-
-  /// How much of the floating figures has moved out at the top.
-  final ValueNotifier<double> _figuresOut = ValueNotifier<double>(0);
-
-  double _lastPixels = 0;
-
-  /// Moves to a place the app chose that are under way. A second one starts
-  /// before the first reports its end.
-  int _placements = 0;
-
-  Drag? _figuresDrag;
-
   @override
   void initState() {
     super.initState();
-    _scroll
-      ..addListener(_moveFigures)
-      ..addListener(_extendOnEdge);
-    FocusManager.instance.addListener(_clearFocusedRow);
+    _scroll.controller.addListener(_extendOnEdge);
   }
 
   @override
   void dispose() {
-    FocusManager.instance.removeListener(_clearFocusedRow);
-    _scroll
-      ..removeListener(_moveFigures)
-      ..removeListener(_extendOnEdge)
-      ..dispose();
-    _figuresOut.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// Floating figures leave as the list scrolls down and return as it scrolls
-  /// up.
-  void _moveFigures() {
-    final ScrollPosition position = _scroll.position;
-    final double moved = position.pixels - _lastPixels;
-    _lastPixels = position.pixels;
-    if (_placements > 0) return;
-    // Up without a finger: the focus moved to a row above, which the figures
-    // would cover.
-    final bool toFocus =
-        moved < 0 && position.userScrollDirection == ScrollDirection.idle;
-    _setFiguresOut(toFocus ? _floatingHeight : _figuresOut.value + moved);
-  }
-
-  /// The list does not scroll to a focused row that is in view, although the
-  /// figures cover it.
-  void _clearFocusedRow() {
-    if (_floatingHeight == 0 || !_scroll.hasClients) return;
-    final FocusNode? focused = FocusManager.instance.primaryFocus;
-    final BuildContext? row = focused?.context;
-    if (row == null) return;
-    final ScrollableState? list = Scrollable.maybeOf(row);
-    if (list?.position != _scroll.position) return;
-    final RenderBox listBox = list!.context.findRenderObject()! as RenderBox;
-    final double top =
-        focused!.rect.top - listBox.localToGlobal(Offset.zero).dy;
-    if (top < _floatingHeight - _figuresOut.value) {
-      _setFiguresOut(_floatingHeight);
-    }
-  }
-
-  /// Never further than the list has scrolled, or a gap opens above its first
-  /// row.
-  void _setFiguresOut(double out) {
-    _figuresOut.value = out.clamp(
-      0,
-      _scroll.position.pixels.clamp(0, _floatingHeight),
-    );
-  }
-
-  /// Puts [offset] at the top, under the figures when they float.
-  Future<void> _place(double offset, {bool animate = false}) async {
-    _placements++;
-    _figuresOut.value = 0;
-    if (animate) {
-      await _scroll.animateTo(
-        offset,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-      );
-    } else {
-      _scroll.jumpTo(offset);
-    }
-    _placements--;
+  /// Checks the edges after layout: a list that fits never scrolls.
+  void _queueEdgeCheck() {
+    if (_edgeCheckQueued) return;
+    _edgeCheckQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _edgeCheckQueued = false;
+      if (mounted) _extendOnEdge();
+    });
   }
 
   /// Widens the window at either end and, while the user scrolls, syncs the
   /// selected period.
   void _extendOnEdge() {
     if (!_scroll.hasClients) {
-      _figuresOut.value = 0;
+      _scroll.figuresOut.value = 0;
       _extendWhenEmpty();
       return;
     }
-    // A layout that shortens the list moves it without a scroll event.
-    _setFiguresOut(_figuresOut.value);
-    if (_scroll.position.userScrollDirection != ScrollDirection.idle) {
+    _scroll.refitFigures();
+    final ScrollPosition position = _scroll.position;
+    if (position.userScrollDirection != ScrollDirection.idle) {
       _syncPeriodToScroll();
     }
-    final ScrollPosition position = _scroll.position;
+    if (_scroll.isAnimating) {
+      _queueEdgeCheck();
+      return;
+    }
+    if (_extending) return;
     // Two screens ahead, so rows are in place before they come into view.
     final double margin = math.max(400, position.viewportDimension * 2);
-    if (_extending) return;
     final FeedWindow window = ref.read(feedWindowProvider);
     if (position.pixels <= position.minScrollExtent + margin &&
         _anyRecord((CalendarDate d) => d.isBefore(window.from))) {
-      _extending = true;
-      _keptTop = _items.firstOrNull;
-      ref.read(feedWindowProvider.notifier).extendBackwards();
+      _extendBackwards();
     } else if (position.pixels >= position.maxScrollExtent - margin) {
       if (_anyRecord((CalendarDate d) => d.isAfter(window.to))) {
-        _extending = true;
-        ref.read(feedWindowProvider.notifier).extendForwards();
+        _extendForwards();
       }
       reachPast(ref, window.to);
     }
   }
 
+  void _extendBackwards() {
+    _extending = true;
+    _keptTop = _extents.items.firstOrNull;
+    ref.read(feedWindowProvider.notifier).extendBackwards();
+  }
+
+  void _extendForwards() {
+    _extending = true;
+    ref.read(feedWindowProvider.notifier).extendForwards();
+  }
+
   /// An empty list has no edge to scroll to, so it widens by itself while
   /// entries lie outside the window.
   void _extendWhenEmpty() {
-    if (_extending || _items.isNotEmpty) return;
+    if (_extending || _extents.items.isNotEmpty) return;
     final FeedWindow window = ref.read(feedWindowProvider);
-    final bool earlier = _anyRecord(
-      (CalendarDate d) => d.isBefore(window.from),
-    );
-    if (!earlier && !_anyRecord((CalendarDate d) => d.isAfter(window.to))) {
-      return;
-    }
-    _extending = true;
-    final FeedWindowController controller = ref.read(
-      feedWindowProvider.notifier,
-    );
-    if (earlier) {
-      controller.extendBackwards();
-    } else {
-      controller.extendForwards();
+    if (_anyRecord((CalendarDate d) => d.isBefore(window.from))) {
+      _extendBackwards();
+    } else if (_anyRecord((CalendarDate d) => d.isAfter(window.to))) {
+      _extendForwards();
     }
   }
 
@@ -240,72 +166,24 @@ class _FeedPageState extends ConsumerState<FeedPage> {
         (Income i) => test(i.expectedDate),
       );
 
-  void _afterExtend(List<FeedItem> items) {
+  void _afterExtend() {
     _extending = false;
     final FeedItem? kept = _keptTop;
     _keptTop = null;
     if (kept == null) return;
-    // Keeps the view on the same item.
-    final double? y = _offsetOf((FeedItem i) => _sameItem(i, kept));
-    if (y == null || y == 0) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scroll.hasClients) return;
-      _placements++;
-      _scroll.jumpTo(_scroll.position.pixels + y);
-      _placements--;
-    });
-  }
-
-  static bool _sameItem(FeedItem a, FeedItem b) => switch ((a, b)) {
-    (final FeedHeader x, final FeedHeader y) => x.date == y.date,
-    (final FeedRow x, final FeedRow y) => x.record.id == y.record.id,
-    (final FeedCutoff x, final FeedCutoff y) => x.entryId == y.entryId,
-    _ => false,
-  };
-
-  /// Within the last built [_items].
-  double? _offsetOf(bool Function(FeedItem) test) {
-    final int i = _items.indexWhere(test);
-    return i < 0 ? null : _starts[i];
-  }
-
-  void _measure(
-    List<FeedItem> items,
-    double Function(FeedRecord) rowHeight,
-    double grow,
-  ) {
-    final List<double> starts = <double>[0];
-    final List<CalendarDate?> headers = <CalendarDate?>[];
-    CalendarDate? header;
-    for (final FeedItem item in items) {
-      if (item is FeedHeader) header = item.date;
-      headers.add(header);
-      starts.add(starts.last + _extentOf(item, rowHeight, grow));
+    if (_extents.startOf(kept) case final double added) {
+      _scroll.keepPlace(added);
     }
-    _starts = starts;
-    _headers = headers;
   }
-
-  static double _extentOf(
-    FeedItem item,
-    double Function(FeedRecord) rowHeight,
-    double grow,
-  ) => switch (item) {
-    FeedHeader() => _headerExtent * grow,
-    FeedCutoff() => _cutoffExtent * grow,
-    FeedRow(:final FeedRecord record) => rowHeight(record),
-  };
 
   /// Room under the last row so the last period can reach the top.
   double _bottomSlack(double viewport, bool byPeriod) {
     const double floor = 96;
     final BudgetPeriod? last = ref.read(incomePeriodsProvider).lastOrNull;
     if (!byPeriod || last == null) return floor;
-    final double? start = _offsetOf(
-      (FeedItem i) => i is FeedHeader && !i.date.isBefore(last.startDate),
-    );
+    final double? start = _extents.startOfDay(last.startDate);
     if (start == null) return floor;
-    return math.max(floor, viewport - (_starts.last - start));
+    return math.max(floor, viewport - (_extents.total - start));
   }
 
   @override
@@ -334,8 +212,8 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     final FeedFilter filter = ref.watch(feedFilterProvider);
     final FeedSelection selection = ref.watch(feedSelectionProvider);
     _records = _withDropped(source.records);
-    final List<FeedRecord> chosen = _selected(selection.ids);
-    _items = buildFeedItems(
+    final List<FeedRecord> chosen = _selected(selection.ids, filter);
+    final List<FeedItem> items = buildFeedItems(
       records: filter.isActive
           ? _records.where(filter.matches).toList()
           : _records,
@@ -347,55 +225,42 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           ? const <CalendarDate>[]
           : source.emptyPeriodStarts,
     );
-    final List<FeedItem> items = _items;
     final double grow = feedGrowth(context);
     final double border = hasRowBorder(density, table: table) ? rowBorder : 0;
-    _measure(
+    _extents = FeedExtents.of(
       items,
-      (FeedRecord r) =>
+      rowHeight: (FeedRecord r) =>
           rowHeightFor(context, density, hasNote: r.note != null) + border,
-      grow,
+      growth: grow,
     );
     // Every extent scales by the same factor, so the same day stays on top.
     if (_grow case final double was when was != grow && _scroll.hasClients) {
       final double offset = _scroll.position.pixels * grow / was;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) _place(offset);
+        if (mounted && _scroll.hasClients) _scroll.place(offset);
       });
     }
     _grow = grow;
-    if (_extending) _afterExtend(items);
-    // Checks the edges after layout: a list that fits never scrolls.
-    if (!_edgeCheckQueued) {
-      _edgeCheckQueued = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _edgeCheckQueued = false;
-        if (mounted) _extendOnEdge();
-      });
-    }
-    if (_placedIn != space.id && items.isNotEmpty) {
+    if (_extending) _afterExtend();
+    _queueEdgeCheck();
+    if (filter.isActive) {
+      _placedIn = null;
+    } else if (_placedIn != space.id && items.isNotEmpty) {
       _placedIn = space.id;
       final BudgetPeriod? selected = ref.read(selectedPeriodProvider);
-      if (source.byPeriod && selected != null) {
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _scrollToPeriod(selected, animate: false),
-        );
-      } else if (!filter.isActive) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          final double? y = _offsetOf(
-            (FeedItem i) => i is FeedHeader && !i.date.isBefore(source.today),
-          );
-          if (y != null && mounted && _scroll.hasClients) {
-            // maxScrollExtent is an estimate until every row is laid out.
-            _place(y);
-          }
-        });
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (source.byPeriod && selected != null) {
+          _scrollToPeriod(selected, animate: false);
+        } else if (_extents.startOfDay(source.today) case final double y
+            when _scroll.hasClients) {
+          _scroll.place(y);
+        }
+      });
     }
+    ref.listen<String?>(selectedPeriodIdProvider, _followPeriod);
     final bool atBottom = controlsAtBottom(context, ref, ControlsScreen.feed);
-    final Widget selector = PeriodSelector(
-      onJump: (BudgetPeriod p) => _scrollToPeriod(p),
-    );
+    const Widget selector = PeriodSelector();
     // The bar has to know the notice's height before it is laid out.
     final int overdueLines = textGrowth(context) > 1 ? 2 : 1;
     final bool anyOverdue = !ref.watch(overduePaymentsProvider).isEmpty;
@@ -409,8 +274,13 @@ class _FeedPageState extends ConsumerState<FeedPage> {
             money: money,
             oneRow: isSideways(context),
             onBalanceTap: space.budgetMode == BudgetMode.flow
-                ? () =>
-                      showBalanceSheet(context, ref, space: space, money: money)
+                ? () => showBalanceSheet(
+                    context,
+                    ref,
+                    space: space,
+                    money: money,
+                    shown: source.available,
+                  )
                 : null,
             overdueLines: overdueLines,
             overdueHeight: anyOverdue
@@ -428,7 +298,8 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           );
     // Fixed bars would leave a low screen no room for entries.
     final bool floats = totals != null && isLow(context);
-    _floatingHeight = floats ? totals.preferredSize.height : 0;
+    final double floatingHeight = floats ? totals.preferredSize.height : 0;
+    _scroll.floatingHeight = floatingHeight;
     void addEntry() => showQuickAddMenu(
       context,
       ref,
@@ -474,8 +345,8 @@ class _FeedPageState extends ConsumerState<FeedPage> {
               ],
         bottom: floats ? null : totals,
       ),
-      bottomNavigationBar: source.byPeriod && atBottom && (table || showsPeriod)
-          ? SafeArea(top: false, child: selector)
+      bottomNavigationBar: source.byPeriod && atBottom && showsPeriod
+          ? const SafeArea(top: false, child: selector)
           : null,
       floatingActionButton: chosen.isNotEmpty
           ? BulkActionsButton(
@@ -510,6 +381,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                           ref,
                           space: space,
                           money: money,
+                          shown: source.available,
                         )
                       : null,
                   figures:
@@ -582,7 +454,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                       ? Column(
                           children: <Widget>[
                             if (floats)
-                              SizedBox(height: _floatingHeight, child: totals),
+                              SizedBox(height: floatingHeight, child: totals),
                             Expanded(
                               child: filter.isActive
                                   ? EmptyState(
@@ -621,57 +493,66 @@ class _FeedPageState extends ConsumerState<FeedPage> {
                           builder: (BuildContext context, BoxConstraints box) =>
                               _underFigures(
                                 floats ? totals : null,
-                                FocusTraversalGroup(
-                                  child: ReorderableListView.builder(
-                                    scrollController: _scroll,
-                                    buildDefaultDragHandles: false,
-                                    padding: EdgeInsets.only(
-                                      top: _floatingHeight,
-                                      bottom: _bottomSlack(
-                                        box.maxHeight - _floatingHeight,
-                                        source.byPeriod,
+                                Focus(
+                                  focusNode: _scroll.rowsFocus,
+                                  includeSemantics: false,
+                                  child: FocusTraversalGroup(
+                                    child: ReorderableListView.builder(
+                                      scrollController: _scroll.controller,
+                                      buildDefaultDragHandles: false,
+                                      padding: EdgeInsets.only(
+                                        top: floatingHeight,
+                                        bottom: _bottomSlack(
+                                          box.maxHeight - floatingHeight,
+                                          source.byPeriod,
+                                        ),
                                       ),
+                                      itemCount: items.length,
+                                      // A jump then builds only the rows it
+                                      // ends at.
+                                      itemExtentBuilder: (int index, _) =>
+                                          _extents.extentAt(index),
+                                      itemBuilder:
+                                          (BuildContext context, int index) =>
+                                              _buildItem(
+                                                context,
+                                                items[index],
+                                                index: index,
+                                                density: density,
+                                                money: money,
+                                                dates: dates,
+                                                today: source.today,
+                                                categories:
+                                                    categories.value ??
+                                                    const <String, Category>{},
+                                                freeze: ref.watch(
+                                                  freezeLookupProvider,
+                                                ),
+                                                beyondDeadline:
+                                                    source.beyondDeadline,
+                                                canReorder:
+                                                    !filter.isActive &&
+                                                    !selection.isActive,
+                                                selection: selection,
+                                                leftAfter: table
+                                                    ? source.leftAfter
+                                                    : null,
+                                              ),
+                                      onReorderStart: (int index) =>
+                                          HapticFeedback.mediumImpact(),
+                                      onReorderItem:
+                                          (int oldIndex, int newIndex) =>
+                                              _applyReorder(
+                                                items,
+                                                resolveReorder(
+                                                  items: items,
+                                                  oldIndex: oldIndex,
+                                                  insertAt: newIndex,
+                                                  orderMode:
+                                                      space.feedOrderMode,
+                                                ),
+                                              ),
                                     ),
-                                    itemCount: items.length,
-                                    itemBuilder:
-                                        (BuildContext context, int index) =>
-                                            _buildItem(
-                                              context,
-                                              items[index],
-                                              index: index,
-                                              density: density,
-                                              money: money,
-                                              dates: dates,
-                                              today: source.today,
-                                              categories:
-                                                  categories.value ??
-                                                  const <String, Category>{},
-                                              freeze: ref.watch(
-                                                freezeLookupProvider,
-                                              ),
-                                              beyondDeadline:
-                                                  source.beyondDeadline,
-                                              canReorder:
-                                                  !filter.isActive &&
-                                                  !selection.isActive,
-                                              selection: selection,
-                                              leftAfter: table
-                                                  ? source.leftAfter
-                                                  : null,
-                                            ),
-                                    onReorderStart: (int index) =>
-                                        HapticFeedback.mediumImpact(),
-                                    onReorderItem:
-                                        (int oldIndex, int newIndex) =>
-                                            _applyReorder(
-                                              items,
-                                              resolveReorder(
-                                                items: items,
-                                                oldIndex: oldIndex,
-                                                insertAt: newIndex,
-                                                orderMode: space.feedOrderMode,
-                                              ),
-                                            ),
                                   ),
                                 ),
                               ),
@@ -707,31 +588,28 @@ class _FeedPageState extends ConsumerState<FeedPage> {
       children: <Widget>[
         Positioned.fill(child: list),
         ValueListenableBuilder<double>(
-          valueListenable: _figuresOut,
+          valueListenable: _scroll.figuresOut,
           builder: (BuildContext context, double out, Widget? child) =>
               Positioned(
                 top: -out,
                 left: 0,
                 right: 0,
-                height: _floatingHeight,
+                height: _scroll.floatingHeight,
                 child: child!,
               ),
           child: Focus(
             canRequestFocus: false,
             skipTraversal: true,
             onFocusChange: (bool inside) {
-              if (inside) _figuresOut.value = 0;
+              if (inside) _scroll.figuresOut.value = 0;
             },
             includeSemantics: false,
-            // A drag that starts on the figures scrolls the list.
             child: GestureDetector(
               excludeFromSemantics: true,
-              onVerticalDragStart: (DragStartDetails d) => _figuresDrag =
-                  _scroll.position.drag(d, () => _figuresDrag = null),
-              onVerticalDragUpdate: (DragUpdateDetails d) =>
-                  _figuresDrag?.update(d),
-              onVerticalDragEnd: (DragEndDetails d) => _figuresDrag?.end(d),
-              onVerticalDragCancel: () => _figuresDrag?.cancel(),
+              onVerticalDragStart: _scroll.startDrag,
+              onVerticalDragUpdate: _scroll.updateDrag,
+              onVerticalDragEnd: _scroll.endDrag,
+              onVerticalDragCancel: _scroll.cancelDrag,
               child: ColoredBox(
                 color: context.sage.surface,
                 // One node per figure, as inside an app bar.
@@ -823,51 +701,35 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     ];
   }
 
-  /// The selected records, in list order.
-  List<FeedRecord> _selected(Set<String> ids) => <FeedRecord>[
-    for (final FeedRecord r in _records)
-      if (ids.contains(r.id)) r,
-  ];
+  /// The selected records that [filter] shows, in list order.
+  List<FeedRecord> _selected(Set<String> ids, FeedFilter filter) =>
+      <FeedRecord>[
+        for (final FeedRecord r in _records)
+          if (ids.contains(r.id) && (!filter.isActive || filter.matches(r))) r,
+      ];
 
   /// Selects the period of the top visible day.
   void _syncPeriodToScroll() {
-    final List<BudgetPeriod> periods = ref.read(incomePeriodsProvider);
-    if (periods.isEmpty || !_scroll.hasClients) return;
-
-    final CalendarDate? top = _topVisibleDate();
+    final CalendarDate? top = _extents.dayAt(_scroll.top);
     if (top == null) return;
-
-    final BudgetPeriod? period = periodOn(periods, top);
-    if (period != null && ref.read(selectedPeriodIdProvider) != period.id) {
-      ref.read(selectedPeriodIdProvider.notifier).select(period.id);
+    final BudgetPeriod? period = periodOn(ref.read(incomePeriodsProvider), top);
+    if (period == null || ref.read(selectedPeriodIdProvider) == period.id) {
+      return;
     }
+    _scrolledTo = period.id;
+    ref.read(selectedPeriodIdProvider.notifier).select(period.id);
   }
 
-  /// First row at or below the top of the viewport, from the fixed extents.
-  /// Binary search over [_starts].
-  CalendarDate? _topVisibleDate() {
-    final List<FeedItem> items = _items;
-    if (items.isEmpty) return null;
-    final double offset = _scroll.position.pixels - _figuresOut.value;
-    int lo = 0;
-    int hi = items.length - 1;
-    // First item whose end is below the offset.
-    while (lo < hi) {
-      final int mid = (lo + hi) ~/ 2;
-      if (_starts[mid + 1] > offset) {
-        hi = mid;
-      } else {
-        lo = mid + 1;
-      }
+  /// Goes to a period chosen elsewhere: with the arrows, on the Dashboard or
+  /// in the Calendar.
+  void _followPeriod(String? _, String? id) {
+    if (id == _scrolledTo) return;
+    _scrolledTo = null;
+    // After a search the list is placed again.
+    if (id == null || ref.read(feedFilterProvider).isActive) return;
+    if (ref.read(selectedPeriodProvider) case final BudgetPeriod period) {
+      _scrollToPeriod(period);
     }
-    return _headers[lo] ?? _firstDateOf(items);
-  }
-
-  CalendarDate? _firstDateOf(List<FeedItem> items) {
-    for (final FeedItem item in items) {
-      if (item is FeedHeader) return item.date;
-    }
-    return null;
   }
 
   /// Scrolls to where [period] begins.
@@ -875,24 +737,20 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     if (!_scroll.hasClients) return;
     final FeedWindow window = ref.read(feedWindowProvider);
     if (!window.contains(period.startDate)) {
-      final FeedWindowController widen = ref.read(feedWindowProvider.notifier);
       period.startDate.isBefore(window.from)
-          ? widen.extendBackwards()
-          : widen.extendForwards();
+          ? _extendBackwards()
+          : _extendForwards();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _scrollToPeriod(period, animate: false);
       });
       return;
     }
-    final double? y = _offsetOf(
-      (FeedItem i) => i is FeedHeader && !i.date.isBefore(period.startDate),
-    );
-    if (y == null) return;
-    final double target = math.max(y, _scroll.position.minScrollExtent);
-    _place(
-      target,
-      animate: animate && !MediaQuery.disableAnimationsOf(context),
-    );
+    if (_extents.startOfDay(period.startDate) case final double y) {
+      _scroll.place(
+        y,
+        animate: animate && !MediaQuery.disableAnimationsOf(context),
+      );
+    }
   }
 
   Widget _buildItem(
@@ -910,6 +768,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
     required FeedSelection selection,
     required Map<String, Decimal>? leftAfter,
   }) {
+    final List<FeedItem> items = _extents.items;
     switch (item) {
       case FeedHeader():
         return _DayHeader(
@@ -918,7 +777,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
           today: today,
           dates: dates,
           band: leftAfter != null,
-          empty: index + 1 >= _items.length || _items[index + 1] is FeedHeader,
+          empty: index + 1 >= items.length || items[index + 1] is FeedHeader,
         );
       case FeedCutoff():
         return _CutoffLine(key: ValueKey<String>(item.key), item: item);
@@ -949,7 +808,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
             context,
             ref,
             records: selection.ids.contains(record.id)
-                ? _selected(selection.ids)
+                ? _selected(selection.ids, ref.read(feedFilterProvider))
                 : <FeedRecord>[record],
           ),
           selecting: selection.isActive,
@@ -973,7 +832,7 @@ class _FeedPageState extends ConsumerState<FeedPage> {
 
   /// Moves [record] past its neighbour in the day, without dragging.
   Widget _moveButtons(FeedRecord record, FeedOrderMode orderMode) {
-    final List<FeedItem> items = _items;
+    final List<FeedItem> items = _extents.items;
     VoidCallback? move(int step) => switch (moveWithinDay(
       items: items,
       recordId: record.id,
@@ -997,25 +856,13 @@ class _FeedPageState extends ConsumerState<FeedPage> {
         return;
 
       case ReorderWithinDay(orderedIds: final List<String> ids):
-        final Map<String, FeedRecord> byId = <String, FeedRecord>{
-          for (final FeedItem item in items)
-            if (item is FeedRow) item.record.id: item.record,
-        };
-        final Map<String, int> orders = <String, int>{
-          for (int i = 0; i < ids.length; i++)
-            ids[i]: i * PaymentRepository.sortOrderGap,
-        };
+        final Map<String, int> orders = sortOrdersOf(ids);
         setState(() => _dropped = orders);
-
-        // One transaction for the whole day.
         try {
-          await repos.db.transaction(() async {
-            for (final MapEntry<String, int> e in orders.entries) {
-              final FeedRecord? record = byId[e.key];
-              if (record == null || record.sortOrder == e.value) continue;
-              await repos.setRecordOrder(record, e.value);
-            }
-          });
+          await repos.setRecordOrders(<FeedRecord>[
+            for (final FeedItem item in items)
+              if (item is FeedRow) item.record,
+          ], orders);
         } catch (_) {
           if (mounted) setState(() => _dropped = null);
           rethrow;
@@ -1040,13 +887,11 @@ class _FeedPageState extends ConsumerState<FeedPage> {
   }
 }
 
-extension on FeedSource {
-  String availableText(MoneyFormat money) =>
-      available == null ? tr('income.amountUnknown') : money.format(available!);
-
-  String freeText(MoneyFormat money) => free != null
-      ? money.format(free!)
-      : tr(available == null ? 'income.amountUnknown' : 'feed.runsShort');
+extension on FeedFigure {
+  String text(MoneyFormat money) => switch (amount) {
+    final Decimal amount => money.format(amount),
+    null => tr(withoutAmount),
+  };
 }
 
 /// The four figures above the list, in a 2x2 grid or in one row, and the
@@ -1106,9 +951,7 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: maxTextScale,
       child: Readable(
-        maxWidth: ShellLayout.of(context) == ShellMode.phone
-            ? Readable.feed
-            : Readable.feedTable,
+        maxWidth: Readable.feed,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
             SageSpace.gutter,
@@ -1126,33 +969,14 @@ class _FeedTotals extends StatelessWidget implements PreferredSizeWidget {
               if (showsFigures)
                 ..._tileRows(<Widget>[
                   _Tile(
-                    label: tr(source.availableLabel),
-                    text: source.availableText(money),
-                    value: source.available,
+                    figure: source.start,
                     money: money,
                     highlighted: true,
                     onTap: onBalanceTap,
                   ),
-                  _Tile(
-                    label: tr(source.freeLabel),
-                    text: source.freeText(money),
-                    value: source.free,
-                    money: money,
-                    // Only "not covered" is red.
-                    valueColor: source.runsShort ? context.sage.danger : null,
-                  ),
-                  _Tile(
-                    label: tr('dashboard.paid'),
-                    text: money.format(source.paid),
-                    value: source.paid,
-                    money: money,
-                  ),
-                  _Tile(
-                    label: tr('dashboard.leftToPay'),
-                    text: money.format(source.remaining),
-                    value: source.remaining,
-                    money: money,
-                  ),
+                  _Tile(figure: source.left, money: money),
+                  _Tile(figure: source.paidFigure, money: money),
+                  _Tile(figure: source.leftToPay, money: money),
                 ]),
               OverdueChip(
                 money: money,
@@ -1192,29 +1016,19 @@ extension on _FeedTotals {
 
 class _Tile extends StatelessWidget {
   const _Tile({
-    required this.label,
-    required this.text,
-    required this.value,
+    required this.figure,
     required this.money,
-    this.valueColor,
     this.highlighted = false,
     this.onTap,
   });
 
-  final VoidCallback? onTap;
-
-  final String label;
-
-  /// Shown when [value] is null.
-  final String text;
-
-  final Decimal? value;
-
+  final FeedFigure figure;
   final MoneyFormat money;
-  final Color? valueColor;
 
   /// Accent tint.
   final bool highlighted;
+
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1237,23 +1051,25 @@ class _Tile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               Text(
-                label,
+                tr(figure.label),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: style.bodySmall?.copyWith(color: sage.inkLabel),
               ),
               const SizedBox(height: 2),
-              if (value != null)
+              if (figure.amount case final Decimal amount)
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: AnimatedMoney(value: value!, format: money.format),
+                  child: AnimatedMoney(value: amount, format: money.format),
                 )
               else
                 Text(
-                  text,
+                  figure.text(money),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: style.titleSmall?.copyWith(color: valueColor),
+                  style: style.titleSmall?.copyWith(
+                    color: figure.isShort ? sage.danger : null,
+                  ),
                 ),
             ],
           ),
@@ -1294,7 +1110,7 @@ class _DayHeader extends StatelessWidget {
       final String day =
           dates.weekdayAndDate(header.date, reference: today) + note;
       return Container(
-        height: _headerExtent * feedGrowth(context),
+        height: feedHeaderExtent * feedGrowth(context),
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(horizontal: SageSpace.gutter),
         decoration: BoxDecoration(
@@ -1314,9 +1130,9 @@ class _DayHeader extends StatelessWidget {
         ),
       );
     }
-    // Pinned to [_headerExtent] for the scroll arithmetic.
+    // Pinned to [feedHeaderExtent] for the scroll arithmetic.
     return Container(
-      height: _headerExtent * feedGrowth(context),
+      height: feedHeaderExtent * feedGrowth(context),
       alignment: Alignment.bottomLeft,
       padding: const EdgeInsets.fromLTRB(
         SageSpace.gutter,
@@ -1350,7 +1166,7 @@ class _CutoffLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     return Container(
-      height: _cutoffExtent * feedGrowth(context),
+      height: feedCutoffExtent * feedGrowth(context),
       padding: const EdgeInsets.symmetric(horizontal: SageSpace.gutter),
       // Equal lines either side, whatever the label's length.
       child: LayoutBuilder(
@@ -1453,12 +1269,10 @@ class _TableToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final SageColors sage = context.sage;
     final TextTheme text = Theme.of(context).textTheme;
-    final Decimal? free = source.free;
 
     // A small tile: the mobile figures, shrunk.
-    Widget figure(
-      String label,
-      String value, {
+    Widget tile(
+      FeedFigure figure, {
       Color? color,
       bool highlighted = false,
       VoidCallback? onTap,
@@ -1480,14 +1294,14 @@ class _TableToolbar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                label,
+                tr(figure.label),
                 style: text.labelSmall?.copyWith(color: sage.inkSecondary),
               ),
               Text(
-                value,
+                figure.text(money),
                 style: text.labelLarge?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: color ?? sage.ink,
+                  color: figure.isShort ? sage.danger : color ?? sage.ink,
                 ),
               ),
             ],
@@ -1544,9 +1358,14 @@ class _TableToolbar extends StatelessWidget {
         if (onSelect != null && !labelled)
           Tooltip(
             message: tr('common.select'),
+            excludeFromSemantics: true,
             child: OutlinedButton(
               onPressed: onSelect,
-              child: const Icon(Icons.checklist, size: 18),
+              child: Icon(
+                Icons.checklist,
+                size: 18,
+                semanticLabel: tr('common.select'),
+              ),
             ),
           )
         else
@@ -1561,21 +1380,10 @@ class _TableToolbar extends StatelessWidget {
       spacing: SageSpace.sm,
       runSpacing: SageSpace.xs,
       children: <Widget>[
-        figure(
-          tr(source.availableLabel),
-          source.availableText(money),
-          highlighted: true,
-          onTap: onBalanceTap,
-        ),
-        figure(tr('dashboard.paid'), money.format(source.paid)),
-        figure(tr('dashboard.leftToPay'), money.format(source.remaining)),
-        figure(
-          tr(source.freeLabel),
-          source.freeText(money),
-          color: source.runsShort || (free ?? Decimal.zero) < Decimal.zero
-              ? sage.danger
-              : sage.accentStrong,
-        ),
+        tile(source.start, highlighted: true, onTap: onBalanceTap),
+        tile(source.paidFigure),
+        tile(source.leftToPay),
+        tile(source.left, color: sage.accentStrong),
       ],
     );
 

@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sielto/core/crypto/database_key.dart';
 import 'package:sielto/core/crypto/envelope.dart';
@@ -12,6 +14,9 @@ class _MemoryKeyStore extends WrappingKeyStore {
   Uint8List? _key;
   String? _recoveryKey;
 
+  /// Runs once, after the next Recovery Key is stored.
+  void Function()? afterRecoveryKey;
+
   @override
   Future<Uint8List?> read() async => _key;
 
@@ -22,14 +27,60 @@ class _MemoryKeyStore extends WrappingKeyStore {
   Future<String?> readRecoveryKey() async => _recoveryKey;
 
   @override
-  Future<void> writeRecoveryKey(String recoveryKey) async =>
-      _recoveryKey = recoveryKey;
+  Future<void> writeRecoveryKey(String recoveryKey) async {
+    _recoveryKey = recoveryKey;
+    afterRecoveryKey?.call();
+    afterRecoveryKey = null;
+  }
 
   @override
   Future<void> delete() async {
     _key = null;
     _recoveryKey = null;
   }
+}
+
+/// The Windows plugin: all entries in [file], which it deletes when it cannot
+/// read it.
+class _FileStorage extends Fake implements FlutterSecureStorage {
+  _FileStorage(this.file);
+
+  final File file;
+
+  Map<String, Object?> _entries() {
+    if (!file.existsSync()) return <String, Object?>{};
+    try {
+      return jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    } on FormatException {
+      file.deleteSync();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => _entries()[key] as String?;
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => file.writeAsStringSync(
+    jsonEncode(<String, Object?>{..._entries(), key: value}),
+  );
 }
 
 void main() {
@@ -184,6 +235,35 @@ void main() {
     expect(await manager().recover('second key'), key);
   });
 
+  group('a new Recovery Key that cannot be saved leaves the earlier one', () {
+    Future<void> expectEarlierKey() async {
+      await expectLater(
+        manager().changeRecoveryKey('first key', 'second key'),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await manager().storedRecoveryKey(), 'first key');
+      expect(await manager().checkRecoveryKey('first key'), isTrue);
+    }
+
+    setUp(() async {
+      await manager().resolve();
+      await manager().setRecoveryKey('first key');
+    });
+
+    test('when its envelope cannot be written', () async {
+      Directory('${manager().envelopeBFile.path}.tmp').createSync();
+
+      await expectEarlierKey();
+    });
+
+    test('when its envelope cannot replace the earlier one', () async {
+      keyStore.afterRecoveryKey = () =>
+          File('${manager().envelopeBFile.path}.tmp').deleteSync();
+
+      await expectEarlierKey();
+    });
+  });
+
   test('destroy removes envelope B as well', () async {
     await manager().resolve();
     await manager().setRecoveryKey('correct horse');
@@ -213,6 +293,66 @@ void main() {
 
     expect(await withPassword('new pass').recover('correct horse'), key);
     expect(await withPassword('new pass').resolve(), key);
+  });
+
+  test('a password reset that fails leaves the old password', () async {
+    DatabaseKeyManager withPassword(String password) => DatabaseKeyManager(
+      directory: dir,
+      keyStore: PassphraseKeyStore(directory: dir, passphrase: password),
+    );
+    final DatabaseKey key = await withPassword('hunter22').resolve();
+    await withPassword('hunter22').setRecoveryKey('correct horse');
+    // Nothing more can be written, as on a full disk.
+    Directory('${manager().envelopeAFile.path}.tmp').createSync();
+
+    await expectLater(
+      withPassword('new pass').recover('correct horse'),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(await withPassword('hunter22').resolve(), key);
+  });
+
+  group('the one file with all keys on Windows', () {
+    late File file;
+    DatabaseKeyManager onWindows() => DatabaseKeyManager(
+      directory: dir,
+      keyStore: SecureStorageKeyStore(storage: _FileStorage(file), file: file),
+    );
+
+    setUp(() => file = File('${dir.path}/keys.dat'));
+
+    for (final (String damage, void Function() act)
+        in <(String, void Function())>[
+          ('cut', () => file.writeAsStringSync('{"envel')),
+          ('gone', () => file.deleteSync()),
+        ]) {
+      test('comes back from its copy when it is $damage', () async {
+        final DatabaseKey key = await onWindows().resolve();
+        await onWindows().setRecoveryKey('correct horse');
+        act();
+
+        expect(await onWindows().resolve(), key);
+        expect(await onWindows().storedRecoveryKey(), 'correct horse');
+      });
+    }
+
+    test('without a copy reports the recoverable failure', () async {
+      await onWindows().resolve();
+      File('${file.path}.copy').deleteSync();
+      file.writeAsStringSync('{"envel');
+
+      await expectLater(
+        onWindows().resolve(),
+        throwsA(
+          isA<DatabaseKeyUnavailable>().having(
+            (DatabaseKeyUnavailable e) => e.reason,
+            'reason',
+            DatabaseKeyFailure.keyStoreFailed,
+          ),
+        ),
+      );
+    });
   });
 
   test('without key material an existing database is locked, not reset', () {

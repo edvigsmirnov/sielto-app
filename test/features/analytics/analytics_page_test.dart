@@ -10,7 +10,9 @@ import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/analytics/analytics_data.dart';
 import 'package:sielto/features/analytics/analytics_page.dart';
+import 'package:sielto/features/analytics/analytics_parts.dart';
 import 'package:sielto/features/analytics/analytics_range.dart';
 import 'package:sielto/features/analytics/donut_chart.dart';
 
@@ -20,6 +22,9 @@ import '../../support/test_app.dart';
 void main() {
   late AppDatabase db;
   late LocalSettings settings;
+  late Category food;
+  late Future<void> Function(String title, String amount, String? categoryId)
+  spend;
 
   setUpAll(initializeTestApp);
 
@@ -40,10 +45,7 @@ void main() {
       timezone: 'Europe/Berlin',
       currencyCode: 'EUR',
     );
-    final Category food = await repos.categories.create(
-      spaceId: space.id,
-      title: 'Groceries',
-    );
+    food = await repos.categories.create(spaceId: space.id, title: 'Groceries');
     final Category transport = await repos.categories.create(
       spaceId: space.id,
       title: 'Transport',
@@ -51,7 +53,7 @@ void main() {
 
     // Inside the current month, whenever the suite runs.
     final CalendarDate today = SpaceClock(timezone: 'Europe/Berlin').today();
-    Future<void> spend(String title, String amount, String? categoryId) =>
+    spend = (String title, String amount, String? categoryId) =>
         repos.payments.create(
           spaceId: space.id,
           title: title,
@@ -71,8 +73,12 @@ void main() {
 
   tearDown(() => db.close());
 
-  Widget harness() => testApp(
+  Widget harness({bool failing = false}) => testApp(
     overrides: [
+      if (failing)
+        analyticsSlicesProvider.overrideWith(
+          (Ref ref, SliceQuery query) async => throw StateError('unreadable'),
+        ),
       databaseProvider.overrideWithValue(db),
       localSettingsProvider.overrideWithValue(settings),
     ],
@@ -82,10 +88,27 @@ void main() {
   Future<void> settle(WidgetTester tester, {bool pumpWidget = true}) =>
       tester.runAsync(() async {
         if (pumpWidget) await tester.pumpWidget(harness());
-        for (int i = 0; i < 12; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
+        await pumpUntilIdle(tester);
       });
+
+  testWidgets('totals that cannot be read are not called empty', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      await tester.pumpWidget(harness(failing: true));
+      await pumpUntil(
+        tester,
+        () => find
+            .text('Couldn’t load this data. Restart the app to try again.')
+            .evaluate()
+            .isNotEmpty,
+        awaited: 'the error',
+      );
+    });
+
+    expect(find.text('No spending in this range.'), findsNothing);
+    await unmount(tester);
+  });
 
   testWidgets('level 1 ranks the categories and draws the ring', (
     WidgetTester tester,
@@ -153,11 +176,28 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('level 2 shows the sum of the payments with one name', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() => spend('Lidl', '20', food.id));
+    await settle(tester);
+
+    await tester.tap(find.text('Groceries').last);
+    await settle(tester, pumpWidget: false);
+
+    final String value = tester
+        .widget<SliceRow>(find.widgetWithText(SliceRow, 'Lidl'))
+        .value;
+    await unmount(tester);
+
+    expect(value, '€400.00');
+  });
+
   testWidgets('the range arrows move off the month and it empties', (
     WidgetTester tester,
   ) async {
     await settle(tester);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Earlier'));
     await settle(tester, pumpWidget: false);
 
     expect(tester.takeException(), isNull);

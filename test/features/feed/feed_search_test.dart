@@ -1,20 +1,14 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:decimal/decimal.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/core/ui/bulk_button.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
@@ -27,80 +21,39 @@ import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/feed/feed_selection.dart';
 import 'package:sielto/features/periods/period_service.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 /// Search and selection in the Feed, over a real database.
 void main() {
   late AppDatabase db;
   late LocalSettings settings;
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-    SpaceClock.initialize();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     db = inMemoryDatabase();
   });
 
   tearDown(() => db.close());
 
-  Widget harness() => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        localSettingsProvider.overrideWithValue(settings),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: Consumer(
-            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                ref.watch(currentSpaceProvider) == null
-                ? const SizedBox.shrink()
-                : const FeedPage(),
-          ),
-        ),
-      ),
-    ),
+  Widget harness({double textScale = 1}) => testApp(
+    textScale: textScale,
+    overrides: [
+      databaseProvider.overrideWithValue(db),
+      localSettingsProvider.overrideWithValue(settings),
+    ],
+    home: WithSpace(const FeedPage()),
   );
 
-  /// Closes the database streams, whose timers would outlive the test.
-  Future<void> unmount(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  }
-
-  /// Pumps until [target] shows, for at most about 3 seconds.
-  Future<void> waitFor(WidgetTester tester, Finder target) =>
-      tester.runAsync(() async {
-        for (int i = 0; i < 100 && target.evaluate().isEmpty; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
-      });
+  /// Pumps until [target] shows.
+  Future<void> waitFor(WidgetTester tester, Finder target) => tester.runAsync(
+    () => pumpUntil(
+      tester,
+      () => target.evaluate().isNotEmpty,
+      awaited: '$target',
+    ),
+  );
 
   final CalendarDate today = SpaceClock(timezone: 'UTC').today();
 
@@ -108,6 +61,7 @@ void main() {
     WidgetTester tester,
     Map<String, CalendarDate> expenses, {
     BudgetMode budgetMode = BudgetMode.flow,
+    double textScale = 1,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
@@ -150,7 +104,7 @@ void main() {
           expenseType: ExpenseType.variable,
         );
       }
-      await tester.pumpWidget(harness());
+      await tester.pumpWidget(harness(textScale: textScale));
     });
     return repos;
   }
@@ -234,6 +188,7 @@ void main() {
       await open(tester, <String, CalendarDate>{
         'Food': today.addDays(-1),
       }, budgetMode: BudgetMode.incomeDriven);
+      await waitFor(tester, find.byType(PeriodSelector));
       await waitFor(tester, find.text('Missed payments'));
       expect(find.byType(PeriodSelector), findsOneWidget);
 
@@ -268,11 +223,9 @@ void main() {
   for (final (double textScale, int rows) in <(double, int)>[(1, 1), (2, 2)]) {
     testWidgets('two categories take $rows rows of the search at text scale '
         '$textScale', (WidgetTester tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = textScale;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final Repositories repos = await open(tester, <String, CalendarDate>{
         'Food': today,
-      });
+      }, textScale: textScale);
       await tester.runAsync(() async {
         final Space space = await db.select(db.spaces).getSingle();
         for (final String title in <String>['Garden', 'Music']) {
@@ -334,7 +287,13 @@ void main() {
     expect(find.byType(BulkActionsButton), findsOneWidget);
 
     await tester.runAsync(() => repos.payments.softDelete(food.id));
-    await waitFor(tester, find.text('Selected: 0'));
+    await tester.runAsync(
+      () => pumpUntil(
+        tester,
+        () => find.byType(BulkActionsButton).evaluate().isEmpty,
+        awaited: 'the end of the selection',
+      ),
+    );
 
     expect(find.text('Food'), findsNothing);
     expect(find.byType(BulkActionsButton), findsNothing);

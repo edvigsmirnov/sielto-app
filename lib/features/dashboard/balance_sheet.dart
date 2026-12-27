@@ -6,20 +6,31 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/format/money_format.dart';
 import 'package:sielto/core/ui/form_fields.dart';
+import 'package:sielto/features/space/space_ledger.dart';
 
-/// "Set current balance". Paid expenses dated on or before the snapshot day
-/// are excluded from the walk.
+/// Asks for the balance and opens with [shown], the one on the page. Saving
+/// it unchanged keeps the day it was set, since paid expenses dated on or
+/// before that day are excluded from the walk.
 Future<void> showBalanceSheet(
   BuildContext context,
   WidgetRef ref, {
   required Space space,
   required MoneyFormat money,
-}) => showAmountSheet(
-  context,
-  title: tr('balance.sheetTitle'),
-  body: tr('balance.sheetBody'),
-  money: money,
-  initial: space.manualBalance,
-  onSave: (Decimal? value) =>
-      ref.read(repositoriesProvider).spaces.setManualBalance(space.id, value!),
-);
+  required Decimal? shown,
+}) {
+  final Decimal? current = space.balanceSetOn == null ? null : shown;
+  return showAmountSheet(
+    context,
+    title: tr('balance.sheetTitle'),
+    body: tr('balance.sheetBody'),
+    money: money,
+    initial: current,
+    onSave: (Decimal? value) async {
+      if (value == current) return;
+      await ref
+          .read(repositoriesProvider)
+          .spaces
+          .setManualBalance(space.id, value!);
+    },
+  );
+}

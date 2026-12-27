@@ -21,8 +21,6 @@ class ResolvedCalendar {
 
   /// Null when no country applies.
   final String? countryCode;
-
-  bool get isComplete => missingYears.isEmpty;
 }
 
 /// The holiday cache row: the region when one is chosen, else the country.
@@ -43,19 +41,22 @@ class HolidayService {
   final HolidayBundle bundle;
   final NagerHolidayApi api;
 
-  /// Null [countryCode] skips holidays. [years] covers the materialisation span.
-  /// [mayFetch] already combines consent and offline mode.
+  /// Null [countryCode] skips holidays. [years] covers the materialization span.
+  /// [mayFetch] already combines consent and offline mode. [withCustomDays]
+  /// adds the days off marked on this device.
   Future<ResolvedCalendar> resolve({
     required String? countryCode,
     required Set<int> years,
     required bool mayFetch,
     String? region,
+    bool withCustomDays = true,
   }) async {
     final Set<CalendarDate> custom = <CalendarDate>{
-      for (final CustomNonWorkingDay d in await customDays.forCountry(
-        countryCode,
-      ))
-        d.date,
+      if (withCustomDays)
+        for (final CustomNonWorkingDay d in await customDays.forCountry(
+          countryCode,
+        ))
+          d.date,
     };
 
     if (countryCode == null) {

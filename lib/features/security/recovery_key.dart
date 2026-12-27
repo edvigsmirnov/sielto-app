@@ -4,7 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/core/crypto/envelope.dart';
-import 'package:sielto/core/crypto/key_store.dart';
+import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
@@ -14,42 +14,19 @@ import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/plate.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/features/backup/drive.dart';
+import 'package:sielto/features/security/key_manager.dart';
 
-/// Overridden at startup alongside the database.
-final Provider<DatabaseKeyManager> keyManagerProvider =
-    Provider<DatabaseKeyManager>(
-      (Ref ref) => throw StateError('keyManagerProvider was not overridden'),
-    );
+const int secretMinLength = 8;
 
-class RecoveryKeyController extends Notifier<bool> {
-  @override
-  bool build() => ref.watch(keyManagerProvider).hasRecoveryKey;
-
-  Future<void> set(String recoveryKey) async {
-    await ref.read(keyManagerProvider).setRecoveryKey(recoveryKey);
-    state = true;
-  }
-
-  /// Throws [EnvelopeException] when [current] is wrong.
-  Future<void> change(String current, String next) =>
-      ref.read(keyManagerProvider).changeRecoveryKey(current, next);
-}
-
-/// Whether envelope B exists on this device.
-final NotifierProvider<RecoveryKeyController, bool> recoveryKeySetProvider =
-    NotifierProvider<RecoveryKeyController, bool>(RecoveryKeyController.new);
-
-const int recoveryKeyMinLength = 8;
-
-/// A new Recovery Key typed twice.
-class NewRecoveryKey {
+/// A new Recovery Key or start password, typed twice.
+class NewSecret {
   final TextEditingController first = TextEditingController();
   final TextEditingController repeat = TextEditingController();
 
   Listenable get listenable => Listenable.merge(<Listenable>[first, repeat]);
 
   bool get valid =>
-      first.text.length >= recoveryKeyMinLength && first.text == repeat.text;
+      first.text.length >= secretMinLength && first.text == repeat.text;
 
   void dispose() {
     first.dispose();
@@ -57,10 +34,10 @@ class NewRecoveryKey {
   }
 }
 
-class NewRecoveryKeyFields extends StatelessWidget {
-  const NewRecoveryKeyFields({required this.draft, this.onDone, super.key});
+class NewSecretFields extends StatelessWidget {
+  const NewSecretFields({required this.draft, this.onDone, super.key});
 
-  final NewRecoveryKey draft;
+  final NewSecret draft;
 
   /// Enter in the second field, once both match.
   final VoidCallback? onDone;
@@ -78,8 +55,8 @@ class NewRecoveryKeyFields extends StatelessWidget {
             label: tr('recovery.fieldKey'),
             child: SecretField(
               controller: draft.first,
-              errorText: first.isNotEmpty && first.length < recoveryKeyMinLength
-                  ? plural('recovery.tooShort', recoveryKeyMinLength)
+              errorText: first.isNotEmpty && first.length < secretMinLength
+                  ? plural('recovery.tooShort', secretMinLength)
                   : null,
             ),
           ),
@@ -104,7 +81,11 @@ class NewRecoveryKeyFields extends StatelessWidget {
 
 /// Sets the Recovery Key, or changes it when one is set.
 class RecoveryKeyPage extends ConsumerStatefulWidget {
-  const RecoveryKeyPage({super.key});
+  const RecoveryKeyPage({this.onForgotten, super.key});
+
+  /// Whether the user may set a new key without the current one. Null offers
+  /// no such way.
+  final Future<bool> Function(BuildContext context)? onForgotten;
 
   @override
   ConsumerState<RecoveryKeyPage> createState() => _RecoveryKeyPageState();
@@ -112,7 +93,7 @@ class RecoveryKeyPage extends ConsumerStatefulWidget {
 
 class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
   final TextEditingController _current = TextEditingController();
-  final NewRecoveryKey _next = NewRecoveryKey();
+  final NewSecret _next = NewSecret();
   late final bool _changing = ref.read(recoveryKeySetProvider);
 
   /// The key exists on another device. This one cannot check it, so it is
@@ -121,12 +102,21 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
       !_changing && ref.read(localSettingsProvider).joinedAccount;
   bool _busy = false;
   bool _wrongCurrent = false;
+  bool _isForgotten = false;
+
+  bool get _asksForCurrent => _changing && !_isForgotten;
 
   @override
   void dispose() {
     _current.dispose();
     _next.dispose();
     super.dispose();
+  }
+
+  Future<void> _forget() async {
+    if (await widget.onForgotten!(context) && mounted) {
+      setState(() => _isForgotten = true);
+    }
   }
 
   Future<void> _save() async {
@@ -138,7 +128,7 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
       recoveryKeySetProvider.notifier,
     );
     try {
-      if (_changing) {
+      if (_asksForCurrent) {
         await controller.change(_current.text, _next.first.text);
       } else {
         await controller.set(_next.first.text);
@@ -151,7 +141,8 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
         });
       }
       return;
-    } on Exception {
+    } on Exception catch (e) {
+      logFailure('change the recovery key', e);
       // The key store or the envelope file failed; the page stays usable.
       if (mounted) {
         setState(() => _busy = false);
@@ -160,7 +151,7 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
       return;
     }
     // A fresh snapshot under the new key.
-    if (_changing && driveSupported) {
+    if (_changing) {
       unawaited(ref.read(driveProvider.notifier).backUp(interactive: false));
     }
     if (!mounted) return;
@@ -189,18 +180,26 @@ class _RecoveryKeyPageState extends ConsumerState<RecoveryKeyPage> {
             style: text.bodySmall,
           ),
           const SizedBox(height: SageSpace.lg),
-          if (_changing) ...<Widget>[
+          if (_asksForCurrent) ...<Widget>[
             LabelledField(
               label: tr('recovery.fieldCurrent'),
               child: SecretField(
                 controller: _current,
                 autofocus: true,
                 errorText: _wrongCurrent ? tr('recovery.wrongKey') : null,
+                selectOnError: true,
               ),
             ),
+            if (widget.onForgotten != null)
+              Center(
+                child: TextButton(
+                  onPressed: _busy ? null : _forget,
+                  child: Text(tr('recovery.forgot')),
+                ),
+              ),
             const SizedBox(height: SageSpace.lg),
           ],
-          NewRecoveryKeyFields(draft: _next, onDone: _busy ? null : _save),
+          NewSecretFields(draft: _next, onDone: _busy ? null : _save),
           if (_changing) ...<Widget>[
             const SizedBox(height: SageSpace.md),
             Text(tr('recovery.oldBackups'), style: text.bodySmall),
@@ -261,7 +260,8 @@ class _RecoveryKeyPromptState extends State<_RecoveryKeyPrompt> {
     final bool opened;
     try {
       opened = await widget.onSubmit(_key.text);
-    } on Exception {
+    } on Exception catch (e) {
+      logFailure('use the recovery key', e);
       // The key store or a file failed; the prompt stays usable.
       if (mounted) {
         setState(() {
@@ -289,10 +289,11 @@ class _RecoveryKeyPromptState extends State<_RecoveryKeyPrompt> {
       controller: _key,
       autofocus: true,
       errorText: _failed
-          ? tr('common.loadFailed')
+          ? tr('common.saveFailed')
           : _wrong
           ? tr('recovery.wrongKey')
           : null,
+      selectOnError: true,
       onSubmitted: (_) => _submit(),
     ),
     actions: ChoiceGrid(

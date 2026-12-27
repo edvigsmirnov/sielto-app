@@ -24,13 +24,12 @@ void main() {
     });
   });
 
-  group('rule 2 — the brand pair', () {
-    test('accent and accentOn swap, warningAccent does not vary', () {
+  group('the brand pair', () {
+    test('accent and accentOn swap', () {
       expect(SageColors.light.accent, SageBrand.night);
       expect(SageColors.light.accentOn, SageBrand.leaf);
       expect(SageColors.dark.accent, SageBrand.leaf);
       expect(SageColors.dark.accentOn, SageBrand.night);
-      expect(SageColors.dark.warningAccent, SageColors.light.warningAccent);
     });
 
     test('the filled button and the switch use that pair', () {
@@ -46,11 +45,12 @@ void main() {
     });
   });
 
-  group('rule 1 — roles swap, hues do not', () {
+  group('roles swap, hues do not', () {
     test('accentStrong moves to the opposite end of the ramp', () {
-      final double lightL = relativeLuminance(SageColors.light.accentStrong);
-      final double darkL = relativeLuminance(SageColors.dark.accentStrong);
-      expect(darkL, greaterThan(lightL));
+      expect(
+        SageColors.dark.accentStrong.computeLuminance(),
+        greaterThan(SageColors.light.accentStrong.computeLuminance()),
+      );
     });
 
     test('grounds keep a green bias rather than going neutral grey', () {
@@ -75,7 +75,7 @@ void main() {
     });
   });
 
-  group('rule 3 — elevation changes mechanism', () {
+  group('elevation changes mechanism', () {
     test('light lifts with shadow, dark with a lighter ground', () {
       expect(
         SageColors.light.cardRaised,
@@ -83,8 +83,8 @@ void main() {
         reason: 'light elevation is carried by shadow, not by a second ground',
       );
       expect(
-        relativeLuminance(SageColors.dark.cardRaised),
-        greaterThan(relativeLuminance(SageColors.dark.card)),
+        SageColors.dark.cardRaised.computeLuminance(),
+        greaterThan(SageColors.dark.card.computeLuminance()),
         reason: 'dark elevation needs a genuinely lighter surface, shadows are invisible',
       );
     });
@@ -177,6 +177,11 @@ void main() {
           contrastRatio(c.ink, c.dangerTint),
           greaterThanOrEqualTo(aaNormal),
           reason: 'ink on dangerTint',
+        );
+        expect(
+          contrastRatio(c.warning, c.dangerTint),
+          greaterThanOrEqualTo(aaNormal),
+          reason: 'warning on dangerTint, an overdue row',
         );
         expect(
           contrastRatio(c.accentOn, c.accent),

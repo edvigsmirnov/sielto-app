@@ -11,6 +11,7 @@ import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/devices/add_device_page.dart';
+import 'package:sielto/features/devices/device_actions.dart';
 import 'package:sielto/features/devices/join_page.dart';
 import 'package:sielto/features/security/security_page.dart';
 import 'package:sielto/features/sync/cloud_body.dart';
@@ -21,7 +22,7 @@ enum _Action { rename, unlink }
 final devicesProvider =
     FutureProvider.autoDispose<
       ({CloudResult result, List<LinkedDevice> devices})
-    >((Ref ref) => ref.read(syncProvider.notifier).devices());
+    >((Ref ref) => ref.read(deviceActionsProvider.notifier).devices());
 
 /// The devices linked to this account: rename, unlink, add.
 class DevicesPage extends ConsumerStatefulWidget {
@@ -46,7 +47,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
   }
 
   Future<void> _act(LinkedDevice device, _Action action) async {
-    final SyncController sync = ref.read(syncProvider.notifier);
+    final DeviceActions devices = ref.read(deviceActionsProvider.notifier);
     final String name = device.name ?? tr('devices.unnamed');
     switch (action) {
       case _Action.rename:
@@ -57,7 +58,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
           maxLength: TextLimits.deviceName,
         );
         if (name == null || name.isEmpty || name == device.name) return;
-        await _after(sync.renameDevice(device.id, name));
+        await _after(devices.rename(device.id, name));
       case _Action.unlink:
         final bool confirmed = await confirmDialog(
           context,
@@ -70,7 +71,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
           isDestructive: true,
         );
         if (confirmed && mounted && await confirmIdentity(context, ref)) {
-          await _after(sync.unlinkDevice(device.id));
+          await _after(devices.unlink(device.id));
         }
     }
   }
@@ -84,7 +85,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
       isDestructive: true,
     );
     if (confirmed && mounted && await confirmIdentity(context, ref)) {
-      await _after(ref.read(syncProvider.notifier).unlinkOtherDevices());
+      await _after(ref.read(deviceActionsProvider.notifier).unlinkOthers());
     }
   }
 

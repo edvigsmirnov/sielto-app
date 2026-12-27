@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
@@ -18,21 +17,10 @@ import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/backup/backup_page.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
 
-/// A key store that already holds the Recovery Key.
-class _KeyStore extends WrappingKeyStore {
-  @override
-  Future<Uint8List?> read() async => null;
-  @override
-  Future<void> write(Uint8List key) async {}
-  @override
-  Future<String?> readRecoveryKey() async => 'correct horse';
-  @override
-  Future<void> writeRecoveryKey(String recoveryKey) async {}
-  @override
-  Future<void> delete() async {}
-}
+import '../../support/fake_key_store.dart';
+import '../../support/test_app.dart';
 
 /// The save dialog answers with [path].
 class _Selector extends FileSelectorPlatform {
@@ -101,17 +89,18 @@ void main() {
       tester,
       DatabaseKeyManager(
         directory: Directory.systemTemp,
-        keyStore: _KeyStore(),
+        keyStore: FakeKeyStore(),
       ),
     );
     final Finder failed = find.text(tr('backup.saveFailed'));
 
     await tester.runAsync(() async {
       await tester.tap(find.text(tr('backup.export')));
-      for (int i = 0; i < 200 && failed.evaluate().isEmpty; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      await pumpUntil(
+        tester,
+        () => failed.evaluate().isNotEmpty,
+        awaited: 'the message about the failure',
+      );
     });
 
     expect(tester.takeException(), isNull);
@@ -119,6 +108,38 @@ void main() {
     expect(File(target).existsSync(), isFalse);
     // Disposing the scope posts drift's cancellation timers; they must fire
     // before the end-of-test timer check.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('a failed save leaves the backup it would replace whole', (
+    WidgetTester tester,
+  ) async {
+    final Directory directory = Directory.systemTemp.createTempSync('sielto_');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final File earlier = File('${directory.path}/backup.finbackup')
+      ..writeAsStringSync('earlier');
+    // In the way of the file that the save fills first.
+    Directory('${earlier.path}.part').createSync();
+    final FileSelectorPlatform selector = FileSelectorPlatform.instance;
+    FileSelectorPlatform.instance = _Selector(earlier.path);
+    addTearDown(() => FileSelectorPlatform.instance = selector);
+    final AppDatabase db = await pumpBackupPage(
+      tester,
+      DatabaseKeyManager(directory: directory, keyStore: FakeKeyStore()),
+    );
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text(tr('backup.export')));
+      await pumpUntil(
+        tester,
+        () => find.text(tr('backup.saveFailed')).evaluate().isNotEmpty,
+        awaited: 'the message about the failure',
+      );
+    });
+
+    expect(earlier.readAsStringSync(), 'earlier');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
     await tester.runAsync(db.close);
@@ -147,18 +168,19 @@ void main() {
     final Finder prompt = find.text(tr('decryption.enterRecoveryKey'));
 
     await tester.runAsync(() async {
-      Future<void> pumpUntil(bool Function() done) async {
-        for (int i = 0; i < 200 && !done(); i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      }
-
       await tester.tap(find.text(tr('backup.export')));
-      await pumpUntil(() => prompt.evaluate().isNotEmpty);
+      await pumpUntil(
+        tester,
+        () => prompt.evaluate().isNotEmpty,
+        awaited: 'the question for the recovery key',
+      );
       await tester.enterText(find.byType(TextField), 'correct horse');
       await tester.tap(find.text(tr('common.continue')));
-      await pumpUntil(() => File(target).existsSync());
+      await pumpUntil(
+        tester,
+        () => File(target).existsSync(),
+        awaited: 'the backup file',
+      );
     });
 
     expect(File(target).existsSync(), isTrue);

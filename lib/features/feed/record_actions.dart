@@ -1,7 +1,7 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sielto/app/providers.dart';
+import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/feed/feed_model.dart';
@@ -27,6 +27,10 @@ Future<void> togglePaid(
   FeedRecord record,
 ) async {
   final Repositories repos = ref.read(repositoriesProvider);
+  final ProviderContainer container = ProviderScope.containerOf(
+    context,
+    listen: false,
+  );
   final bool next = !record.isPaid;
 
   if (!next &&
@@ -36,15 +40,23 @@ Future<void> togglePaid(
   }
   if (!context.mounted) return;
 
-  if (next && record.isIncome && record.amount == null) {
-    // A receipt needs an amount.
+  if (next && record.lacksAmount) {
     openIncomeForm(context, incomeId: record.id, date: record.date);
     return;
   }
 
   CalendarDate? actual;
   if (next && record.isIncome) {
-    actual = await askReceiptDate(context, expected: record.date);
+    final Income? income = await repos.incomes.byId(record.id);
+    final bool isAnchor = await repos.incomeRules.isAnchor(
+      income?.recurrenceRuleId,
+    );
+    if (!context.mounted) return;
+    actual = await askReceiptDate(
+      context,
+      expected: record.date,
+      isAnchor: isAnchor,
+    );
     if (actual == null || !context.mounted) return;
   }
 
@@ -53,33 +65,5 @@ Future<void> togglePaid(
     () => repos.setRecordDone(record, done: next, actualDate: actual),
   );
   // An early anchor moves its cycle.
-  if (record.isIncome) ref.invalidate(periodRefreshProvider);
-}
-
-Future<void> deleteRecord(
-  BuildContext context,
-  WidgetRef ref,
-  FeedRecord record,
-) async {
-  if (record.isMandatory &&
-      !await confirmMandatory(context, MandatoryChange.delete)) {
-    return;
-  }
-  if (!context.mounted) return;
-  final Repositories repos = ref.read(repositoriesProvider);
-
-  final bool deleted = await guardWrite(
-    context,
-    () => repos.softDeleteRecord(record),
-  );
-  ref.invalidate(periodRefreshProvider);
-  if (!deleted || !context.mounted) return;
-  showUndoSnackbar(
-    context,
-    message: tr(
-      'feed.deleted',
-      namedArgs: <String, String>{'title': record.title},
-    ),
-    onUndo: () => repos.restoreRecord(record),
-  );
+  if (record.isIncome) container.invalidate(periodRefreshProvider);
 }

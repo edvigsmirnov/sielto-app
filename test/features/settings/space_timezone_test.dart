@@ -1,32 +1,18 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/settings/space_settings_page.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 void main() {
   const MethodChannel timezoneChannel = MethodChannel('flutter_timezone');
@@ -73,28 +59,12 @@ void main() {
       ),
     );
     await t.pumpWidget(
-      EasyLocalization(
-        supportedLocales: AppLocales.supported,
-        path: AppLocales.path,
-        fallbackLocale: AppLocales.fallback,
-        startLocale: AppLocales.en,
-        saveLocale: false,
-        assetLoader: const _FileAssetLoader(),
-        child: ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            localSettingsProvider.overrideWithValue(settings),
-          ],
-          child: Builder(
-            builder: (BuildContext context) => MaterialApp(
-              theme: SageTheme.light,
-              locale: context.locale,
-              supportedLocales: context.supportedLocales,
-              localizationsDelegates: context.localizationDelegates,
-              home: SpaceSettingsPage(space: space),
-            ),
-          ),
-        ),
+      testApp(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          localSettingsProvider.overrideWithValue(settings),
+        ],
+        home: SpaceSettingsPage(space: space),
       ),
     );
     await t.pumpAndSettle();

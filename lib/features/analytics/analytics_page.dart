@@ -43,15 +43,6 @@ class AnalyticsPage extends ConsumerWidget {
         ref.watch(categoryIndexProvider).value ?? const <String, Category>{};
     final bool byName =
         ref.watch(analyticsGroupingProvider) == AnalyticsGrouping.name;
-    final List<AnalyticsSlice> slices =
-        ref
-            .watch(
-              analyticsSlicesProvider((byTitle: byName, categoryKey: null)),
-            )
-            .value ??
-        const <AnalyticsSlice>[];
-    final Decimal total = AnalyticsSlice.sum(slices).total;
-
     return Scaffold(
       backgroundColor: context.sage.surface,
       appBar: sageAppBar(
@@ -92,44 +83,57 @@ class AnalyticsPage extends ConsumerWidget {
                     ref.read(analyticsGroupingProvider.notifier).select(g),
               ),
               const SizedBox(height: SageSpace.lg),
-              if (slices.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: SageSpace.xl),
-                  child: EmptyState(message: tr('analytics.empty')),
-                )
-              else if (byName) ...<Widget>[
-                Center(
-                  child: Text(
-                    money.format(total),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+              AsyncBody<List<AnalyticsSlice>>(
+                ref.watch(
+                  analyticsSlicesProvider((byTitle: byName, categoryKey: null)),
                 ),
-                const SizedBox(height: SageSpace.md),
-                for (final AnalyticsSlice slice in slices)
-                  SliceRow(
-                    label: '${slice.label} · ${slice.count}',
-                    value: money.format(slice.total),
-                  ),
-              ] else ...<Widget>[
-                _Summary(
-                  slices: slices,
-                  total: total,
-                  categories: categories,
-                  money: money,
-                ),
-                const SizedBox(height: SageSpace.lg),
-                for (final AnalyticsSlice slice in slices)
-                  _CategoryRow(
-                    slice: slice,
-                    category: categories[slice.key],
-                    money: money,
-                    onTap: () => CategoryBreakdownPage.open(
-                      context,
-                      categoryKey: slice.key,
-                      title: _titleOf(categories[slice.key]),
-                    ),
-                  ),
-              ],
+                builder: (List<AnalyticsSlice> slices) {
+                  final Decimal total = AnalyticsSlice.sum(slices).total;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      if (slices.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: SageSpace.xl),
+                          child: EmptyState(message: tr('analytics.empty')),
+                        )
+                      else if (byName) ...<Widget>[
+                        Center(
+                          child: Text(
+                            money.format(total),
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        const SizedBox(height: SageSpace.md),
+                        for (final AnalyticsSlice slice in slices)
+                          SliceRow(
+                            label: '${slice.label} · ${slice.count}',
+                            value: money.format(slice.total),
+                          ),
+                      ] else ...<Widget>[
+                        _Summary(
+                          slices: slices,
+                          total: total,
+                          categories: categories,
+                          money: money,
+                        ),
+                        const SizedBox(height: SageSpace.lg),
+                        for (final AnalyticsSlice slice in slices)
+                          _CategoryRow(
+                            slice: slice,
+                            category: categories[slice.key],
+                            money: money,
+                            onTap: () => CategoryBreakdownPage.open(
+                              context,
+                              categoryKey: slice.key,
+                              title: _titleOf(categories[slice.key]),
+                            ),
+                          ),
+                      ],
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ),

@@ -8,7 +8,6 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/detail_host.dart';
-import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/backup/drive.dart';
@@ -18,15 +17,14 @@ import 'package:sielto/features/dashboard/dashboard_page.dart';
 import 'package:sielto/features/feed/feed_filter.dart';
 import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/feed/feed_selection.dart';
-import 'package:sielto/features/members/members_page.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
 import 'package:sielto/features/security/app_lock.dart';
+import 'package:sielto/features/settings/settings_page.dart';
 import 'package:sielto/features/shell/columns_bar.dart';
+import 'package:sielto/features/shell/shell_messages.dart';
 import 'package:sielto/features/shell/shell_tab.dart';
 import 'package:sielto/features/shell/sidebar.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
-import 'package:sielto/features/sync/activity.dart';
-import 'package:sielto/features/sync/sync_controller.dart';
 import 'package:sielto/features/update/update_controller.dart';
 
 /// Dashboard, Feed and Calendar, switched by the bottom bar, the rail of a phone
@@ -55,12 +53,31 @@ class _MainShellState extends ConsumerState<MainShell> {
         }
       });
 
-  /// One panel in both wide layouts, so what is open in it survives a switch.
+  /// The right panel or the Calendar column: one host in every layout, so what
+  /// is open in it survives a change of the window.
   final GlobalKey _host = GlobalKey();
 
-  void _openInPanel(Widget page) {
-    if (_closed(_calendarRoutes, page)) return;
+  /// Opens [page] in the panel or the Calendar column, on a phone over the
+  /// whole screen.
+  void _openPage(Widget page) {
     DetailHost.push(_inside.currentContext ?? context, _route(page));
+  }
+
+  /// A second click on the button of [page] closes it.
+  void _togglePage(Widget page) {
+    if (!_toggleOpenPage(_calendarRoutes, page)) _openPage(page);
+  }
+
+  void _toggleSpaces() {
+    const Widget page = SpacesPage();
+    if (_mode == ShellMode.columns &&
+        ref.read(columnsLayoutProvider).dashboardCollapsed) {
+      ref.read(columnsLayoutProvider.notifier).toggleDashboard();
+      if (_isOpen(_dashboardRoutes, page)) return;
+    } else if (_toggleOpenPage(_dashboardRoutes, page)) {
+      return;
+    }
+    DetailHost.replace(_dashboard.currentState!, _route(page));
   }
 
   static MaterialPageRoute<void> _route(Widget page) => MaterialPageRoute<void>(
@@ -68,15 +85,18 @@ class _MainShellState extends ConsumerState<MainShell> {
     builder: (BuildContext _) => page,
   );
 
-  /// A second click on the button that opened a page closes it, or brings it
-  /// back from under the other panel.
-  bool _closed(ColumnRoutes routes, Widget page) {
+  /// Whether [page] is open in [routes], also under pages opened from it.
+  static bool _isOpen(ColumnRoutes routes, Widget page) {
     final List<Route<dynamic>> open = routes.stack
         .where((Route<dynamic> r) => r.isActive)
         .toList();
-    if (open.length < 2 || open[1].settings.name != '${page.runtimeType}') {
-      return false;
-    }
+    return open.length > 1 && open[1].settings.name == '${page.runtimeType}';
+  }
+
+  /// Closes [page] when it is open in [routes], or brings it back from under
+  /// the other panel. False when it is not open.
+  bool _toggleOpenPage(ColumnRoutes routes, Widget page) {
+    if (!_isOpen(routes, page)) return false;
     if (_isCovered(routes)) {
       _latestPanel.value = routes;
     } else {
@@ -87,22 +107,18 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   final ColumnRoutes _dashboardRoutes = ColumnRoutes();
 
-  /// The Dashboard column's navigator: Analytics and Spaces open in it.
+  /// The left panel or the Dashboard column: Analytics and Spaces open in it.
+  /// One navigator in every layout, as [_host].
   final GlobalKey<NavigatorState> _dashboard = GlobalKey<NavigatorState>();
   final ColumnRoutes _calendarRoutes = ColumnRoutes();
 
-  /// One column: the Space list slides in on the left, under its button.
-  final GlobalKey _spacesInside = GlobalKey();
-  final ColumnRoutes _spacesRoutes = ColumnRoutes();
-
   late final Listenable _openPages = Listenable.merge(<Listenable>[
     _calendarRoutes.hasPages,
-    _spacesRoutes.hasPages,
     _dashboardRoutes.hasPages,
     _latestPanel,
   ]);
 
-  /// One column: the side panel a page opened in last.
+  /// The panel or column a page opened in last.
   late final ValueNotifier<ColumnRoutes> _latestPanel =
       ValueNotifier<ColumnRoutes>(_calendarRoutes);
 
@@ -120,26 +136,73 @@ class _MainShellState extends ConsumerState<MainShell> {
       _mode == ShellMode.sidebar &&
       !_fitsBothPanels &&
       _calendarRoutes.hasPages.value &&
-      _spacesRoutes.hasPages.value &&
+      _dashboardRoutes.hasPages.value &&
       _latestPanel.value != routes;
 
   ShellMode _mode = ShellMode.phone;
 
-  /// The navigator of a panel or column with a page open, null without one.
-  NavigatorState? get _openPanel {
-    final List<ColumnRoutes> panels = switch (_mode) {
-      ShellMode.phone => const <ColumnRoutes>[],
-      ShellMode.sidebar => <ColumnRoutes>[
-        _latestPanel.value,
-        _calendarRoutes,
-        _spacesRoutes,
-      ],
-      ShellMode.columns => <ColumnRoutes>[_calendarRoutes, _dashboardRoutes],
-    };
-    return panels
-        .where((ColumnRoutes r) => r.hasPages.value)
-        .firstOrNull
-        ?.navigator;
+  /// The panels and columns with a page open, the latest first.
+  List<ColumnRoutes> get _open => <ColumnRoutes>{
+    _latestPanel.value,
+    _calendarRoutes,
+    _dashboardRoutes,
+  }.where((ColumnRoutes r) => r.hasPages.value).toList();
+
+  /// Whether the Calendar's own views are on screen.
+  bool get _showsCalendar => _mode == ShellMode.columns
+      ? !ref.read(columnsLayoutProvider).calendarCollapsed
+      : _index == ShellTabController.calendar;
+
+  /// The navigator of the right panel or the Calendar column, which [place]
+  /// lays out.
+  Widget _calendarHost(
+    Widget Function(Widget navigator, {required bool open}) place,
+  ) => DetailHost(
+    key: _host,
+    root: const CalendarPage(),
+    observers: <NavigatorObserver>[_calendarRoutes],
+    builder: (BuildContext _, Widget navigator, {required bool open}) =>
+        place(navigator, open: open),
+  );
+
+  /// The navigator of the left panel or the Dashboard column.
+  Widget _dashboardNavigator() => CallbackShortcuts(
+    bindings: <ShortcutActivator, VoidCallback>{
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          _dashboard.currentState?.maybePop(),
+    },
+    child: SemanticColumn(
+      child: Navigator(
+        key: _dashboard,
+        observers: <NavigatorObserver>[_dashboardRoutes],
+        onGenerateRoute: (RouteSettings _) => PageRouteBuilder<void>(
+          pageBuilder: (
+            BuildContext _,
+            Animation<double> _,
+            Animation<double> _,
+          ) => const _DashboardColumn(),
+        ),
+      ),
+    ),
+  );
+
+  /// A phone has no panels: what was open in them when the window got narrow
+  /// covers the [screen] until it is closed.
+  Widget _phone(Widget screen) {
+    final List<Widget> layers = <Widget>[
+      screen,
+      for (final ColumnRoutes routes in _open.reversed)
+        routes == _calendarRoutes
+            ? _calendarHost(
+                (Widget navigator, {required bool open}) => navigator,
+              )
+            : _dashboardNavigator(),
+    ];
+    return IndexedStack(
+      index: layers.length - 1,
+      sizing: StackFit.expand,
+      children: layers,
+    );
   }
 
   /// What the side columns leave to the Feed at least.
@@ -192,99 +255,111 @@ class _MainShellState extends ConsumerState<MainShell> {
       ],
     );
 
-    return Column(
+    return _calendarHost((Widget calendar, {required bool open}) {
+      final bool calendarShown = !layout.calendarCollapsed || open;
+      final double room =
+          MediaQuery.sizeOf(context).width - _minFeedWidth - 2 * _dividerWidth;
+      ColumnsLayout fitted(ColumnsLayout stored) =>
+          stored.dashboardCollapsed || !calendarShown
+          ? stored
+          : stored.fittedTo(room);
+      final ColumnsLayout widths = fitted(layout);
+      // From the stored widths as they fit on screen: the edge moves at once,
+      // also by several moves within one frame.
+      void drag({double dashboard = 0, double calendar = 0}) {
+        final ColumnsLayout dragged = fitted(ref.read(columnsLayoutProvider));
+        columns.resize(
+          dashboard: math.min(
+            dragged.dashboard + dashboard,
+            room - ColumnsLayout.min,
+          ),
+          calendar: math.min(
+            dragged.calendar + calendar,
+            room - ColumnsLayout.min,
+          ),
+        );
+      }
+
+      return Row(
+        key: _inside,
+        children: <Widget>[
+          column(
+            shown: !layout.dashboardCollapsed,
+            width: widths.dashboard,
+            rail: _Rail(
+              tab: ShellTabController.dashboard,
+              onTap: columns.toggleDashboard,
+            ),
+            child: ColumnHome(
+              label: tr(shellTabs[ShellTabController.dashboard].$3),
+              routes: _dashboardRoutes,
+              child: _dashboardNavigator(),
+            ),
+          ),
+          if (layout.dashboardCollapsed)
+            VerticalDivider(width: 1, color: sage.hairline)
+          else
+            divider((double dx) => drag(dashboard: dx)),
+          const Expanded(child: FeedPage()),
+          if (calendarShown)
+            divider((double dx) => drag(calendar: -dx))
+          else
+            VerticalDivider(width: 1, color: sage.hairline),
+          column(
+            shown: calendarShown,
+            width: widths.calendar,
+            rail: _Rail(
+              tab: ShellTabController.calendar,
+              onTap: columns.toggleCalendar,
+            ),
+            child: ColumnHome(
+              label: tr(shellTabs[ShellTabController.calendar].$3),
+              routes: _calendarRoutes,
+              child: calendar,
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  /// The sidebar and the page of the tab, with a panel on each side of it.
+  Widget _sidebar(int index, Widget pages) {
+    final String here = tr(shellTabs[index].$3);
+    Widget panel({
+      required ColumnRoutes routes,
+      required Widget navigator,
+      required bool open,
+      required Widget child,
+      Key? key,
+      bool start = false,
+    }) => SidePanel(
+      key: key,
+      start: start,
+      panel: ColumnHome(label: here, routes: routes, child: navigator),
+      open: open && !_isCovered(routes),
+      width: _panelWidth,
+      child: child,
+    );
+    return Row(
       children: <Widget>[
-        ColumnsBar(
-          onOpen: _openInPanel,
-          onSpaces: () {
-            if (_closed(_dashboardRoutes, const SpacesPage())) return;
-            if (ref.read(columnsLayoutProvider).dashboardCollapsed) {
-              ref.read(columnsLayoutProvider.notifier).toggleDashboard();
-            }
-            if (_dashboard.currentState case final NavigatorState column) {
-              DetailHost.replace(column, _route(const SpacesPage()));
-            }
-          },
-        ),
+        Sidebar(index: index, onSelect: _show),
+        VerticalDivider(width: 1, color: context.sage.hairline),
         Expanded(
-          child: DetailHost(
-            key: _host,
-            root: const CalendarPage(),
-            observers: <NavigatorObserver>[_calendarRoutes],
-            builder: (BuildContext _, Widget calendar, {required bool open}) {
-              final bool calendarShown = !layout.calendarCollapsed || open;
-              final double room =
-                  MediaQuery.sizeOf(context).width -
-                  _minFeedWidth -
-                  2 * _dividerWidth;
-              final ColumnsLayout widths =
-                  layout.dashboardCollapsed || !calendarShown
-                  ? layout
-                  : layout.fittedTo(room);
-              // From the widths on screen, so a drag moves the edge at once.
-              void drag({double dashboard = 0, double calendar = 0}) =>
-                  columns.resize(
-                    dashboard: math.min(
-                      widths.dashboard + dashboard,
-                      room - ColumnsLayout.min,
-                    ),
-                    calendar: math.min(
-                      widths.calendar + calendar,
-                      room - ColumnsLayout.min,
-                    ),
-                  );
-              return Row(
+          child: panel(
+            start: true,
+            routes: _dashboardRoutes,
+            navigator: _dashboardNavigator(),
+            open: _dashboardRoutes.hasPages.value,
+            child: _calendarHost(
+              (Widget navigator, {required bool open}) => panel(
                 key: _inside,
-                children: <Widget>[
-                  column(
-                    shown: !layout.dashboardCollapsed,
-                    width: widths.dashboard,
-                    rail: _Rail(
-                      tab: ShellTabController.dashboard,
-                      onTap: columns.toggleDashboard,
-                    ),
-                    child: ColumnHome(
-                      label: tr(shellTabs[ShellTabController.dashboard].$3),
-                      routes: _dashboardRoutes,
-                      child: Navigator(
-                        key: _dashboard,
-                        observers: <NavigatorObserver>[_dashboardRoutes],
-                        onGenerateRoute: (RouteSettings _) =>
-                            PageRouteBuilder<void>(
-                              pageBuilder: (
-                                BuildContext _,
-                                Animation<double> _,
-                                Animation<double> _,
-                              ) => const DashboardPage(),
-                            ),
-                      ),
-                    ),
-                  ),
-                  if (layout.dashboardCollapsed)
-                    VerticalDivider(width: 1, color: sage.hairline)
-                  else
-                    divider((double dx) => drag(dashboard: dx)),
-                  const Expanded(child: FeedPage()),
-                  if (calendarShown)
-                    divider((double dx) => drag(calendar: -dx))
-                  else
-                    VerticalDivider(width: 1, color: sage.hairline),
-                  column(
-                    shown: calendarShown,
-                    width: widths.calendar,
-                    rail: _Rail(
-                      tab: ShellTabController.calendar,
-                      onTap: columns.toggleCalendar,
-                    ),
-                    child: ColumnHome(
-                      label: tr(shellTabs[ShellTabController.calendar].$3),
-                      routes: _calendarRoutes,
-                      child: calendar,
-                    ),
-                  ),
-                ],
-              );
-            },
+                routes: _calendarRoutes,
+                navigator: navigator,
+                open: open,
+                child: pages,
+              ),
+            ),
           ),
         ),
       ],
@@ -321,14 +396,19 @@ class _MainShellState extends ConsumerState<MainShell> {
     HardwareKeyboard.instance.addHandler(_strayKey);
     for (final ColumnRoutes routes in <ColumnRoutes>[
       _calendarRoutes,
-      _spacesRoutes,
+      _dashboardRoutes,
     ]) {
       routes.onOpened = () => _latestPanel.value = routes;
     }
+    _calendarRoutes.other = _dashboardRoutes;
+    _openPages.addListener(_rebuild);
   }
+
+  void _rebuild() => setState(() {});
 
   @override
   void dispose() {
+    _openPages.removeListener(_rebuild);
     HardwareKeyboard.instance.removeHandler(_strayKey);
     _focus.dispose();
     _controller.dispose();
@@ -340,23 +420,6 @@ class _MainShellState extends ConsumerState<MainShell> {
     ref.read(shellTabProvider.notifier).show(index);
   }
 
-  void _goTo(int index) {
-    final int distance = (index - _index).abs();
-    _show(index);
-    // Three columns show every tab at once.
-    if (!_controller.hasClients) return;
-    // Jumps over intermediate tabs, and always with reduced motion.
-    if (distance > 1 || MediaQuery.disableAnimationsOf(context)) {
-      _controller.jumpToPage(index);
-      return;
-    }
-    _controller.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
   /// A newly opened Space starts on its Dashboard.
   void _resetOnSpaceChange() {
     ref.listen<String?>(currentSpaceIdProvider, (
@@ -366,20 +429,16 @@ class _MainShellState extends ConsumerState<MainShell> {
       if (previous == next || _index == ShellTabController.dashboard) return;
       // After the frame: the notification can arrive mid-build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _show(ShellTabController.dashboard);
-        if (_controller.hasClients) {
-          _controller.jumpToPage(ShellTabController.dashboard);
-        }
+        if (mounted) _show(ShellTabController.dashboard);
       });
     });
   }
 
-  /// Back closes a page open beside the tabs first, then leaves a selection and
-  /// the Calendar zoom, then returns to the Dashboard.
+  /// Back closes the page opened last beside the tabs first, then leaves a
+  /// selection and the Calendar zoom, then returns to the Dashboard.
   void _back() {
-    if (_openPanel case final NavigatorState panel) {
-      panel.maybePop();
+    if (_open.firstOrNull case final ColumnRoutes latest) {
+      latest.navigator?.maybePop();
       return;
     }
     final FeedSelectionController selection = ref.read(
@@ -389,29 +448,44 @@ class _MainShellState extends ConsumerState<MainShell> {
       selection.clear();
       return;
     }
-    if (_index == ShellTabController.calendar &&
-        ref.read(calendarViewProvider.notifier).back()) {
+    if (_showsCalendar && ref.read(calendarViewProvider.notifier).back()) {
       return;
     }
-    if (_index != ShellTabController.dashboard) {
-      _goTo(ShellTabController.dashboard);
-    }
+    if (_mode != ShellMode.columns) _show(ShellTabController.dashboard);
   }
 
+  /// Whether nothing is left for [_back] to do.
+  bool get _canLeave =>
+      _open.isEmpty &&
+      !ref.read(feedSelectionProvider).isActive &&
+      !(_showsCalendar &&
+          ref.read(calendarViewProvider.notifier).canGoBack()) &&
+      (_mode == ShellMode.columns || _index == ShellTabController.dashboard);
+
+  /// Shows [day] in the Calendar. Pages that cover it close first; a form with
+  /// unsaved edits asks, and stays when the user keeps it.
   Future<void> _showDay(CalendarDate day) async {
-    if (_mode == ShellMode.columns) {
-      // The Calendar may be covered by a page, or collapsed.
-      final NavigatorState? column = _calendarRoutes.navigator;
-      if (column != null && !await DetailHost.close(column)) return;
-      if (!mounted) return;
-      if (ref.read(columnsLayoutProvider).calendarCollapsed) {
-        await ref.read(columnsLayoutProvider.notifier).toggleCalendar();
-      }
+    if (!(ModalRoute.of(context)?.isCurrent ?? true) &&
+        !await DetailHost.close(Navigator.of(context))) {
+      return;
+    }
+    final List<ColumnRoutes> covering = switch (_mode) {
+      ShellMode.phone => _open,
+      ShellMode.sidebar => const <ColumnRoutes>[],
+      ShellMode.columns => <ColumnRoutes>[_calendarRoutes],
+    };
+    for (final ColumnRoutes routes in covering) {
+      if (!await DetailHost.close(routes.navigator!)) return;
+    }
+    if (!mounted) return;
+    if (_mode == ShellMode.columns &&
+        ref.read(columnsLayoutProvider).calendarCollapsed) {
+      await ref.read(columnsLayoutProvider.notifier).toggleCalendar();
       if (!mounted) return;
     }
     ref.read(selectedDateProvider.notifier).select(day);
     ref.read(calendarViewProvider.notifier).select(CalendarView.day);
-    _goTo(ShellTabController.calendar);
+    _show(ShellTabController.calendar);
   }
 
   @override
@@ -421,61 +495,11 @@ class _MainShellState extends ConsumerState<MainShell> {
     // shell is up.
     if (driveSupported) ref.watch(driveProvider);
     ref.watch(updateProvider);
-    ref.listen(syncProvider.select((SyncState s) => s.unlinked), (
-      bool? was,
-      bool now,
-    ) {
-      if (now && was == false) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('devices.wasUnlinked')),
-            duration: const Duration(seconds: 8),
-          ),
-        );
-      }
-    });
-    ref.listen(activityProvider, (List<Activity>? _, List<Activity> batch) {
-      showActivity(context, ref, batch, onShow: _showDay);
-    });
-    ref.listen(releasedPinsProvider, (List<String>? _, List<String> titles) {
-      ScaffoldMessenger.of(context).say(
-        titles.length == 1
-            ? tr(
-                'period.pinReleased',
-                namedArgs: <String, String>{'title': titles.single},
-              )
-            : plural('period.pinsReleased', titles.length),
-      );
-    });
-    ref.listen(retentionNoticeProvider, (
-      List<RetentionNotice>? _,
-      List<RetentionNotice> notices,
-    ) {
-      for (final RetentionNotice n in notices) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              tr(
-                'members.retentionNotice',
-                namedArgs: <String, String>{
-                  'name': n.name ?? tr('members.noName'),
-                  'space': n.spaceTitle,
-                },
-              ),
-            ),
-            duration: const Duration(seconds: 10),
-            persist: false,
-            action: SnackBarAction(
-              label: tr('members.title'),
-              onPressed: () =>
-                  pushPage<void>(context, MembersPage(spaceId: n.spaceId)),
-            ),
-          ),
-        );
-      }
-    });
     final int index = ref.watch(shellTabProvider);
-    final bool selecting = ref.watch(feedSelectionProvider).isActive;
+    // Both decide what Back does.
+    ref
+      ..watch(feedSelectionProvider)
+      ..watch(calendarViewProvider);
     final bool wide = isWide(context);
     final bool sideways = isSideways(context);
     final ShellMode mode = !wide
@@ -492,10 +516,6 @@ class _MainShellState extends ConsumerState<MainShell> {
         MediaQuery.sizeOf(context).width - sidebarWidth >=
         2 * _panelWidth + _minPageWidth;
     _keepPage(index);
-    _calendarRoutes.other = mode == ShellMode.columns
-        ? _dashboardRoutes
-        : _spacesRoutes;
-    final String here = tr(shellTabs[index].$3);
     final Widget pages = PageView(
       key: _pages,
       controller: _controller,
@@ -511,30 +531,22 @@ class _MainShellState extends ConsumerState<MainShell> {
           ),
       ],
     );
-    // A side panel over [child] with a navigator of its own.
-    Widget panel({
-      required GlobalKey inside,
-      required Widget root,
-      required ColumnRoutes routes,
-      required Widget child,
-      Key? key,
-      bool start = false,
-    }) => DetailHost(
-      key: key,
-      root: root,
-      observers: <NavigatorObserver>[routes],
-      builder: (BuildContext _, Widget navigator, {required bool open}) =>
-          ListenableBuilder(
-            listenable: _openPages,
-            builder: (BuildContext _, Widget? _) => SidePanel(
-              key: inside,
-              start: start,
-              panel: ColumnHome(label: here, routes: routes, child: navigator),
-              open: open && !_isCovered(routes),
-              width: _panelWidth,
-              child: child,
-            ),
+    // The bar above the wide layouts keeps clear of the status bar itself.
+    Widget underBar(Widget child) => Column(
+      children: <Widget>[
+        ColumnsBar(
+          onOpen: _togglePage,
+          onSpaces: _toggleSpaces,
+          toggles: mode == ShellMode.columns,
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: child,
           ),
+        ),
+      ],
     );
     _keys = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
@@ -542,131 +554,105 @@ class _MainShellState extends ConsumerState<MainShell> {
       const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
         ref.read(feedFilterOpenProvider.notifier).set(open: true);
         if (mode != ShellMode.columns && index != ShellTabController.feed) {
-          _goTo(ShellTabController.feed);
+          _show(ShellTabController.feed);
         }
       },
     };
-    return CallbackShortcuts(
-      bindings: _keys,
-      // Keeps a focus inside the shell, so its shortcuts hear the keys.
-      child: Focus(
-        focusNode: _focus,
-        autofocus: true,
-        child: ListenableBuilder(
-          listenable: _openPages,
-          builder: (BuildContext _, Widget? child) => PopScope(
-            canPop:
-                index == ShellTabController.dashboard &&
-                !selecting &&
-                _openPanel == null,
+    return ShellMessages(
+      onShowDay: _showDay,
+      onOpenPage: _openPage,
+      child: CallbackShortcuts(
+        bindings: _keys,
+        // Keeps a focus inside the shell, so its shortcuts hear the keys.
+        child: Focus(
+          focusNode: _focus,
+          autofocus: true,
+          child: PopScope(
+            canPop: _canLeave,
             onPopInvokedWithResult: (bool didPop, Object? _) {
               if (!didPop) _back();
             },
-            child: child!,
-          ),
-          child: Scaffold(
-            backgroundColor: context.sage.surface,
-            body: ShellLayout(
-              mode: mode,
-              child: switch (mode) {
-                ShellMode.phone when sideways => Row(
-                  children: <Widget>[
-                    FocusTraversalGroup(
-                      child: _TabRail(index: index, onSelect: _goTo),
+            child: Scaffold(
+              backgroundColor: context.sage.surface,
+              body: ShellLayout(
+                mode: mode,
+                child: switch (mode) {
+                  ShellMode.phone when sideways => _phone(
+                    Row(
+                      children: <Widget>[
+                        FocusTraversalGroup(
+                          child: _TabRail(index: index, onSelect: _show),
+                        ),
+                        Expanded(
+                          // The rail keeps clear of the left edge itself.
+                          child: MediaQuery.removePadding(
+                            context: context,
+                            removeLeft: true,
+                            child: SafeArea(
+                              top: false,
+                              bottom: false,
+                              child: pages,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    Expanded(
-                      // The rail keeps clear of the left edge itself.
-                      child: MediaQuery.removePadding(
-                        context: context,
-                        removeLeft: true,
-                        child: SafeArea(
-                          top: false,
-                          bottom: false,
-                          child: pages,
+                  ),
+                  ShellMode.phone => _phone(pages),
+                  ShellMode.sidebar => underBar(_sidebar(index, pages)),
+                  ShellMode.columns => underBar(_columns(context)),
+                },
+              ),
+              bottomNavigationBar: wide || sideways || _open.isNotEmpty
+                  ? null
+                  : FocusTraversalGroup(
+                      // A swipe up opens the Spaces switcher.
+                      child: GestureDetector(
+                        onVerticalDragEnd: (DragEndDetails d) {
+                          if ((d.primaryVelocity ?? 0) < -300) {
+                            showSpaceSwitcher(
+                              context,
+                              onSettings: () => _openPage(const SettingsPage()),
+                            );
+                          }
+                        },
+                        child: NavigationBar(
+                          selectedIndex: index,
+                          onDestinationSelected: _show,
+                          destinations: <NavigationDestination>[
+                            for (final (
+                                  IconData icon,
+                                  IconData selected,
+                                  String name,
+                                )
+                                in shellTabs)
+                              NavigationDestination(
+                                icon: Icon(icon),
+                                selectedIcon: Icon(selected),
+                                label: tr(name),
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                ),
-                ShellMode.phone => pages,
-                ShellMode.sidebar => Column(
-                  children: <Widget>[
-                    ColumnsBar(
-                      onOpen: _openInPanel,
-                      onSpaces: () {
-                        if (_closed(_spacesRoutes, const SpacesPage())) return;
-                        DetailHost.push(
-                          _spacesInside.currentContext ?? context,
-                          _route(const SpacesPage()),
-                        );
-                      },
-                      toggles: false,
-                    ),
-                    Expanded(
-                      child: Row(
-                        children: <Widget>[
-                          Sidebar(index: index, onSelect: _goTo),
-                          VerticalDivider(
-                            width: 1,
-                            color: context.sage.hairline,
-                          ),
-                          Expanded(
-                            child: panel(
-                              inside: _spacesInside,
-                              root: const SizedBox.shrink(),
-                              routes: _spacesRoutes,
-                              start: true,
-                              child: panel(
-                                key: _host,
-                                inside: _inside,
-                                root: const CalendarPage(),
-                                routes: _calendarRoutes,
-                                child: pages,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                ShellMode.columns => _columns(context),
-              },
             ),
-            bottomNavigationBar: wide || sideways
-                ? null
-                : FocusTraversalGroup(
-                    // A swipe up opens the Spaces switcher.
-                    child: GestureDetector(
-                      onVerticalDragEnd: (DragEndDetails d) {
-                        if ((d.primaryVelocity ?? 0) < -300) {
-                          showSpaceSwitcher(context);
-                        }
-                      },
-                      child: NavigationBar(
-                        selectedIndex: index,
-                        onDestinationSelected: _goTo,
-                        destinations: <NavigationDestination>[
-                          for (final (
-                                IconData icon,
-                                IconData selected,
-                                String name,
-                              )
-                              in shellTabs)
-                            NavigationDestination(
-                              icon: Icon(icon),
-                              selectedIcon: Icon(selected),
-                              label: tr(name),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The Dashboard under the pages of its column. The other layouts show it as
+/// a tab.
+class _DashboardColumn extends StatelessWidget {
+  const _DashboardColumn();
+
+  @override
+  Widget build(BuildContext context) =>
+      ShellLayout.of(context) == ShellMode.columns
+      ? const DashboardPage()
+      : const SizedBox.shrink();
 }
 
 /// The tabs of a phone held sideways, where a bottom bar would take a fifth of
@@ -734,24 +720,27 @@ class _Rail extends StatelessWidget {
     final (IconData icon, _, String name) = shellTabs[tab];
     return Material(
       color: sage.canvas,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 44,
-          child: Column(
-            children: <Widget>[
-              const SizedBox(height: SageSpace.md),
-              Icon(icon, size: 20, color: sage.inkSecondary),
-              const SizedBox(height: SageSpace.md),
-              RotatedBox(
-                quarterTurns: 3,
-                child: Text(
-                  tr(name),
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(color: sage.inkSecondary),
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            child: Column(
+              children: <Widget>[
+                const SizedBox(height: SageSpace.md),
+                Icon(icon, size: 20, color: sage.inkSecondary),
+                const SizedBox(height: SageSpace.md),
+                RotatedBox(
+                  quarterTurns: 3,
+                  child: Text(
+                    tr(name),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(color: sage.inkSecondary),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

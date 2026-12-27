@@ -1,32 +1,19 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/core/crypto/key_store.dart';
-import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/core/theme/sage_theme.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/onboarding/onboarding_page.dart';
-import 'package:sielto/features/security/recovery_key.dart';
+import 'package:sielto/features/security/key_manager.dart';
+import 'package:sielto/features/spaces/space_form_page.dart';
 
-class _FileAssetLoader extends AssetLoader {
-  const _FileAssetLoader();
-
-  @override
-  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
-    final File file = File('$path/${locale.languageCode}.json');
-    return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
-  }
-}
+import '../../support/test_app.dart';
 
 /// Answers every request with [connect].
 class _Server extends HttpOverrides {
@@ -46,15 +33,10 @@ class _Server extends HttpOverrides {
 void main() {
   late LocalSettings settings;
 
-  setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await EasyLocalization.ensureInitialized();
-  });
+  setUpAll(initializeTestApp);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    settings = await LocalSettings.load();
+    settings = await freshSettings();
     PackageInfo.setMockInitialValues(
       appName: 'Sielto',
       packageName: 'dev.edvig.sielto',
@@ -67,41 +49,20 @@ void main() {
     addTearDown(() => HttpOverrides.global = overrides);
   });
 
-  Widget harness() => EasyLocalization(
-    supportedLocales: AppLocales.supported,
-    path: AppLocales.path,
-    fallbackLocale: AppLocales.fallback,
-    startLocale: AppLocales.en,
-    saveLocale: false,
-    ignorePluralRules: false,
-    assetLoader: const _FileAssetLoader(),
-    child: ProviderScope(
-      overrides: [
-        localSettingsProvider.overrideWithValue(settings),
-        keyManagerProvider.overrideWithValue(
-          DatabaseKeyManager(directory: Directory.systemTemp),
-        ),
-        recoveryKeySetProvider.overrideWithBuild((_, _) => false),
-      ],
-      child: Builder(
-        builder: (BuildContext context) => MaterialApp(
-          theme: SageTheme.light,
-          locale: context.locale,
-          supportedLocales: context.supportedLocales,
-          localizationsDelegates: context.localizationDelegates,
-          home: const OnboardingPage(),
-        ),
+  Widget harness() => testApp(
+    overrides: [
+      localSettingsProvider.overrideWithValue(settings),
+      keyManagerProvider.overrideWithValue(
+        DatabaseKeyManager(directory: Directory.systemTemp),
       ),
-    ),
+      recoveryKeySetProvider.overrideWithBuild((_, _) => false),
+    ],
+    home: const OnboardingPage(),
   );
 
   /// Lets the settings answer in real time.
-  Future<void> settle(WidgetTester tester) => tester.runAsync(() async {
-    for (int i = 0; i < 14; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-  });
+  Future<void> settle(WidgetTester tester) =>
+      tester.runAsync(() => pumpUntilIdle(tester));
 
   /// The welcome screen with its intro over.
   Future<void> openWelcome(WidgetTester tester, Size size) async {
@@ -173,6 +134,76 @@ void main() {
     await tapText(tester, 'Next');
 
     expect(settings.updateChecks, isTrue);
+  });
+
+  testWidgets(
+    'a recovery key that cannot be saved says so and can be skipped',
+    (WidgetTester tester) async {
+      await openFirstStep(tester);
+      await tapText(tester, 'Next');
+      await tapText(tester, 'Skip');
+      await tester.enterText(find.byType(TextField).first, 'correct horse');
+      await tester.enterText(find.byType(TextField).last, 'correct horse');
+      await settle(tester);
+
+      // No data here yet, so there is nothing the key could open.
+      await tapText(tester, 'Save and continue');
+
+      expect(find.textContaining('Couldn’t save.'), findsOneWidget);
+      await tapText(tester, 'Skip for now');
+      expect(find.byType(SpaceFormPage), findsOneWidget);
+    },
+  );
+
+  testWidgets('the Back button leads from each step to the one before and to '
+      'the welcome screen', (WidgetTester tester) async {
+    await openFirstStep(tester);
+    await tapText(tester, 'Next');
+    expect(find.text('Protect the app?'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    expect(find.text('A little about you'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    expect(find.text('I already use Sielto'), findsOneWidget);
+    expect(find.text('A little about you'), findsNothing);
+  });
+
+  testWidgets('"I already use Sielto" offers to restore a backup', (
+    WidgetTester tester,
+  ) async {
+    await openWelcome(tester, const Size(412, 900));
+
+    await tapText(tester, 'I already use Sielto');
+
+    expect(find.text('Restore from a backup').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a recovery key is saved only once it is repeated', (
+    WidgetTester tester,
+  ) async {
+    bool canSave() => tester
+        .widget<FilledButton>(
+          find.ancestor(
+            of: find.text('Save and continue'),
+            matching: find.byType(FilledButton),
+          ),
+        )
+        .enabled;
+    await openFirstStep(tester);
+    await tapText(tester, 'Next');
+    await tapText(tester, 'Skip');
+    expect(canSave(), isFalse);
+
+    await tester.enterText(find.byType(TextField).first, 'garden77');
+    await tester.pump();
+    expect(canSave(), isFalse);
+
+    await tester.enterText(find.byType(TextField).last, 'garden77');
+    await tester.pump();
+    expect(canSave(), isTrue);
   });
 
   testWidgets('the first Space keeps its name and mode after Back', (

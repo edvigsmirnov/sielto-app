@@ -8,15 +8,14 @@ import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
 /// Previous and next period arrows with the cycle's dates. Moves only between
 /// existing periods.
 class PeriodSelector extends ConsumerWidget {
-  const PeriodSelector({this.onJump, super.key});
-
-  /// Set by the Feed, which scrolls to the period.
-  final void Function(BudgetPeriod period)? onJump;
+  const PeriodSelector({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,12 +78,12 @@ class PeriodSelector extends ConsumerWidget {
                     // Window computed without that year's holidays; may still narrow.
                     if (current.holidayDataIncomplete) ...<Widget>[
                       const SizedBox(width: SageSpace.xs),
-                      Tooltip(
-                        message: tr('holidays.incomplete'),
-                        child: Icon(
-                          Icons.cloud_off_outlined,
-                          size: 16,
-                          color: context.sage.inkLabel,
+                      InfoButton(
+                        dense: true,
+                        FigureInfo(
+                          topic: HelpTopic.periods,
+                          title: tr('holidays.incompleteTitle'),
+                          what: tr('holidays.incomplete'),
                         ),
                       ),
                     ],
@@ -111,10 +110,8 @@ class PeriodSelector extends ConsumerWidget {
 
   static const double _swipeVelocityThreshold = 200;
 
-  void _go(WidgetRef ref, BudgetPeriod period) {
-    ref.read(selectedPeriodIdProvider.notifier).select(period.id);
-    onJump?.call(period);
-  }
+  void _go(WidgetRef ref, BudgetPeriod period) =>
+      ref.read(selectedPeriodIdProvider.notifier).select(period.id);
 
   String _label(BudgetPeriod period, DateLabels dates, CalendarDate today) {
     final CalendarDate? end = period.endDate;
