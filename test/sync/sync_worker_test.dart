@@ -344,6 +344,18 @@ void main() {
 
   test('an edit the server refuses as frozen is kept and not resent', () async {
     final SpaceClock clock = SpaceClock(timezone: 'UTC');
+    final PaymentRepository payments = PaymentRepository(
+      db: a,
+      clock: clock,
+      userId: userId,
+    );
+    final String frozenId = (await payments.create(
+      spaceId: spaceId,
+      title: 'Groceries',
+      amount: Decimal.parse('80'),
+      dueDate: const CalendarDate(2026, 1, 20),
+      expenseType: ExpenseType.variable,
+    )).id;
     final BudgetPeriod closed =
         await BudgetPeriodRepository(
           db: a,
@@ -355,15 +367,7 @@ void main() {
           endDate: const CalendarDate(2026, 1, 31),
           anchorDate: const CalendarDate(2026, 1, 1),
         );
-    final String frozenId =
-        (await PaymentRepository(db: a, clock: clock, userId: userId).create(
-          spaceId: spaceId,
-          budgetPeriodId: closed.id,
-          title: 'Groceries',
-          amount: Decimal.parse('80'),
-          dueDate: const CalendarDate(2026, 1, 20),
-          expenseType: ExpenseType.variable,
-        )).id;
+    await payments.rebind(frozenId, closed.id);
     await syncA.syncAll();
     await syncB.syncAll();
 
