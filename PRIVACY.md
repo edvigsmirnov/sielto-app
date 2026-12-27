@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 25 December 2026
+Last updated: 27 December 2026
 
 Sielto is made by Edvig Smirnov, who is responsible for the data described here. Questions and requests: sieltoapp@gmail.com
 
@@ -10,7 +10,9 @@ Everything you enter stays on your device unless you choose otherwise. Sielto ha
 
 ## On your device
 
-Your Spaces, entries, categories and settings live in a database on your device, encrypted with SQLCipher. Its key stays in your system's secure storage, or behind your passphrase on Linux without a keyring. A random user id is made on the device when you first start the app. It names no one.
+Your Spaces, entries, categories and notes live in a database on your device, encrypted with SQLCipher. Its key stays in your system's secure storage, or behind your passphrase on Linux without a keyring. The app's own settings, such as your name, the theme, the random user id and the email of a connected Google account, are stored on the device without encryption. The random user id is made when you first start the app. It names no one.
+
+When something in the app fails, it adds a line to an error log on your device: the time, what failed, the kind of error and the place in the program, but nothing you entered. The app never sends this log. You can read and copy it in Settings → About Sielto → Error log.
 
 ## Cloud Spaces
 
@@ -55,6 +57,11 @@ Only if you turn them on. Each time it starts, the app asks GitHub for the lates
 - Settings → Security → Delete everything from the cloud removes your cloud Spaces, memberships, shown name and every device's sign-in from the server. This device keeps your Spaces as local ones.
 - On Android, uninstalling the app removes everything on that device. On Windows and Linux, uninstalling removes only the program: to remove your data too, delete the folder `%APPDATA%\dev.edvig\sielto` on Windows or `~/.local/share/dev.edvig.sielto` on Linux.
 - Drive backups stay in your Drive until you remove them, or disconnect Sielto in your Google account settings. A copy made by Android backup can stay in your Google account until you delete it there.
+
+## Legal basis
+
+- Cloud Spaces, linked devices and the other features you turn on: to provide what you asked for (GDPR Art. 6(1)(b)).
+- Your IP address after a wrong code and in Supabase's service logs: the legitimate interest in keeping the service secure (GDPR Art. 6(1)(f)).
 
 ## Your rights
 

@@ -63,9 +63,9 @@ Then add what you have to pay. See [Add an expense](#add-an-expense).
 **Left to spend** is what remains once everything you've planned is paid. The
 mark beside it shows how things stand:
 
-- Green: covered, with room to spare.
-- Orange: covered, but only just.
-- Red: there isn't enough for everything planned.
+- Green tick: covered, with room to spare.
+- Orange equals sign: covered, but only just.
+- Red exclamation mark: there isn't enough for everything planned.
 
 When the money runs short, the Dashboard shows the day it lasts until instead.
 
@@ -172,11 +172,13 @@ entries into order.
 
 1. Add an expense as usual, with the first date it's due.
 2. Choose **Repeating**, then **Monthly** or **Weekly**.
-3. Choose how many times it repeats, or **Indefinitely**.
+3. Choose how many times it repeats, or **For 2 years**.
 4. Choose **Save**.
 
-When you change or delete one date, Sielto asks whether you mean only this one,
-this and later, or all of them. Paid ones stay as they are.
+When you change one date, Sielto asks whether you mean only this one, this and
+later, or all of them. Deleting an expense removes only that date. To end the
+payment, open it and choose **Delete the repeating payment**. Paid ones stay as
+they are.
 
 ### Add a regular income
 
@@ -209,9 +211,9 @@ the anchor.
 ### Closed periods
 
 A period closes 15 days after it ends. From then on its amounts, dates and paid
-marks stay as they are, so past periods add up the same way for everyone in the
-Space. The Dashboard tells you shortly before that. In a closed period you can
-still change categories and add to notes.
+marks stay as they are and it takes no new entries, so past periods add up the
+same way for everyone in the Space. The Dashboard tells you shortly before that.
+In a closed period you can still change names and categories, and add to notes.
 
 To fix something in a closed period, the Space's creator can reopen it for 48
 hours:
@@ -224,8 +226,11 @@ hours:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/phone-calendar-dark.png"><img src=".github/assets/phone-calendar-light.png" width="260" alt="The Calendar in the Month view: spending in red, income in green, weekends and holidays on a coloured background."></picture>
 
-The Calendar shows each day's spending in red and income in green. The (i)
-explains every mark. Choose a day to see its entries, or to add one on that day.
+The Calendar shows each day's spending in red and its income in green with a
+plus. On a phone, a day of the month has room for one figure: income less
+spending. The (i) explains every mark. Choose a day to see its entries, or to
+add one on that day. The date at the top opens a list to jump to another day,
+week, month or year.
 
 Weekends, public holidays and your own days off only change when income is
 expected. Expenses never move on their own.
@@ -236,15 +241,19 @@ expected. Expenses never move on their own.
 2. Choose your country, and a region if yours has its own holidays.
 3. To add your own day off, choose **Add a date**.
 
+In a cloud Space, the country and region apply to everyone in the Space. Your own
+days off are marked in your Calendar and do not change when income is expected
+there.
+
 ## Analytics and categories
 
 ### See where the money went
 
 1. On the Dashboard, open **Detailed analytics**.
-2. Choose the range with the arrows, or open the dates to pick a month, a
-   quarter, a year or your own dates.
-3. Switch between **By category** and **By name**, and open a row to see its
-   entries.
+2. Choose the range with the arrows, or open the dates to pick a period, a
+   month, a quarter, a year or your own dates.
+3. Switch between **By category** and **By name**. Open a category to see what
+   is in it.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/phone-analytics-dark.png"><img src=".github/assets/phone-analytics-light.png" width="260" alt="Analytics by category: a ring chart and a list with rent, groceries, loans and gifts."></picture>
 
@@ -316,12 +325,16 @@ it in a password manager or on paper, because nobody can recover it for you.
 ### Restore a backup
 
 1. Open **Settings › Backup** and choose **Restore from a backup**. On a new
-   device, the same button is on the screen after **Create a Space**.
+   device, the same button is on the screen after **Create a Space** and on the
+   one after **I already use Sielto**.
 2. Choose the file, or a copy in Google Drive.
 3. Enter the recovery key the backup was made with.
 4. For a Space that is already on the device, choose whether to replace it, add
    the backup as a copy, or skip it.
 5. Choose **Restore**.
+
+A cloud Space comes back as a local one, under **Archived** at the end of the
+list of Spaces. Choose **Unarchive** there to use it again.
 
 After you change the recovery key, backups made before the change open only with
 the old one.
@@ -330,9 +343,24 @@ the old one.
 
 1. Open **Settings › Security** and turn on **App lock**.
 2. Choose a PIN of 4 to 6 digits.
-3. If your device has them, turn on **Unlock with biometrics**.
+3. If your device has them, turn on **Unlock with biometrics**. On Windows, this
+   is Windows Hello, which also accepts its own PIN.
 
 Sielto asks for the PIN at each start, and after 45 seconds in the background.
+On Linux, time spent in other windows counts too.
+
+## Updates and working offline
+
+### Update the app
+
+1. Open **Settings › About Sielto** and turn on **Check for updates**.
+2. When a version is available, choose **Update** on the phone, or **Open the
+   download page** on the computer.
+
+### Work without the network
+
+Turn on **Settings › Fully offline**. Cloud Spaces, Google Drive backups, holiday
+downloads and update checks then wait until you turn it off.
 
 ## Gestures, keyboard and mouse
 
@@ -374,7 +402,7 @@ Every gesture and key is a quicker way to something that also has a button.
 | Feed table | Drag a heading's edge | Change the column's width |
 | | Double-click a heading's edge | Fit the contents |
 | | Right-click the headings | Show or hide columns |
-| Calendar | Arrow keys | Move the selected day |
+| Calendar | Arrow keys | Move the selected day, or the month in the Year view |
 | | Page Up, Page Down, mouse wheel | Previous or next week, month or year |
 | | T | Today |
 | | W, M, Y | Week, Month and Year view |
@@ -413,8 +441,14 @@ opens only with the PIN, or with biometrics if you turned them on.
 
 ### You lost the recovery key
 
-Nobody can recover it, and changing it asks for the current one. Your data on
-this device still opens as usual, but its backups don't open without the key.
+Nobody can recover it, but you can set a new one on a device that still opens
+your data. App lock has to be on, so that only someone with the PIN can do it.
+
+1. Open **Settings › Backup › Recovery key**.
+2. Choose **Forgot the recovery key?** and confirm with your PIN or biometrics.
+3. Type the new key twice and choose **Save**.
+
+New backups open with the new key. Older ones still need the lost one.
 
 ### The app says your data can't be opened
 
@@ -430,5 +464,6 @@ Its period is closed. See [Closed periods](#closed-periods).
 ### Something else
 
 Ask in [Discussions](https://github.com/edvigsmirnov/sielto-app/discussions), or
-write to sieltoapp@gmail.com. The version number is in **Settings › About
-Sielto**.
+write to sieltoapp@gmail.com. If something failed, open **Settings › About Sielto ›
+Error log**, choose **Copy the log** and paste it into your message. It holds the
+version number, but nothing you entered.

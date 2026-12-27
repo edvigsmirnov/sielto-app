@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-Stand: 25. Dezember 2026
+Stand: 27. Dezember 2026
 
 Sielto wird von Edvig Smirnov entwickelt. Edvig Smirnov ist für die hier beschriebenen Daten verantwortlich. Fragen und Anfragen: sieltoapp@gmail.com
 
@@ -10,7 +10,9 @@ Alles, was Sie eingeben, bleibt auf Ihrem Gerät, solange Sie nichts anderes wä
 
 ## Auf Ihrem Gerät
 
-Ihre Bereiche, Einträge, Kategorien und Einstellungen liegen in einer Datenbank auf Ihrem Gerät, die mit SQLCipher verschlüsselt ist. Der Schlüssel bleibt im sicheren Speicher des Systems oder, unter Linux ohne Schlüsselbund, hinter Ihrem Passwort. Beim ersten Start der App entsteht auf dem Gerät eine zufällige Nutzer-ID. Sie enthält keinen Namen.
+Ihre Bereiche, Einträge, Kategorien und Notizen liegen in einer Datenbank auf Ihrem Gerät, die mit SQLCipher verschlüsselt ist. Der Schlüssel bleibt im sicheren Speicher des Systems oder, unter Linux ohne Schlüsselbund, hinter Ihrem Passwort. Die Einstellungen der App selbst, etwa Ihr Name, das Design, die zufällige Nutzer-ID und die E-Mail-Adresse eines verbundenen Google-Kontos, liegen unverschlüsselt auf dem Gerät. Die zufällige Nutzer-ID entsteht beim ersten Start der App. Sie enthält keinen Namen.
+
+Wenn in der App etwas fehlschlägt, ergänzt sie ein Fehlerprotokoll auf Ihrem Gerät um eine Zeile: Zeit, was fehlgeschlagen ist, Art des Fehlers und Stelle im Programm, aber nichts, was Sie eingegeben haben. Die App sendet dieses Protokoll nie. Lesen und kopieren können Sie es unter Einstellungen → Über Sielto → Fehlerprotokoll.
 
 ## Cloud-Bereiche
 
@@ -55,6 +57,11 @@ Nur, wenn Sie sie einschalten. Bei jedem Start fragt die App GitHub nach der neu
 - Einstellungen › Sicherheit › Alles aus der Cloud löschen entfernt Ihre Cloud-Bereiche, Ihre Mitgliedschaften, Ihren angezeigten Namen und die Anmeldungen aller Geräte vom Server. Auf diesem Gerät bleiben Ihre Bereiche als lokale erhalten.
 - Unter Android entfernt das Deinstallieren der App alles auf diesem Gerät. Unter Windows und Linux entfernt es nur das Programm: Um auch Ihre Daten zu entfernen, löschen Sie unter Windows den Ordner `%APPDATA%\dev.edvig\sielto` oder unter Linux `~/.local/share/dev.edvig.sielto`.
 - Backups in Google Drive bleiben dort, bis Sie sie entfernen oder Sielto in den Einstellungen Ihres Google-Kontos trennen. Eine Kopie, die das Backup von Android erstellt hat, kann in Ihrem Google-Konto bleiben, bis Sie sie dort löschen.
+
+## Rechtsgrundlage
+
+- Cloud-Bereiche, gekoppelte Geräte und andere Funktionen, die Sie einschalten: um bereitzustellen, was Sie angefordert haben (Art. 6 Abs. 1 lit. b DSGVO).
+- Ihre IP-Adresse nach einem falschen Code und in den Dienstprotokollen von Supabase: das berechtigte Interesse an einem sicheren Dienst (Art. 6 Abs. 1 lit. f DSGVO).
 
 ## Ihre Rechte
 

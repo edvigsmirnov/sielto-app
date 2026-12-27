@@ -24,6 +24,9 @@ It doesn't connect to your bank. You enter every figure yourself, so it works
 the same for a salary, freelance income that comes and goes, or a trip with
 friends.
 
+Sielto is in testing before version 1.0. It runs on Android, Windows and Linux.
+Apple platforms are out of scope for now.
+
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/desktop-dark.png"><img src=".github/assets/desktop-light.png" width="75%" alt="Sielto on a computer: the Dashboard with €1,186.90 left to spend, the Feed of payments and the Calendar, side by side."></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/phone-dashboard-dark.png"><img src=".github/assets/phone-dashboard-light.png" width="23%" alt="The same budget on a phone: the Dashboard with €1,186.90 left to spend."></picture>
@@ -55,7 +58,7 @@ get mixed up. A Space has one of three types:
 
 - **Regular income.** For a household with a salary or a stipend. Periods run
   from one payday to the next on their own, and a payday that lands on a
-  weekend or a holiday moves to the nearest working day.
+  weekend or a holiday moves to the next working day.
 - **Flow.** For irregular income, or when you just want to see ahead. Start
   from the money you have now and watch how far it goes.
 - **Budget.** For a goal or an event. Set an amount, a date or both, record
@@ -92,7 +95,7 @@ Sielto is available in English, German and Russian, in light and dark.
 
 - **No account.** No email, no phone number. Even your name is optional.
 - **Nothing is collected.** No telemetry and no analytics about you.
-- **Encrypted and offline.** Everything lives in an encrypted database on your
+- **Encrypted and offline.** Your budgets live in an encrypted database on your
   device. You can lock the app with a PIN or biometrics.
 - **Backups only you can open.** Save them to a file, or to your own Google
   Drive once a day. The recovery key that opens them is yours alone.
@@ -133,14 +136,16 @@ The `-windows.zip` file runs without installing: unpack it and open
 ### Linux
 
 The files are for 64-bit Intel and AMD processors, and for Ubuntu 22.04, Mint 21,
-Debian 12, Fedora 36 or newer systems. Run the command for yours in the folder
-with the downloaded file:
+Debian 12, Fedora 36 or newer systems.
+
+Every release uses the same file names, so first delete an older download of
+Sielto from the folder. Then run the command for your system there:
 
 | System | File | Command |
 |---|---|---|
-| Debian, Ubuntu, Mint | `.deb` | `sudo apt install ./sielto-app_*.deb` |
-| Fedora | `.rpm` | `sudo dnf install ./sielto-app-*.rpm` |
-| Others | `.AppImage` | `chmod +x sielto-app-*.AppImage && ./sielto-app-*.AppImage` |
+| Debian, Ubuntu, Mint | `.deb` | `sudo apt install ./sielto-app_amd64.deb` |
+| Fedora | `.rpm` | `sudo dnf install ./sielto-app-x86_64.rpm` |
+| Others | `.AppImage` | `chmod +x sielto-app-x86_64.AppImage && ./sielto-app-x86_64.AppImage` |
 
 The `.tar.gz` file runs from any folder, and its `INSTALL.txt` lists what it
 needs. Without a desktop keyring, Sielto asks for a password at each start.
@@ -149,21 +154,18 @@ now**, enter the recovery key and sign in.
 
 ## Help
 
-- The [manual](MANUAL.md) covers every part of the app, step by step. Shorter
+- The [manual](MANUAL.md) shows the main tasks step by step. Shorter
   answers are in the app under Settings › Help.
 - Questions, ideas and bugs:
   [Discussions](https://github.com/edvigsmirnov/sielto-app/discussions), or
   sieltoapp@gmail.com.
 
-## Status
-
-In testing before version 1.0. Apple platforms are out of scope for now.
-
 ## Building
 
 You'll need the Flutter SDK on `stable`. Android builds also need JDK 17 and
 the Android SDK. Windows needs the Visual Studio C++ build tools, including the
-ATL component. Linux needs the GTK development headers and `libsecret-1-dev`.
+ATL component. On Debian and Ubuntu, a build needs the packages `clang cmake
+ninja-build pkg-config g++ libgtk-3-dev liblzma-dev libsecret-1-dev`.
 
 ```sh
 flutter pub get
@@ -172,6 +174,13 @@ flutter run -d linux            # or: -d windows, -d <your android device>
 flutter build apk --release
 flutter build windows --release
 flutter build linux --release
+```
+
+The checks to run before a change:
+
+```sh
+flutter analyze
+flutter test
 ```
 
 On Windows, enable Developer Mode first. Flutter needs it to create the plugin
