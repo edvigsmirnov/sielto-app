@@ -12,7 +12,7 @@
     "Easter Monday"
   ],
   "2026-05-01": [
-    "Labour Day / Indian Arrival Day"
+    "Labour Day"
   ],
   "2026-05-25": [
     "Whit Monday"
@@ -20,13 +20,19 @@
   "2026-06-04": [
     "Corpus Christi"
   ],
-  "2026-08-03": [
+  "2026-08-01": [
     "Emancipation Day"
   ],
-  "2026-08-11": [
-    "Carnival"
+  "2026-08-10": [
+    "Carnival Monday"
   ],
-  "2026-10-25": [
+  "2026-08-11": [
+    "Carnival Tuesday"
+  ],
+  "2026-10-19": [
+    "National Heroes' Day"
+  ],
+  "2026-10-26": [
     "Thanksgiving Day"
   ],
   "2026-12-25": [
@@ -38,7 +44,7 @@
   "2027-01-01": [
     "New Year's Day"
   ],
-  "2027-02-07": [
+  "2027-02-08": [
     "Independence Day"
   ],
   "2027-03-26": [
@@ -48,7 +54,7 @@
     "Easter Monday"
   ],
   "2027-05-01": [
-    "Labour Day / Indian Arrival Day"
+    "Labour Day"
   ],
   "2027-05-17": [
     "Whit Monday"
@@ -59,8 +65,14 @@
   "2027-08-02": [
     "Emancipation Day"
   ],
-  "2027-08-11": [
-    "Carnival"
+  "2027-08-09": [
+    "Carnival Monday"
+  ],
+  "2027-08-10": [
+    "Carnival Tuesday"
+  ],
+  "2027-10-19": [
+    "National Heroes' Day"
   ],
   "2027-10-25": [
     "Thanksgiving Day"
@@ -68,7 +80,7 @@
   "2027-12-25": [
     "Christmas Day"
   ],
-  "2027-12-26": [
+  "2027-12-27": [
     "Boxing Day"
   ],
   "2028-01-01": [
@@ -84,7 +96,7 @@
     "Easter Monday"
   ],
   "2028-05-01": [
-    "Labour Day / Indian Arrival Day"
+    "Labour Day"
   ],
   "2028-06-05": [
     "Whit Monday"
@@ -92,11 +104,17 @@
   "2028-06-15": [
     "Corpus Christi"
   ],
-  "2028-08-07": [
+  "2028-08-01": [
     "Emancipation Day"
   ],
-  "2028-08-11": [
-    "Carnival"
+  "2028-08-14": [
+    "Carnival Monday"
+  ],
+  "2028-08-15": [
+    "Carnival Tuesday"
+  ],
+  "2028-10-19": [
+    "National Heroes' Day"
   ],
   "2028-10-25": [
     "Thanksgiving Day"
@@ -120,7 +138,7 @@
     "Easter Monday"
   ],
   "2029-05-01": [
-    "Labour Day / Indian Arrival Day"
+    "Labour Day"
   ],
   "2029-05-21": [
     "Whit Monday"
@@ -128,11 +146,17 @@
   "2029-05-31": [
     "Corpus Christi"
   ],
-  "2029-08-06": [
+  "2029-08-01": [
     "Emancipation Day"
   ],
-  "2029-08-11": [
-    "Carnival"
+  "2029-08-13": [
+    "Carnival Monday"
+  ],
+  "2029-08-14": [
+    "Carnival Tuesday"
+  ],
+  "2029-10-19": [
+    "National Heroes' Day"
   ],
   "2029-10-25": [
     "Thanksgiving Day"
@@ -156,7 +180,7 @@
     "Easter Monday"
   ],
   "2030-05-01": [
-    "Labour Day / Indian Arrival Day"
+    "Labour Day"
   ],
   "2030-06-10": [
     "Whit Monday"
@@ -164,11 +188,17 @@
   "2030-06-20": [
     "Corpus Christi"
   ],
-  "2030-08-05": [
+  "2030-08-01": [
     "Emancipation Day"
   ],
-  "2030-08-11": [
-    "Carnival"
+  "2030-08-12": [
+    "Carnival Monday"
+  ],
+  "2030-08-13": [
+    "Carnival Tuesday"
+  ],
+  "2030-10-19": [
+    "National Heroes' Day"
   ],
   "2030-10-25": [
     "Thanksgiving Day"
@@ -192,7 +222,7 @@
     "Easter Monday"
   ],
   "2031-05-01": [
-    "Labour Day / Indian Arrival Day"
+    "Labour Day"
   ],
   "2031-06-02": [
     "Whit Monday"
@@ -200,11 +230,17 @@
   "2031-06-12": [
     "Corpus Christi"
   ],
-  "2031-08-04": [
+  "2031-08-01": [
     "Emancipation Day"
   ],
   "2031-08-11": [
-    "Carnival"
+    "Carnival Monday"
+  ],
+  "2031-08-12": [
+    "Carnival Tuesday"
+  ],
+  "2031-10-20": [
+    "National Heroes' Day"
   ],
   "2031-10-25": [
     "Thanksgiving Day"

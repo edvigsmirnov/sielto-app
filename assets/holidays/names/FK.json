@@ -27,12 +27,6 @@
   "2026-12-27": [
     "Christmas Holiday"
   ],
-  "2026-12-30": [
-    "Government Holiday"
-  ],
-  "2026-12-31": [
-    "Government Holiday"
-  ],
   "2027-01-01": [
     "New Year's Day"
   ],
@@ -60,12 +54,6 @@
   ],
   "2027-12-27": [
     "Christmas Holiday"
-  ],
-  "2027-12-30": [
-    "Government Holiday"
-  ],
-  "2027-12-31": [
-    "Government Holiday"
   ],
   "2028-01-03": [
     "New Year's Day"
@@ -95,12 +83,6 @@
   "2028-12-27": [
     "Christmas Holiday"
   ],
-  "2028-12-30": [
-    "Government Holiday"
-  ],
-  "2028-12-31": [
-    "Government Holiday"
-  ],
   "2029-01-01": [
     "New Year's Day"
   ],
@@ -128,12 +110,6 @@
   ],
   "2029-12-27": [
     "Christmas Holiday"
-  ],
-  "2029-12-30": [
-    "Government Holiday"
-  ],
-  "2029-12-31": [
-    "Government Holiday"
   ],
   "2030-01-01": [
     "New Year's Day"
@@ -163,12 +139,6 @@
   "2030-12-27": [
     "Christmas Holiday"
   ],
-  "2030-12-30": [
-    "Government Holiday"
-  ],
-  "2030-12-31": [
-    "Government Holiday"
-  ],
   "2031-01-01": [
     "New Year's Day"
   ],
@@ -196,11 +166,5 @@
   ],
   "2031-12-27": [
     "Christmas Holiday"
-  ],
-  "2031-12-30": [
-    "Government Holiday"
-  ],
-  "2031-12-31": [
-    "Government Holiday"
   ]
 }

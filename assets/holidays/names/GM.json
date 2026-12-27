@@ -38,22 +38,20 @@
   "2027-03-29": [
     "Easter Monday"
   ],
-  "2027-05-01": [
+  "2027-05-03": [
     "Labour Day"
   ],
   "2027-05-25": [
     "Africa Day"
   ],
-  "2027-07-22": [
-    "Revolution Day"
-  ],
-  "2027-08-15": [
+  "2027-08-16": [
     "Assumption Day"
   ],
-  "2027-12-25": [
-    "Christmas Day"
+  "2027-12-27": [
+    "Christmas Day / St. Stephen's Day",
+    "Christmas Day / Boxing Day"
   ],
-  "2028-01-01": [
+  "2028-01-03": [
     "New Year's Day"
   ],
   "2028-02-18": [
@@ -71,19 +69,20 @@
   "2028-05-25": [
     "Africa Day"
   ],
-  "2028-07-22": [
-    "Revolution Day"
-  ],
   "2028-08-15": [
     "Assumption Day"
   ],
   "2028-12-25": [
     "Christmas Day"
   ],
+  "2028-12-26": [
+    "St. Stephen's Day",
+    "Boxing Day"
+  ],
   "2029-01-01": [
     "New Year's Day"
   ],
-  "2029-02-18": [
+  "2029-02-19": [
     "Independence Day"
   ],
   "2029-03-30": [
@@ -98,14 +97,15 @@
   "2029-05-25": [
     "Africa Day"
   ],
-  "2029-07-22": [
-    "Revolution Day"
-  ],
   "2029-08-15": [
     "Assumption Day"
   ],
   "2029-12-25": [
     "Christmas Day"
+  ],
+  "2029-12-26": [
+    "St. Stephen's Day",
+    "Boxing Day"
   ],
   "2030-01-01": [
     "New Year's Day"

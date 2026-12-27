@@ -1,602 +1,314 @@
 {
+  "2026-01-01": [
+    "New Year's Day",
+    "Año Nuevo"
+  ],
+  "2026-04-02": [
+    "Maundy Thursday",
+    "Jueves Santo"
+  ],
+  "2026-04-03": [
+    "Good Friday",
+    "Viernes Santo"
+  ],
+  "2026-04-04": [
+    "Holy Saturday",
+    "Sábado Santo"
+  ],
   "2026-05-01": [
     "Labour Day",
     "Día del Trabajo"
   ],
-  "2026-05-03": [
-    "The Day of the Cross",
-    "Día de la Cru"
-  ],
-  "2026-05-07": [
-    "Soldiers' Day",
-    "Día del Soldado"
-  ],
   "2026-05-10": [
-    "Mother's Day / Father's Day",
-    "Día de las Madres / Día del Padre"
+    "Mother's Day",
+    "Día de las Madres"
   ],
-  "2026-08-01": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2026-08-02": [
-    "August Festivals",
-    "Fiestas de agosto"
+  "2026-06-17": [
+    "Father's Day",
+    "Día del Padre"
   ],
   "2026-08-03": [
     "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2026-08-04": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2026-08-05": [
     "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2026-08-06": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2026-08-07": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Feast of the Divine Saviour of the World",
+    "Fiesta del Divino Salvador del Mundo"
   ],
   "2026-09-15": [
     "Independence Day",
     "Día de la Independencia"
   ],
-  "2026-10-01": [
-    "Children's Day",
-    "Día del niño"
-  ],
-  "2026-10-12": [
-    "Ethnic Pride Day",
-    "Día de la raza"
-  ],
   "2026-11-02": [
-    "Day of the Dead",
-    "El día de los difuntos"
-  ],
-  "2026-11-07": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2026-11-08": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2026-11-09": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2026-11-10": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2026-11-11": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2026-11-12": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2026-11-13": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2026-11-21": [
-    "Day of the Queen of Peace",
-    "Dia de la Reina de la Paz"
+    "All Souls' Day",
+    "Día de los Difuntos"
   ],
   "2026-12-25": [
     "Christmas Day",
-    "Noche Buena"
+    "Navidad"
   ],
-  "2026-12-31": [
-    "New Year's Eve",
-    "Fin de año"
+  "2027-01-01": [
+    "New Year's Day",
+    "Año Nuevo"
+  ],
+  "2027-03-25": [
+    "Maundy Thursday",
+    "Jueves Santo"
+  ],
+  "2027-03-26": [
+    "Good Friday",
+    "Viernes Santo"
+  ],
+  "2027-03-27": [
+    "Holy Saturday",
+    "Sábado Santo"
   ],
   "2027-05-01": [
     "Labour Day",
     "Día del Trabajo"
   ],
-  "2027-05-03": [
-    "The Day of the Cross",
-    "Día de la Cru"
-  ],
-  "2027-05-07": [
-    "Soldiers' Day",
-    "Día del Soldado"
-  ],
   "2027-05-10": [
-    "Mother's Day / Father's Day",
-    "Día de las Madres / Día del Padre"
+    "Mother's Day",
+    "Día de las Madres"
   ],
-  "2027-08-01": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2027-08-02": [
-    "August Festivals",
-    "Fiestas de agosto"
+  "2027-06-17": [
+    "Father's Day",
+    "Día del Padre"
   ],
   "2027-08-03": [
     "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2027-08-04": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2027-08-05": [
     "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2027-08-06": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2027-08-07": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Feast of the Divine Saviour of the World",
+    "Fiesta del Divino Salvador del Mundo"
   ],
   "2027-09-15": [
     "Independence Day",
     "Día de la Independencia"
   ],
-  "2027-10-01": [
-    "Children's Day",
-    "Día del niño"
-  ],
-  "2027-10-12": [
-    "Ethnic Pride Day",
-    "Día de la raza"
-  ],
   "2027-11-02": [
-    "Day of the Dead",
-    "El día de los difuntos"
-  ],
-  "2027-11-07": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2027-11-08": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2027-11-09": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2027-11-10": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2027-11-11": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2027-11-12": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2027-11-13": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2027-11-21": [
-    "Day of the Queen of Peace",
-    "Dia de la Reina de la Paz"
+    "All Souls' Day",
+    "Día de los Difuntos"
   ],
   "2027-12-25": [
     "Christmas Day",
-    "Noche Buena"
+    "Navidad"
   ],
-  "2027-12-31": [
-    "New Year's Eve",
-    "Fin de año"
+  "2028-01-01": [
+    "New Year's Day",
+    "Año Nuevo"
+  ],
+  "2028-04-13": [
+    "Maundy Thursday",
+    "Jueves Santo"
+  ],
+  "2028-04-14": [
+    "Good Friday",
+    "Viernes Santo"
+  ],
+  "2028-04-15": [
+    "Holy Saturday",
+    "Sábado Santo"
   ],
   "2028-05-01": [
     "Labour Day",
     "Día del Trabajo"
   ],
-  "2028-05-03": [
-    "The Day of the Cross",
-    "Día de la Cru"
-  ],
-  "2028-05-07": [
-    "Soldiers' Day",
-    "Día del Soldado"
-  ],
   "2028-05-10": [
-    "Mother's Day / Father's Day",
-    "Día de las Madres / Día del Padre"
+    "Mother's Day",
+    "Día de las Madres"
   ],
-  "2028-08-01": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2028-08-02": [
-    "August Festivals",
-    "Fiestas de agosto"
+  "2028-06-17": [
+    "Father's Day",
+    "Día del Padre"
   ],
   "2028-08-03": [
     "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2028-08-04": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2028-08-05": [
     "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2028-08-06": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2028-08-07": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Feast of the Divine Saviour of the World",
+    "Fiesta del Divino Salvador del Mundo"
   ],
   "2028-09-15": [
     "Independence Day",
     "Día de la Independencia"
   ],
-  "2028-10-01": [
-    "Children's Day",
-    "Día del niño"
-  ],
-  "2028-10-12": [
-    "Ethnic Pride Day",
-    "Día de la raza"
-  ],
   "2028-11-02": [
-    "Day of the Dead",
-    "El día de los difuntos"
-  ],
-  "2028-11-07": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2028-11-08": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2028-11-09": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2028-11-10": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2028-11-11": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2028-11-12": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2028-11-13": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2028-11-21": [
-    "Day of the Queen of Peace",
-    "Dia de la Reina de la Paz"
+    "All Souls' Day",
+    "Día de los Difuntos"
   ],
   "2028-12-25": [
     "Christmas Day",
-    "Noche Buena"
+    "Navidad"
   ],
-  "2028-12-31": [
-    "New Year's Eve",
-    "Fin de año"
+  "2029-01-01": [
+    "New Year's Day",
+    "Año Nuevo"
+  ],
+  "2029-03-29": [
+    "Maundy Thursday",
+    "Jueves Santo"
+  ],
+  "2029-03-30": [
+    "Good Friday",
+    "Viernes Santo"
+  ],
+  "2029-03-31": [
+    "Holy Saturday",
+    "Sábado Santo"
   ],
   "2029-05-01": [
     "Labour Day",
     "Día del Trabajo"
   ],
-  "2029-05-03": [
-    "The Day of the Cross",
-    "Día de la Cru"
-  ],
-  "2029-05-07": [
-    "Soldiers' Day",
-    "Día del Soldado"
-  ],
   "2029-05-10": [
-    "Mother's Day / Father's Day",
-    "Día de las Madres / Día del Padre"
+    "Mother's Day",
+    "Día de las Madres"
   ],
-  "2029-08-01": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2029-08-02": [
-    "August Festivals",
-    "Fiestas de agosto"
+  "2029-06-17": [
+    "Father's Day",
+    "Día del Padre"
   ],
   "2029-08-03": [
     "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2029-08-04": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2029-08-05": [
     "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2029-08-06": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2029-08-07": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Feast of the Divine Saviour of the World",
+    "Fiesta del Divino Salvador del Mundo"
   ],
   "2029-09-15": [
     "Independence Day",
     "Día de la Independencia"
   ],
-  "2029-10-01": [
-    "Children's Day",
-    "Día del niño"
-  ],
-  "2029-10-12": [
-    "Ethnic Pride Day",
-    "Día de la raza"
-  ],
   "2029-11-02": [
-    "Day of the Dead",
-    "El día de los difuntos"
-  ],
-  "2029-11-07": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2029-11-08": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2029-11-09": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2029-11-10": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2029-11-11": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2029-11-12": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2029-11-13": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2029-11-21": [
-    "Day of the Queen of Peace",
-    "Dia de la Reina de la Paz"
+    "All Souls' Day",
+    "Día de los Difuntos"
   ],
   "2029-12-25": [
     "Christmas Day",
-    "Noche Buena"
+    "Navidad"
   ],
-  "2029-12-31": [
-    "New Year's Eve",
-    "Fin de año"
+  "2030-01-01": [
+    "New Year's Day",
+    "Año Nuevo"
+  ],
+  "2030-04-18": [
+    "Maundy Thursday",
+    "Jueves Santo"
+  ],
+  "2030-04-19": [
+    "Good Friday",
+    "Viernes Santo"
+  ],
+  "2030-04-20": [
+    "Holy Saturday",
+    "Sábado Santo"
   ],
   "2030-05-01": [
     "Labour Day",
     "Día del Trabajo"
   ],
-  "2030-05-03": [
-    "The Day of the Cross",
-    "Día de la Cru"
-  ],
-  "2030-05-07": [
-    "Soldiers' Day",
-    "Día del Soldado"
-  ],
   "2030-05-10": [
-    "Mother's Day / Father's Day",
-    "Día de las Madres / Día del Padre"
+    "Mother's Day",
+    "Día de las Madres"
   ],
-  "2030-08-01": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2030-08-02": [
-    "August Festivals",
-    "Fiestas de agosto"
+  "2030-06-17": [
+    "Father's Day",
+    "Día del Padre"
   ],
   "2030-08-03": [
     "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2030-08-04": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2030-08-05": [
     "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2030-08-06": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2030-08-07": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Feast of the Divine Saviour of the World",
+    "Fiesta del Divino Salvador del Mundo"
   ],
   "2030-09-15": [
     "Independence Day",
     "Día de la Independencia"
   ],
-  "2030-10-01": [
-    "Children's Day",
-    "Día del niño"
-  ],
-  "2030-10-12": [
-    "Ethnic Pride Day",
-    "Día de la raza"
-  ],
   "2030-11-02": [
-    "Day of the Dead",
-    "El día de los difuntos"
-  ],
-  "2030-11-07": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2030-11-08": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2030-11-09": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2030-11-10": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2030-11-11": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2030-11-12": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2030-11-13": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2030-11-21": [
-    "Day of the Queen of Peace",
-    "Dia de la Reina de la Paz"
+    "All Souls' Day",
+    "Día de los Difuntos"
   ],
   "2030-12-25": [
     "Christmas Day",
-    "Noche Buena"
+    "Navidad"
   ],
-  "2030-12-31": [
-    "New Year's Eve",
-    "Fin de año"
+  "2031-01-01": [
+    "New Year's Day",
+    "Año Nuevo"
+  ],
+  "2031-04-10": [
+    "Maundy Thursday",
+    "Jueves Santo"
+  ],
+  "2031-04-11": [
+    "Good Friday",
+    "Viernes Santo"
+  ],
+  "2031-04-12": [
+    "Holy Saturday",
+    "Sábado Santo"
   ],
   "2031-05-01": [
     "Labour Day",
     "Día del Trabajo"
   ],
-  "2031-05-03": [
-    "The Day of the Cross",
-    "Día de la Cru"
-  ],
-  "2031-05-07": [
-    "Soldiers' Day",
-    "Día del Soldado"
-  ],
   "2031-05-10": [
-    "Mother's Day / Father's Day",
-    "Día de las Madres / Día del Padre"
+    "Mother's Day",
+    "Día de las Madres"
   ],
-  "2031-08-01": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2031-08-02": [
-    "August Festivals",
-    "Fiestas de agosto"
+  "2031-06-17": [
+    "Father's Day",
+    "Día del Padre"
   ],
   "2031-08-03": [
     "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2031-08-04": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2031-08-05": [
     "August Festivals",
-    "Fiestas de agosto"
+    "Fiestas Agostinas"
   ],
   "2031-08-06": [
-    "August Festivals",
-    "Fiestas de agosto"
-  ],
-  "2031-08-07": [
-    "August Festivals",
-    "Fiestas de agosto"
+    "Feast of the Divine Saviour of the World",
+    "Fiesta del Divino Salvador del Mundo"
   ],
   "2031-09-15": [
     "Independence Day",
     "Día de la Independencia"
   ],
-  "2031-10-01": [
-    "Children's Day",
-    "Día del niño"
-  ],
-  "2031-10-12": [
-    "Ethnic Pride Day",
-    "Día de la raza"
-  ],
   "2031-11-02": [
-    "Day of the Dead",
-    "El día de los difuntos"
-  ],
-  "2031-11-07": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2031-11-08": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2031-11-09": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2031-11-10": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2031-11-11": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2031-11-12": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2031-11-13": [
-    "National Pupusa Festival",
-    "Festival Nacional De La Pupusa"
-  ],
-  "2031-11-21": [
-    "Day of the Queen of Peace",
-    "Dia de la Reina de la Paz"
+    "All Souls' Day",
+    "Día de los Difuntos"
   ],
   "2031-12-25": [
     "Christmas Day",
-    "Noche Buena"
-  ],
-  "2031-12-31": [
-    "New Year's Eve",
-    "Fin de año"
+    "Navidad"
   ]
 }

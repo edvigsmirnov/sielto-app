@@ -11,9 +11,13 @@
     "Day of Andalucía",
     "Día de Andalucía"
   ],
-  "2026-03-01": [
+  "2026-03-02": [
     "Day of the Balearic Islands",
     "Dia de les Illes Balears"
+  ],
+  "2026-03-19": [
+    "Saint Joseph's Day",
+    "San José"
   ],
   "2026-04-02": [
     "Maundy Thursday",
@@ -97,9 +101,17 @@
     "All Saints Day",
     "Día de todos los Santos"
   ],
+  "2026-11-02": [
+    "All Saints Day",
+    "Día siguiente a Todos los Santos"
+  ],
   "2026-12-06": [
     "Constitution Day",
     "Día de la Constitución"
+  ],
+  "2026-12-07": [
+    "Constitution Day",
+    "Lunes siguiente al Día de la Constitución Española"
   ],
   "2026-12-08": [
     "Immaculate Conception",
@@ -121,13 +133,13 @@
     "Epiphany",
     "Día de Reyes / Epifanía del Señor"
   ],
-  "2027-02-28": [
-    "Day of Andalucía",
-    "Día de Andalucía"
-  ],
   "2027-03-01": [
-    "Day of the Balearic Islands",
-    "Dia de les Illes Balears"
+    "Day of Andalucía / Day of the Balearic Islands",
+    "Día de Andalucía / Dia de les Illes Balears"
+  ],
+  "2027-03-19": [
+    "Saint Joseph's Day",
+    "San José"
   ],
   "2027-03-25": [
     "Maundy Thursday",
@@ -187,6 +199,10 @@
     "Assumption",
     "Asunción"
   ],
+  "2027-08-16": [
+    "Assumption",
+    "Lunes siguiente a la Asunción de la Virgen"
+  ],
   "2027-09-08": [
     "Day of Asturias / Day of Extremadura",
     "Día de Asturias / Día de Extremadura"
@@ -199,9 +215,17 @@
     "Feast of Our Lady of Bien Aparecida",
     "Festividad de la Bien Aparecida"
   ],
+  "2027-10-07": [
+    "Anniversary of the first Basque Government",
+    "Aniversario del primer Gobierno Vasco"
+  ],
   "2027-10-09": [
     "Day of the Valencian Community",
     "Dia de la Comunitat Valenciana"
+  ],
+  "2027-10-11": [
+    "Assumption",
+    "Sustitución 15 de agosto"
   ],
   "2027-10-12": [
     "National Day of Spain",

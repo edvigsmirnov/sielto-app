@@ -12,12 +12,14 @@
     "Carnaval"
   ],
   "2026-04-03": [
-    "Good Friday"
+    "Good Friday",
+    "Viernes Santo"
   ],
   "2026-05-01": [
-    "International Workers' Day"
+    "International Workers' Day",
+    "Día del Trabajo"
   ],
-  "2026-05-24": [
+  "2026-05-25": [
     "The Battle of Pichincha",
     "Batalla de Pichincha"
   ],
@@ -30,12 +32,8 @@
     "Independencia de Guayaquil"
   ],
   "2026-11-02": [
-    "All Souls' Day",
-    "Día de los Difuntos, Día de Muertos"
-  ],
-  "2026-11-03": [
-    "Independence of Cuenca",
-    "Independencia de Cuenca"
+    "All Souls' Day / Independence of Cuenca",
+    "Día de los Difuntos, Día de Muertos / Independencia de Cuenca"
   ],
   "2026-12-25": [
     "Christmas Day",
@@ -54,28 +52,30 @@
     "Carnaval"
   ],
   "2027-03-26": [
-    "Good Friday"
+    "Good Friday",
+    "Viernes Santo"
   ],
-  "2027-05-01": [
-    "International Workers' Day"
+  "2027-04-30": [
+    "International Workers' Day",
+    "Día del Trabajo"
   ],
   "2027-05-24": [
     "The Battle of Pichincha",
     "Batalla de Pichincha"
   ],
-  "2027-08-10": [
+  "2027-08-09": [
     "Declaration of Independence of Quito",
     "Primer Grito de Independencia"
   ],
-  "2027-10-09": [
+  "2027-10-08": [
     "Independence of Guayaquil",
     "Independencia de Guayaquil"
   ],
-  "2027-11-02": [
+  "2027-11-01": [
     "All Souls' Day",
     "Día de los Difuntos, Día de Muertos"
   ],
-  "2027-11-03": [
+  "2027-11-05": [
     "Independence of Cuenca",
     "Independencia de Cuenca"
   ],
@@ -96,16 +96,18 @@
     "Carnaval"
   ],
   "2028-04-14": [
-    "Good Friday"
+    "Good Friday",
+    "Viernes Santo"
   ],
   "2028-05-01": [
-    "International Workers' Day"
+    "International Workers' Day",
+    "Día del Trabajo"
   ],
-  "2028-05-24": [
+  "2028-05-26": [
     "The Battle of Pichincha",
     "Batalla de Pichincha"
   ],
-  "2028-08-10": [
+  "2028-08-11": [
     "Declaration of Independence of Quito",
     "Primer Grito de Independencia"
   ],
@@ -113,13 +115,9 @@
     "Independence of Guayaquil",
     "Independencia de Guayaquil"
   ],
-  "2028-11-02": [
-    "All Souls' Day",
-    "Día de los Difuntos, Día de Muertos"
-  ],
   "2028-11-03": [
-    "Independence of Cuenca",
-    "Independencia de Cuenca"
+    "All Souls' Day / Independence of Cuenca",
+    "Día de los Difuntos, Día de Muertos / Independencia de Cuenca"
   ],
   "2028-12-25": [
     "Christmas Day",
@@ -138,12 +136,14 @@
     "Carnaval"
   ],
   "2029-03-30": [
-    "Good Friday"
+    "Good Friday",
+    "Viernes Santo"
   ],
-  "2029-05-01": [
-    "International Workers' Day"
+  "2029-04-30": [
+    "International Workers' Day",
+    "Día del Trabajo"
   ],
-  "2029-05-24": [
+  "2029-05-25": [
     "The Battle of Pichincha",
     "Batalla de Pichincha"
   ],
@@ -151,17 +151,13 @@
     "Declaration of Independence of Quito",
     "Primer Grito de Independencia"
   ],
-  "2029-10-09": [
+  "2029-10-08": [
     "Independence of Guayaquil",
     "Independencia de Guayaquil"
   ],
   "2029-11-02": [
-    "All Souls' Day",
-    "Día de los Difuntos, Día de Muertos"
-  ],
-  "2029-11-03": [
-    "Independence of Cuenca",
-    "Independencia de Cuenca"
+    "All Souls' Day / Independence of Cuenca",
+    "Día de los Difuntos, Día de Muertos / Independencia de Cuenca"
   ],
   "2029-12-25": [
     "Christmas Day",
@@ -180,28 +176,30 @@
     "Carnaval"
   ],
   "2030-04-19": [
-    "Good Friday"
+    "Good Friday",
+    "Viernes Santo"
   ],
-  "2030-05-01": [
-    "International Workers' Day"
+  "2030-05-03": [
+    "International Workers' Day",
+    "Día del Trabajo"
   ],
   "2030-05-24": [
     "The Battle of Pichincha",
     "Batalla de Pichincha"
   ],
-  "2030-08-10": [
+  "2030-08-09": [
     "Declaration of Independence of Quito",
     "Primer Grito de Independencia"
   ],
-  "2030-10-09": [
+  "2030-10-11": [
     "Independence of Guayaquil",
     "Independencia de Guayaquil"
   ],
-  "2030-11-02": [
+  "2030-11-01": [
     "All Souls' Day",
     "Día de los Difuntos, Día de Muertos"
   ],
-  "2030-11-03": [
+  "2030-11-04": [
     "Independence of Cuenca",
     "Independencia de Cuenca"
   ],
@@ -222,30 +220,28 @@
     "Carnaval"
   ],
   "2031-04-11": [
-    "Good Friday"
+    "Good Friday",
+    "Viernes Santo"
   ],
-  "2031-05-01": [
-    "International Workers' Day"
+  "2031-05-02": [
+    "International Workers' Day",
+    "Día del Trabajo"
   ],
-  "2031-05-24": [
+  "2031-05-23": [
     "The Battle of Pichincha",
     "Batalla de Pichincha"
   ],
-  "2031-08-10": [
+  "2031-08-11": [
     "Declaration of Independence of Quito",
     "Primer Grito de Independencia"
   ],
-  "2031-10-09": [
+  "2031-10-10": [
     "Independence of Guayaquil",
     "Independencia de Guayaquil"
   ],
-  "2031-11-02": [
-    "All Souls' Day",
-    "Día de los Difuntos, Día de Muertos"
-  ],
   "2031-11-03": [
-    "Independence of Cuenca",
-    "Independencia de Cuenca"
+    "All Souls' Day / Independence of Cuenca",
+    "Día de los Difuntos, Día de Muertos / Independencia de Cuenca"
   ],
   "2031-12-25": [
     "Christmas Day",

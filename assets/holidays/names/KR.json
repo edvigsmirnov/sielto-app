@@ -135,7 +135,7 @@
     "Hangul Day",
     "한글날"
   ],
-  "2027-12-25": [
+  "2027-12-27": [
     "Christmas Day",
     "크리스마스"
   ],
@@ -158,6 +158,10 @@
   "2028-03-01": [
     "Independence Movement Day",
     "3·1절"
+  ],
+  "2028-04-12": [
+    "National Assembly Election Day",
+    "국회의원 선거일"
   ],
   "2028-05-01": [
     "Labour Day",
@@ -188,10 +192,14 @@
     "추석"
   ],
   "2028-10-03": [
-    "National Foundation Day / Chuseok",
-    "개천절 / 추석"
+    "National Foundation Day",
+    "개천절"
   ],
   "2028-10-04": [
+    "Chuseok",
+    "추석"
+  ],
+  "2028-10-05": [
     "Chuseok",
     "추석"
   ],
@@ -359,10 +367,6 @@
     "Independence Movement Day",
     "3·1절"
   ],
-  "2031-04-29": [
-    "Buddha's Birthday",
-    "부처님 오신 날"
-  ],
   "2031-05-01": [
     "Labour Day",
     "노동절"
@@ -370,6 +374,10 @@
   "2031-05-05": [
     "Children's Day",
     "어린이날"
+  ],
+  "2031-05-28": [
+    "Buddha's Birthday",
+    "부처님 오신 날"
   ],
   "2031-06-06": [
     "Memorial Day",

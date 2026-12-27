@@ -13,7 +13,7 @@
   ],
   "2026-05-01": [
     "Labour Day",
-    "Día del Trabajo"
+    "Día Nacional del Trabajo"
   ],
   "2026-05-21": [
     "Navy Day",
@@ -33,15 +33,19 @@
   ],
   "2026-07-16": [
     "Our Lady of Mount Carmel",
-    "Virgen del Carmen"
+    "Día de la Virgen del Carmen"
   ],
   "2026-08-15": [
     "Assumption of Mary",
     "Asunción de la Virgen"
   ],
+  "2026-08-20": [
+    "Birth of Bernardo O'Higgins",
+    "Nacimiento del Prócer de la Independencia"
+  ],
   "2026-09-18": [
     "National holiday",
-    "Fiestas Patrias"
+    "Independencia Nacional"
   ],
   "2026-09-19": [
     "Army Day",
@@ -49,7 +53,7 @@
   ],
   "2026-10-12": [
     "Columbus Day",
-    "Día del Descubrimiento de Dos Mundos"
+    "Encuentro de Dos Mundos"
   ],
   "2026-10-31": [
     "Reformation Day",
@@ -81,7 +85,7 @@
   ],
   "2027-05-01": [
     "Labour Day",
-    "Día del Trabajo"
+    "Día Nacional del Trabajo"
   ],
   "2027-05-21": [
     "Navy Day",
@@ -101,15 +105,23 @@
   ],
   "2027-07-16": [
     "Our Lady of Mount Carmel",
-    "Virgen del Carmen"
+    "Día de la Virgen del Carmen"
   ],
   "2027-08-15": [
     "Assumption of Mary",
     "Asunción de la Virgen"
   ],
+  "2027-08-20": [
+    "Birth of Bernardo O'Higgins",
+    "Nacimiento del Prócer de la Independencia"
+  ],
+  "2027-09-17": [
+    "Additional National Holiday",
+    "Feriado adicional de Fiestas Patrias"
+  ],
   "2027-09-18": [
     "National holiday",
-    "Fiestas Patrias"
+    "Independencia Nacional"
   ],
   "2027-09-19": [
     "Army Day",
@@ -117,7 +129,7 @@
   ],
   "2027-10-11": [
     "Columbus Day",
-    "Día del Descubrimiento de Dos Mundos"
+    "Encuentro de Dos Mundos"
   ],
   "2027-10-31": [
     "Reformation Day",
@@ -149,7 +161,7 @@
   ],
   "2028-05-01": [
     "Labour Day",
-    "Día del Trabajo"
+    "Día Nacional del Trabajo"
   ],
   "2028-05-21": [
     "Navy Day",
@@ -169,15 +181,19 @@
   ],
   "2028-07-16": [
     "Our Lady of Mount Carmel",
-    "Virgen del Carmen"
+    "Día de la Virgen del Carmen"
   ],
   "2028-08-15": [
     "Assumption of Mary",
     "Asunción de la Virgen"
   ],
+  "2028-08-20": [
+    "Birth of Bernardo O'Higgins",
+    "Nacimiento del Prócer de la Independencia"
+  ],
   "2028-09-18": [
     "National holiday",
-    "Fiestas Patrias"
+    "Independencia Nacional"
   ],
   "2028-09-19": [
     "Army Day",
@@ -185,7 +201,7 @@
   ],
   "2028-10-09": [
     "Columbus Day",
-    "Día del Descubrimiento de Dos Mundos"
+    "Encuentro de Dos Mundos"
   ],
   "2028-10-27": [
     "Reformation Day",
@@ -217,7 +233,7 @@
   ],
   "2029-05-01": [
     "Labour Day",
-    "Día del Trabajo"
+    "Día Nacional del Trabajo"
   ],
   "2029-05-21": [
     "Navy Day",
@@ -231,29 +247,37 @@
     "National Day of Indigenous Peoples",
     "Día Nacional de los Pueblos Indígenas"
   ],
-  "2029-06-30": [
+  "2029-07-02": [
     "Saint Peter and Saint Paul",
     "San Pedro y San Pablo"
   ],
   "2029-07-16": [
     "Our Lady of Mount Carmel",
-    "Virgen del Carmen"
+    "Día de la Virgen del Carmen"
   ],
   "2029-08-15": [
     "Assumption of Mary",
     "Asunción de la Virgen"
   ],
+  "2029-08-20": [
+    "Birth of Bernardo O'Higgins",
+    "Nacimiento del Prócer de la Independencia"
+  ],
+  "2029-09-17": [
+    "Additional National Holiday",
+    "Feriado adicional de Fiestas Patrias"
+  ],
   "2029-09-18": [
     "National holiday",
-    "Fiestas Patrias"
+    "Independencia Nacional"
   ],
   "2029-09-19": [
     "Army Day",
     "Día de las Glorias del Ejército"
   ],
-  "2029-10-13": [
+  "2029-10-15": [
     "Columbus Day",
-    "Día del Descubrimiento de Dos Mundos"
+    "Encuentro de Dos Mundos"
   ],
   "2029-11-01": [
     "All Saints Day",
@@ -285,7 +309,7 @@
   ],
   "2030-05-01": [
     "Labour Day",
-    "Día del Trabajo"
+    "Día Nacional del Trabajo"
   ],
   "2030-05-21": [
     "Navy Day",
@@ -305,23 +329,31 @@
   ],
   "2030-07-16": [
     "Our Lady of Mount Carmel",
-    "Virgen del Carmen"
+    "Día de la Virgen del Carmen"
   ],
   "2030-08-15": [
     "Assumption of Mary",
     "Asunción de la Virgen"
   ],
+  "2030-08-20": [
+    "Birth of Bernardo O'Higgins",
+    "Nacimiento del Prócer de la Independencia"
+  ],
   "2030-09-18": [
     "National holiday",
-    "Fiestas Patrias"
+    "Independencia Nacional"
   ],
   "2030-09-19": [
     "Army Day",
     "Día de las Glorias del Ejército"
   ],
+  "2030-09-20": [
+    "Additional National Holiday",
+    "Feriado adicional de Fiestas Patrias"
+  ],
   "2030-10-12": [
     "Columbus Day",
-    "Día del Descubrimiento de Dos Mundos"
+    "Encuentro de Dos Mundos"
   ],
   "2030-10-31": [
     "Reformation Day",
@@ -353,7 +385,7 @@
   ],
   "2031-05-01": [
     "Labour Day",
-    "Día del Trabajo"
+    "Día Nacional del Trabajo"
   ],
   "2031-05-21": [
     "Navy Day",
@@ -369,15 +401,19 @@
   ],
   "2031-07-16": [
     "Our Lady of Mount Carmel",
-    "Virgen del Carmen"
+    "Día de la Virgen del Carmen"
   ],
   "2031-08-15": [
     "Assumption of Mary",
     "Asunción de la Virgen"
   ],
+  "2031-08-20": [
+    "Birth of Bernardo O'Higgins",
+    "Nacimiento del Prócer de la Independencia"
+  ],
   "2031-09-18": [
     "National holiday",
-    "Fiestas Patrias"
+    "Independencia Nacional"
   ],
   "2031-09-19": [
     "Army Day",
@@ -385,7 +421,7 @@
   ],
   "2031-10-12": [
     "Columbus Day",
-    "Día del Descubrimiento de Dos Mundos"
+    "Encuentro de Dos Mundos"
   ],
   "2031-10-31": [
     "Reformation Day",

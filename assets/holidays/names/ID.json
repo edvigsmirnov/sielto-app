@@ -3,13 +3,33 @@
     "New Year's Day",
     "Tahun Baru Masehi"
   ],
+  "2026-01-16": [
+    "Isra and Mi'raj",
+    "Isra Mikraj Nabi Muhammad SAW"
+  ],
+  "2026-02-17": [
+    "Chinese New Year",
+    "Tahun Baru Imlek"
+  ],
+  "2026-03-19": [
+    "Day of Silence",
+    "Hari Suci Nyepi"
+  ],
+  "2026-03-21": [
+    "Eid al-Fitr",
+    "Idulfitri"
+  ],
+  "2026-03-22": [
+    "Eid al-Fitr",
+    "Idulfitri"
+  ],
   "2026-04-03": [
     "Good Friday",
-    "Wafat Isa Almasih"
+    "Wafat Yesus Kristus"
   ],
   "2026-04-05": [
     "Easter Sunday",
-    "Paskah"
+    "Kebangkitan Yesus Kristus (Paskah)"
   ],
   "2026-05-01": [
     "Labour Day",
@@ -17,31 +37,67 @@
   ],
   "2026-05-14": [
     "Ascension Day",
-    "Kenaikan Isa Almasih"
+    "Kenaikan Yesus Kristus"
+  ],
+  "2026-05-27": [
+    "Eid al-Adha",
+    "Iduladha"
+  ],
+  "2026-05-31": [
+    "Vesak Day",
+    "Hari Raya Waisak"
   ],
   "2026-06-01": [
     "Pancasila Day",
     "Hari Lahir Pancasila"
   ],
+  "2026-06-16": [
+    "Islamic New Year",
+    "1 Muharam Tahun Baru Islam"
+  ],
   "2026-08-17": [
     "Independence Day",
     "Hari Ulang Tahun Kemerdekaan Republik Indonesia"
   ],
+  "2026-08-25": [
+    "Prophet Muhammad's Birthday",
+    "Maulid Nabi Muhammad SAW"
+  ],
   "2026-12-25": [
     "Christmas Day",
-    "Hari Raya Natal"
+    "Kelahiran Yesus Kristus"
   ],
   "2027-01-01": [
     "New Year's Day",
     "Tahun Baru Masehi"
   ],
+  "2027-01-05": [
+    "Isra and Mi'raj",
+    "Isra Mikraj Nabi Muhammad SAW"
+  ],
+  "2027-02-06": [
+    "Chinese New Year",
+    "Tahun Baru Imlek"
+  ],
+  "2027-03-08": [
+    "Day of Silence",
+    "Hari Suci Nyepi"
+  ],
+  "2027-03-10": [
+    "Eid al-Fitr",
+    "Idulfitri"
+  ],
+  "2027-03-11": [
+    "Eid al-Fitr",
+    "Idulfitri"
+  ],
   "2027-03-26": [
     "Good Friday",
-    "Wafat Isa Almasih"
+    "Wafat Yesus Kristus"
   ],
   "2027-03-28": [
     "Easter Sunday",
-    "Paskah"
+    "Kebangkitan Yesus Kristus (Paskah)"
   ],
   "2027-05-01": [
     "Labour Day",
@@ -49,11 +105,27 @@
   ],
   "2027-05-06": [
     "Ascension Day",
-    "Kenaikan Isa Almasih"
+    "Kenaikan Yesus Kristus"
+  ],
+  "2027-05-17": [
+    "Eid al-Adha",
+    "Iduladha"
+  ],
+  "2027-05-20": [
+    "Vesak Day",
+    "Hari Raya Waisak"
   ],
   "2027-06-01": [
     "Pancasila Day",
     "Hari Lahir Pancasila"
+  ],
+  "2027-06-06": [
+    "Islamic New Year",
+    "1 Muharam Tahun Baru Islam"
+  ],
+  "2027-08-15": [
+    "Prophet Muhammad's Birthday",
+    "Maulid Nabi Muhammad SAW"
   ],
   "2027-08-17": [
     "Independence Day",
@@ -61,19 +133,27 @@
   ],
   "2027-12-25": [
     "Christmas Day",
-    "Hari Raya Natal"
+    "Kelahiran Yesus Kristus"
+  ],
+  "2027-12-26": [
+    "Isra and Mi'raj",
+    "Isra Mikraj Nabi Muhammad SAW"
   ],
   "2028-01-01": [
     "New Year's Day",
     "Tahun Baru Masehi"
   ],
+  "2028-01-26": [
+    "Chinese New Year",
+    "Tahun Baru Imlek"
+  ],
   "2028-04-14": [
     "Good Friday",
-    "Wafat Isa Almasih"
+    "Wafat Yesus Kristus"
   ],
   "2028-04-16": [
     "Easter Sunday",
-    "Paskah"
+    "Kebangkitan Yesus Kristus (Paskah)"
   ],
   "2028-05-01": [
     "Labour Day",
@@ -81,7 +161,7 @@
   ],
   "2028-05-25": [
     "Ascension Day",
-    "Kenaikan Isa Almasih"
+    "Kenaikan Yesus Kristus"
   ],
   "2028-06-01": [
     "Pancasila Day",
@@ -93,19 +173,23 @@
   ],
   "2028-12-25": [
     "Christmas Day",
-    "Hari Raya Natal"
+    "Kelahiran Yesus Kristus"
   ],
   "2029-01-01": [
     "New Year's Day",
     "Tahun Baru Masehi"
   ],
+  "2029-02-13": [
+    "Chinese New Year",
+    "Tahun Baru Imlek"
+  ],
   "2029-03-30": [
     "Good Friday",
-    "Wafat Isa Almasih"
+    "Wafat Yesus Kristus"
   ],
   "2029-04-01": [
     "Easter Sunday",
-    "Paskah"
+    "Kebangkitan Yesus Kristus (Paskah)"
   ],
   "2029-05-01": [
     "Labour Day",
@@ -113,7 +197,7 @@
   ],
   "2029-05-10": [
     "Ascension Day",
-    "Kenaikan Isa Almasih"
+    "Kenaikan Yesus Kristus"
   ],
   "2029-06-01": [
     "Pancasila Day",
@@ -125,19 +209,23 @@
   ],
   "2029-12-25": [
     "Christmas Day",
-    "Hari Raya Natal"
+    "Kelahiran Yesus Kristus"
   ],
   "2030-01-01": [
     "New Year's Day",
     "Tahun Baru Masehi"
   ],
+  "2030-02-03": [
+    "Chinese New Year",
+    "Tahun Baru Imlek"
+  ],
   "2030-04-19": [
     "Good Friday",
-    "Wafat Isa Almasih"
+    "Wafat Yesus Kristus"
   ],
   "2030-04-21": [
     "Easter Sunday",
-    "Paskah"
+    "Kebangkitan Yesus Kristus (Paskah)"
   ],
   "2030-05-01": [
     "Labour Day",
@@ -145,7 +233,7 @@
   ],
   "2030-05-30": [
     "Ascension Day",
-    "Kenaikan Isa Almasih"
+    "Kenaikan Yesus Kristus"
   ],
   "2030-06-01": [
     "Pancasila Day",
@@ -157,7 +245,7 @@
   ],
   "2030-12-25": [
     "Christmas Day",
-    "Hari Raya Natal"
+    "Kelahiran Yesus Kristus"
   ],
   "2031-01-01": [
     "New Year's Day",

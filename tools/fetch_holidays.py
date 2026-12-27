@@ -9,6 +9,9 @@ a regional holiday shifts a pay date only for someone who chose that region.
     python tools/fetch_holidays.py . --years 2026 2031
     python tools/fetch_holidays.py . --codes RU DE US
 
+With --codes only these countries are bundled: the files of all others are
+deleted.
+
 Writes one <CODE>.json per bundled country, regions/<CODE>.json where it has
 regional days, names/<CODE>.json with the names of all those days, index.json
 listing the codes, countries.json listing every country the API knows, and
@@ -37,7 +40,7 @@ CLDR = ('https://raw.githubusercontent.com/unicode-org/cldr-json/main'
 TIMEOUT = 30
 RETRIES = 3
 
-# Kept in sync with index.json; used only when index.json is absent.
+# A start for a repository without index.json, which otherwise lists the codes.
 DEFAULT_CODES = [
     'AT', 'CA', 'CH', 'CZ', 'DE', 'ES', 'FI', 'FR', 'GB', 'IE',
     'IT', 'KZ', 'NL', 'NO', 'PL', 'PT', 'RU', 'SE', 'UA', 'US',
@@ -75,6 +78,16 @@ def _joined(names: dict[str, list[list[str]]]) -> dict[str, list[str]]:
     return out
 
 
+def is_day_off(entry: dict[str, object]) -> bool:
+    """False for school holidays, days off for authorities only and mere
+    observances: banks work then, so a pay date stays.
+
+    `NagerHolidayApi` in lib/core/holidays filters its download the same way.
+    """
+    types = entry.get('types')
+    return isinstance(types, list) and bool({'Public', 'Bank'} & set(types))
+
+
 def holidays(code: str, year: int) -> tuple[
         dict[str, list[str]], dict[str, list[str]], dict[str, list[str]]]:
     """Nationwide names, region -> dates, and regional names, by date."""
@@ -85,7 +98,7 @@ def holidays(code: str, year: int) -> tuple[
     regional: dict[str, list[list[str]]] = {}
     regions: dict[str, list[str]] = {}
     for e in entries:
-        if not (isinstance(e, dict) and e.get('date')):
+        if not (isinstance(e, dict) and e.get('date') and is_day_off(e)):
             continue
         pair = [e.get('name') or '', e.get('localName') or '']
         if e.get('global') is True:
