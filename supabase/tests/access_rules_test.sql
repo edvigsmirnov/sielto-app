@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(19);
 
 -- Edvig owns the Space with two devices, Tatiana is a member, the third user
 -- is a stranger, and the last sign-in has no user yet.
@@ -53,6 +53,9 @@ select is_empty($$ select 1 from member_local_labels $$,
 select is((select last_seen from member_activity('44444444-4444-4444-8444-444444444444')
   where user_id = '11111111-1111-4111-8111-111111111111'), now(),
   'activity is that of the device seen last');
+delete from user_profiles;
+select is((select count(*)::int from user_profiles), 1,
+  'a member cannot delete the name of another');
 select pg_temp.act_as('00000000-0000-4000-a000-00000000000c');
 select is_empty($$ select 1 from user_profiles
   where user_id = '11111111-1111-4111-8111-111111111111' $$,
@@ -132,6 +135,12 @@ reset role;
 select is_empty($$ select 1 from member_local_labels
   where space_id = '44444444-4444-4444-8444-444444444444' $$,
   'deleting the cloud data also deletes what others called this user');
+
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-a000-00000000000a');
+delete from user_profiles;
+select is_empty($$ select 1 from user_profiles $$, 'everyone can delete their own name');
+reset role;
 
 select * from finish();
 rollback;

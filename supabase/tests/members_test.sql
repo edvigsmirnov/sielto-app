@@ -1,5 +1,6 @@
 begin;
-select plan(17);
+create extension if not exists pgrowlocks with schema extensions;
+select plan(20);
 
 insert into auth.users (id) values
   ('00000000-0000-4000-a000-00000000000a'),
@@ -43,18 +44,27 @@ select throws_ok($$ select create_space_invite('44444444-4444-4444-8444-44444444
 select is(join_space_by_token('WRONG234'), null, 'a wrong code joins nothing');
 select is(join_space_by_token(lower((select code from pg_temp.codes where name = 'first'))),
   '44444444-4444-4444-8444-444444444444'::uuid, 'the right code joins the Space');
+reset role;
+select cmp_ok((select modes from extensions.pgrowlocks('public.spaces')),
+  '@>', array['For No Key Update'], 'and a second person waits until the first has joined');
+set local role authenticated;
 select is((select title from spaces), 'Family', 'and the Space becomes visible');
 select is(join_space_by_token((select code from pg_temp.codes where name = 'first')),
   null, 'a code works once');
 
 update spaces set max_members = 9, client_edited_at = now();
 select is((select max_members from spaces), 2, 'a member cannot change the limit');
+update spaces set min_schema_version = 999, client_edited_at = now();
+select is((select min_schema_version from spaces), 1,
+  'a member cannot raise the app version the Space needs');
 
 select pg_temp.act_as('00000000-0000-4000-a000-00000000000a');
 select throws_ok($$ select create_space_invite('44444444-4444-4444-8444-444444444444') $$,
   'P0001', 'space_full', 'a full Space takes no more invites');
 select throws_ok($$ update spaces set max_members = 1, client_edited_at = now() $$,
   'P0001', 'below_members', 'the limit never drops below the members');
+update spaces set min_schema_version = 2, client_edited_at = now();
+select is((select min_schema_version from spaces), 2, 'the creator can raise it');
 select throws_ok($$ select leave_space('44444444-4444-4444-8444-444444444444') $$,
   'P0001', 'owner_cannot_leave', 'the owner hands over before leaving');
 

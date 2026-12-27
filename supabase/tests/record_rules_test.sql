@@ -108,13 +108,14 @@ select is((select count(*)::int from incomes
   where space_id = '33333333-3333-4333-8333-333333333333'), 1,
   'and so does an income');
 
-insert into private.link_attempts (ip, failures, last_failure) values
+insert into private.link_attempts (attempt_key, failures, last_failure) values
   ('192.0.2.1', 1, now() - interval '25 hours'),
   ('192.0.2.2', 1, now() - interval '23 hours');
 do $$ begin
   execute (select command from cron.job where jobname = 'link_attempts_cleanup');
 end $$;
-select is((select array_agg(ip) from private.link_attempts where ip like '192.0.2.%'),
+select is((select array_agg(attempt_key) from private.link_attempts
+    where attempt_key like '192.0.2.%'),
   array['192.0.2.2'], 'the address of a failed attempt is deleted after a day');
 select is((select schedule from cron.job where jobname = 'link_attempts_cleanup'),
   '45 3 * * *', 'every night');

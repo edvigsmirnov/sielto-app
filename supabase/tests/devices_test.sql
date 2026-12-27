@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(12);
 
 insert into auth.users (id) values
   ('00000000-0000-4000-a000-00000000000a'),
@@ -44,6 +44,12 @@ where device_id = 'dddddddd-dddd-4ddd-8ddd-00000000000c';
 select is((select display_name from user_devices
   where device_id = 'dddddddd-dddd-4ddd-8ddd-00000000000c'), 'Work laptop',
   'a device renames another of its own');
+select pg_temp.act_as('00000000-0000-4000-a000-00000000000d');
+update user_devices set display_name = 'Mine';
+select pg_temp.act_as('00000000-0000-4000-a000-00000000000a');
+select is((select display_name from user_devices
+  where device_id = 'dddddddd-dddd-4ddd-8ddd-00000000000c'), 'Work laptop',
+  'but another person does not rename it');
 
 select unlink_device('dddddddd-dddd-4ddd-8ddd-00000000000d');
 select unlink_device('dddddddd-dddd-4ddd-8ddd-00000000000a');

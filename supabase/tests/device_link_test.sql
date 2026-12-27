@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 
 insert into auth.users (id) values
   ('00000000-0000-4000-a000-00000000000a'),
@@ -23,6 +23,8 @@ select register_new_user(
 insert into pg_temp.codes values ('first', create_device_link_code());
 select matches((select code from pg_temp.codes where name = 'first'),
   '^[2-9A-HJKMNP-Z]{8}$', 'a code is eight characters without look-alikes');
+select is((select expires_at from device_link_codes), now() + interval '5 minutes',
+  'and works for five minutes');
 
 select pg_temp.act_as('00000000-0000-4000-a000-00000000000b');
 select is(link_device_by_code(lower((select code from pg_temp.codes where name = 'first')),
