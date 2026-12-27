@@ -14,12 +14,7 @@ val keyProperties = Properties().apply {
 
 android {
     namespace = "dev.edvig.sielto"
-    // Above flutter.compileSdkVersion (36) because flutter_secure_storage
-    // compiles against 37. compileSdk only widens the API surface available at
-    // compile time; minSdk and targetSdk below are untouched, so neither the
-    // supported device range nor the runtime behaviour changes.
-    compileSdk = 37
-    compileSdkMinor = 1
+    compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

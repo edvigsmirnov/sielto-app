@@ -39,10 +39,6 @@ analyzer:
     - "**/*.g.dart"
     # drift_dev output, regenerated from the schema snapshots.
     - test/db/generated_migrations/**
-    - "**/*.freezed.dart"
-    - ios/**
-    - web/**
-    - macos/**
   language:
     strict-casts: true
     strict-inference: true

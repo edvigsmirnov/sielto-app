@@ -214,7 +214,7 @@ Win32Window::MessageHandler(HWND hwnd,
               MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)) /
           96.0;
       info->ptMinTrackSize.x = static_cast<LONG>(480 * scale);
-      info->ptMinTrackSize.y = static_cast<LONG>(640 * scale);
+      info->ptMinTrackSize.y = static_cast<LONG>(360 * scale);
       return 0;
     }
 

@@ -184,10 +184,7 @@ No account, no telemetry, no bank connection.
 /usr/share/doc/$PKG/copyright
 SPEC
 
-  # rpm 4.x deletes its buildroot once the package is written, so it gets a
-  # throwaway copy: pointing it at $ROOT took the staging tree out from under
-  # the formats built after it. rpm 6 leaves the buildroot alone, which is why
-  # this only ever failed on CI.
+  # rpm 4 deletes its buildroot, so it gets a copy of the staging tree.
   RPMROOT=$WORK/rpm-buildroot
   cp -r "$ROOT" "$RPMROOT"
 
@@ -225,9 +222,9 @@ Run ./sielto from this directory. Nothing needs installing.
 
 Requires glibc $GLIBC or newer, GTK 3, libsecret, libEGL and libGLESv2 at runtime.
 Debian/Ubuntu: libgtk-3-0 (or libgtk-3-0t64), libsecret-1-0, libegl1 and
-libgles2. Fedora: gtk3, libsecret, libglvnd-egl and libglvnd-gles. libsecret
-holds the database key in the desktop keyring, so the app cannot start without
-it.
+libgles2. Fedora: gtk3, libsecret, libglvnd-egl and libglvnd-gles. The library
+libsecret is needed at every start: it keeps the database key in the desktop
+keyring. Without a running keyring, Sielto asks for a password instead.
 
 To add a menu entry, copy $APP_ID.desktop into
 ~/.local/share/applications/ and set Exec= to the absolute path of ./sielto,
