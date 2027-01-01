@@ -16,7 +16,7 @@ import 'package:sielto/core/ui/links.dart';
 import 'package:sielto/core/ui/plain_markdown.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/core/update/update_service.dart';
-import 'package:sielto/features/settings/error_log_page.dart';
+import 'package:sielto/features/error_log/error_log_page.dart';
 import 'package:sielto/features/settings/privacy_page.dart';
 import 'package:sielto/features/update/update_controller.dart';
 import 'package:sielto/features/update/update_ui.dart';

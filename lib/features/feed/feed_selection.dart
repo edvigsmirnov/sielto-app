@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/ui/action_sheet.dart';
 import 'package:sielto/core/ui/dialogs.dart';
+import 'package:sielto/features/categories/category_picker.dart';
 import 'package:sielto/features/feed/feed_menu.dart';
 import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/feed/record_actions.dart';
 import 'package:sielto/features/feed/record_menu.dart';
 import 'package:sielto/features/feed/record_writes.dart';
-import 'package:sielto/features/payments/category_picker.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/space/budget_ledger.dart';
 
 /// The Feed's selection mode and its selected record ids. The mode can be

@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sielto/core/db/database_errors.dart';
+import 'package:sielto/core/log/database_errors.dart';
 import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sqlite3/common.dart' show SqlError, SqliteException;

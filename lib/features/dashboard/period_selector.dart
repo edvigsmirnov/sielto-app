@@ -8,8 +8,9 @@ import 'package:sielto/core/format/context_format.dart';
 import 'package:sielto/core/format/date_format.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
-import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/figure_info.dart';
 import 'package:sielto/features/help/help_page.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
 /// Previous and next period arrows with the cycle's dates. Moves only between

@@ -8,7 +8,7 @@ import 'package:sielto/core/crypto/database_key.dart';
 import 'package:sielto/core/crypto/envelope.dart';
 import 'package:sielto/core/crypto/key_store.dart';
 import 'package:sielto/core/db/app_database.dart';
-import 'package:sielto/core/db/database_errors.dart';
+import 'package:sielto/core/log/database_errors.dart';
 import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/time/space_clock.dart';
 import 'package:sqlite3/common.dart' show SqlError, SqliteException;

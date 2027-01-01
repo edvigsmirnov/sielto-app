@@ -10,6 +10,7 @@ import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/incomes/receipt_dialog.dart';
 import 'package:sielto/features/payments/payment_form_page.dart';
 import 'package:sielto/features/periods/freeze_ui.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 
 /// Record actions shared by the Feed, the Calendar and the overdue list.
 void editRecord(BuildContext context, FeedRecord record) {

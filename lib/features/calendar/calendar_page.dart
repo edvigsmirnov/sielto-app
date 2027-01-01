@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show HapticFeedback, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sielto/app/providers.dart';
+import 'package:sielto/app/shell_tab.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/calendar_repository.dart';
 import 'package:sielto/core/format/context_format.dart';
@@ -36,7 +37,6 @@ import 'package:sielto/features/feed/record_actions.dart';
 import 'package:sielto/features/feed/record_deletion.dart';
 import 'package:sielto/features/periods/freeze_providers.dart';
 import 'package:sielto/features/shell/app_header.dart';
-import 'package:sielto/features/shell/shell_tab.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
 /// Day, Week, Month and Year over one [selectedDateProvider].

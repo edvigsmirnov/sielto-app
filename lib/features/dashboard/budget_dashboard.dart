@@ -12,7 +12,7 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/dashboard/budget_settings.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
-import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/figure_info.dart';
 import 'package:sielto/features/help/help_page.dart';
 import 'package:sielto/features/overdue/overdue.dart';
 import 'package:sielto/features/space/budget_ledger.dart';

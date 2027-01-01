@@ -9,8 +9,8 @@ import 'package:sielto/core/ui/detail_host.dart';
 import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/setup_scaffold.dart';
 import 'package:sielto/features/backup/backup_page.dart';
+import 'package:sielto/features/error_log/error_log_page.dart';
 import 'package:sielto/features/security/recovery_key.dart';
-import 'package:sielto/features/settings/error_log_page.dart';
 
 /// Shown when the database exists but its key is lost or cannot be read.
 class DecryptionFailurePage extends StatefulWidget {

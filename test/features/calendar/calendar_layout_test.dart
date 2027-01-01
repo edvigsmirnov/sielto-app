@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sielto/app/providers.dart';
+import 'package:sielto/app/shell_tab.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/calendar_repository.dart';
@@ -25,7 +26,6 @@ import 'package:sielto/features/calendar/day_view.dart';
 import 'package:sielto/features/calendar/month_view.dart';
 import 'package:sielto/features/calendar/week_view.dart';
 import 'package:sielto/features/calendar/year_view.dart';
-import 'package:sielto/features/shell/shell_tab.dart';
 
 import '../../support/test_app.dart';
 

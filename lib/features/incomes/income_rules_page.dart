@@ -12,10 +12,11 @@ import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
-import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/figure_info.dart';
 import 'package:sielto/features/incomes/anchor_help.dart';
 import 'package:sielto/features/incomes/income_form_page.dart';
 import 'package:sielto/features/incomes/income_rule_form_page.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/periods/schedule_mapping.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 

@@ -16,8 +16,8 @@ import 'package:sielto/core/ui/layout.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/features/categories/category_colors.dart';
 import 'package:sielto/features/categories/category_form_page.dart';
+import 'package:sielto/features/categories/category_picker.dart';
 import 'package:sielto/features/categories/category_title.dart';
-import 'package:sielto/features/payments/category_picker.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
 /// Categories: add, reorder, edit, soft-delete with undo. Select, a long press

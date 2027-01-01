@@ -6,6 +6,7 @@ import 'package:sielto/core/ui/dialogs.dart';
 import 'package:sielto/features/feed/feed_model.dart';
 import 'package:sielto/features/feed/record_writes.dart';
 import 'package:sielto/features/periods/freeze_ui.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 
 /// Deletes [record] and offers Undo; a mandatory expense asks first. Undo
 /// shows only while [context] is still mounted after the deletion.

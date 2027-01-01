@@ -5,7 +5,7 @@ import 'package:sielto/domain/ledger/ledger_entry.dart';
 import 'package:sielto/domain/ledger/ledger_walker.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
-import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/figure_info.dart';
 
 /// The last line of the sum behind a figure. Without translations `tr` returns
 /// the key.

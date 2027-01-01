@@ -6,8 +6,9 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
-import 'package:sielto/features/dashboard/figure_info.dart';
 import 'package:sielto/features/dashboard/period_selector.dart';
+import 'package:sielto/features/help/figure_info.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
 import '../../support/test_app.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sielto/features/shell/shell_tab.dart';
+import 'package:sielto/app/shell_tab.dart';
 
 void main() {
   test('the app opens on the Dashboard', () {

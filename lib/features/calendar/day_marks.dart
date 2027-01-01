@@ -11,6 +11,7 @@ import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/calendar/calendar_data.dart';
 import 'package:sielto/features/calendar/calendar_scope.dart';
 import 'package:sielto/features/periods/holiday_service.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
 /// 1.5x the median of spending days. Null below [minimumSample] spending days.

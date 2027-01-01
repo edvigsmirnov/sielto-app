@@ -3,6 +3,7 @@ import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/db/app_database.dart';
 import 'package:sielto/core/db/repositories/holiday_repository.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 
 /// The user's own non-working days. Every change computes the periods again.
 class NonWorkingDays extends Notifier<void> {

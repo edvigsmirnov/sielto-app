@@ -8,7 +8,7 @@ import 'package:googleapis_auth/googleapis_auth.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:sielto/core/db/database_errors.dart';
+import 'package:sielto/core/log/database_errors.dart';
 import 'package:sqlite3/common.dart' show SqliteException;
 import 'package:supabase/supabase.dart';
 

@@ -14,6 +14,7 @@ import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/feed/feed_page.dart';
 import 'package:sielto/features/feed/feed_window.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/periods/period_service.dart';
 
 import '../../support/test_app.dart';

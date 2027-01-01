@@ -16,6 +16,7 @@ import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/incomes/schedule_editor.dart';
 import 'package:sielto/features/payments/entry_form.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/periods/period_service.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 

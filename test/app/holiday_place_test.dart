@@ -11,6 +11,7 @@ import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/periods/holiday_service.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 
 void main() {
   // A Monday that is a public holiday nowhere in Germany.

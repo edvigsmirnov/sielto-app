@@ -13,6 +13,7 @@ import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/schedule/income_schedule.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/periods/period_service.dart';
 
 void main() {

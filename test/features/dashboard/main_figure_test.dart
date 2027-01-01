@@ -9,7 +9,7 @@ import 'package:sielto/core/time/space_clock.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/dashboard/dashboard_parts.dart';
-import 'package:sielto/features/dashboard/figure_info.dart';
+import 'package:sielto/features/help/figure_info.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 
 import '../../support/test_app.dart';

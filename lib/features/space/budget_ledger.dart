@@ -7,6 +7,7 @@ import 'package:sielto/domain/ledger/ledger_entry.dart';
 import 'package:sielto/domain/ledger/ledger_walker.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
 /// Budget Space figures. The walk starts from the fund: target plus top-ups.

@@ -10,7 +10,7 @@ import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/calendar/calendar_picker.dart';
 import 'package:sielto/features/calendar/calendar_scope.dart';
-import 'package:sielto/features/payments/category_picker.dart';
+import 'package:sielto/features/categories/category_picker.dart';
 import 'package:sielto/features/spaces/space_form_page.dart';
 import 'package:sielto/features/spaces/space_switcher_sheet.dart';
 

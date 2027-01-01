@@ -21,6 +21,7 @@ import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/periods/holiday_service.dart';
 import 'package:sielto/features/periods/non_working_days.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 
 /// Settings → Weekends and holidays: the country's public holidays, read-only,
 /// and the user's own days.

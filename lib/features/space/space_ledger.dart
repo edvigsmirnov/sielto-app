@@ -9,6 +9,7 @@ import 'package:sielto/domain/ledger/daily_projection.dart';
 import 'package:sielto/domain/ledger/ledger_entry.dart';
 import 'package:sielto/domain/ledger/ledger_walker.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 
 /// Live payments of the open Space.
 final Provider<AsyncValue<List<Payment>>> spacePaymentsProvider = openSpaceRows(

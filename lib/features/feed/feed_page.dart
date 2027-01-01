@@ -40,6 +40,7 @@ import 'package:sielto/features/feed/record_writes.dart';
 import 'package:sielto/features/overdue/overdue.dart';
 import 'package:sielto/features/periods/freeze_providers.dart';
 import 'package:sielto/features/periods/freeze_ui.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/shell/app_header.dart';
 import 'package:sielto/features/space/period_ledger.dart';
 import 'package:sielto/features/space/space_ledger.dart';

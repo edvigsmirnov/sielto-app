@@ -14,8 +14,8 @@ import 'package:sielto/core/sync/sync_worker.dart';
 import 'package:sielto/core/ui/posted.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
-import 'package:sielto/features/devices/device_name.dart';
 import 'package:sielto/features/sync/activity.dart';
+import 'package:sielto/features/sync/device_name.dart';
 import 'package:supabase/supabase.dart';
 
 enum CloudResult { done, offlineMode, noNetwork, unlinked, notOwner }

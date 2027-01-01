@@ -14,6 +14,7 @@ import 'package:sielto/features/calendar/calendar_data.dart';
 import 'package:sielto/features/calendar/calendar_scope.dart';
 import 'package:sielto/features/calendar/day_marks.dart';
 import 'package:sielto/features/periods/holiday_service.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 
 void main() {
   setUpAll(() {

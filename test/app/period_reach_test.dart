@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 
 void main() {
   test('the periods asked for only reach further ahead', () async {

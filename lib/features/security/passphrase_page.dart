@@ -5,9 +5,9 @@ import 'package:sielto/core/theme/sage_tokens.dart';
 import 'package:sielto/core/ui/form_fields.dart';
 import 'package:sielto/core/ui/sage_widgets.dart';
 import 'package:sielto/core/ui/setup_scaffold.dart';
+import 'package:sielto/features/error_log/error_log_page.dart';
 import 'package:sielto/features/security/decryption_failure_page.dart';
 import 'package:sielto/features/security/recovery_key.dart';
-import 'package:sielto/features/settings/error_log_page.dart';
 
 /// Linux without a keyring: the database password, set once and asked at
 /// every start. With [onRetryKeyring], the key is in a keyring that did not

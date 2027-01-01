@@ -6,7 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sielto/core/log/error_log.dart';
 import 'package:sielto/core/settings/local_settings.dart';
 import 'package:sielto/core/settings/settings_providers.dart';
-import 'package:sielto/features/settings/error_log_page.dart';
+import 'package:sielto/features/error_log/error_log_page.dart';
 
 import '../../support/test_app.dart';
 

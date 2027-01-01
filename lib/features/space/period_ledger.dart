@@ -7,6 +7,7 @@ import 'package:sielto/domain/ledger/ledger_walker.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/domain/value/enums.dart';
 import 'package:sielto/features/periods/period_choice.dart';
+import 'package:sielto/features/periods/period_providers.dart';
 import 'package:sielto/features/space/space_ledger.dart';
 
 /// One income cycle, walked from its anchor income. `is_paid` moves only the
