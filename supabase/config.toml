@@ -91,7 +91,7 @@ token_verifications = 30
 web3 = 30
 
 [auth.email]
-enable_signup = true
+enabled = true
 double_confirm_changes = true
 enable_confirmations = false
 secure_password_change = false
@@ -100,7 +100,7 @@ otp_length = 6
 otp_expiry = 3600
 
 [auth.sms]
-enable_signup = false
+enabled = false
 enable_confirmations = false
 template = "Your code is {{ .Code }}"
 max_frequency = "5s"
