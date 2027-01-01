@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:decimal/decimal.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/crypto/key_store.dart';
@@ -287,7 +287,7 @@ void main() {
     await settle(tester);
     // The toolbar holds an invisible copy of its buttons.
     expect(
-      find.byTooltip('Search and filter (Ctrl+F)').hitTestable(),
+      findTooltip('Search and filter (Ctrl+F)').hitTestable(),
       findsOneWidget,
     );
 

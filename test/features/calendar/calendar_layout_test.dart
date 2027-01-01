@@ -1,11 +1,11 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
 import 'package:sielto/core/db/app_database.dart';
@@ -310,7 +310,7 @@ void main() {
       expect(
         <String, int>{
           for (final String tooltip in named)
-            tooltip: find.byTooltip(tooltip).evaluate().length,
+            tooltip: findTooltip(tooltip).evaluate().length,
         },
         <String, int>{for (final String tooltip in named) tooltip: expected},
       );

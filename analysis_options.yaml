@@ -12,7 +12,7 @@ include: package:flutter_lints/flutter.yaml
 # Run with `dart analyze` — `flutter analyze` does not load plugins.
 plugins:
   riverpod_lint:
-    version: ^3.1.8
+    version: ^3.2.0
     diagnostics:
       async_value_nullable_pattern: true
       avoid_build_context_in_providers: true

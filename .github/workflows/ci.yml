@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: "3.47.8"
+  FLUTTER_VERSION: "3.50.4"
 
 jobs:
   # Static gate. Platform builds depend on it, so a lint failure costs one job.
@@ -52,7 +52,7 @@ jobs:
       # import ban, so it is checked here.
       - name: Domain layer stays Flutter-free
         run: |
-          if grep -rn --include='*.dart' -E "^import 'package:flutter" lib/domain; then
+          if grep -rn --include='*.dart' -E "^import 'package:flutter|^import 'package:(material|cupertino)_ui" lib/domain; then
             echo "::error::lib/domain must not import Flutter. Move the widget-facing part to lib/features or lib/core."
             exit 1
           fi

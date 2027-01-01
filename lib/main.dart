@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/save_errors.dart';
 import 'package:sielto/app/startup.dart';
@@ -315,7 +315,12 @@ class BudgetApp extends ConsumerWidget {
       themeMode: ref.watch(themeModeProvider),
       locale: context.locale,
       supportedLocales: context.supportedLocales,
-      localizationsDelegates: context.localizationDelegates,
+      // easy_localization brings only the labels of Flutter's own Material
+      // library, not those of material_ui.
+      localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+        ...context.localizationDelegates,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
       builder: (BuildContext context, Widget? child) {
         // System bars follow the theme where a screen sets none.
         final bool dark = Theme.of(context).brightness == Brightness.dark;

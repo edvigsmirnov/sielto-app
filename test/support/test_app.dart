@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/core/l10n/app_locales.dart';
@@ -27,6 +27,14 @@ class _FileAssetLoader extends AssetLoader {
     return json.decode(file.readAsStringSync()) as Map<String, dynamic>;
   }
 }
+
+/// Tooltips with [message], also those hidden from screen readers.
+/// `find.byTooltip` misses the hidden ones of material_ui: it knows only the
+/// [Tooltip] of Flutter's own Material library.
+Finder findTooltip(String message) => find.byWidgetPredicate(
+  (Widget widget) => widget is Tooltip && widget.message == message,
+  description: 'tooltip "$message"',
+);
 
 /// The app's texts in [locale] by their English text. Where one English text
 /// has several keys, the first key's translation.
@@ -108,7 +116,10 @@ Widget testApp({
         themeMode: themeMode,
         locale: context.locale,
         supportedLocales: context.supportedLocales,
-        localizationsDelegates: context.localizationDelegates,
+        localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+          ...context.localizationDelegates,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         builder: (BuildContext context, Widget? child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(textScale),

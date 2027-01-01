@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart' show tr;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 
 /// Loading indicator: a leaf splits into a whirl of leaves and gathers back.

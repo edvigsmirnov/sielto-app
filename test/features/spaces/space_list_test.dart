@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sielto/app/providers.dart';
 import 'package:sielto/app/startup.dart';
@@ -188,7 +188,7 @@ void main() {
     await tester.runAsync(() async {
       await show(tester, const SpacesPage());
 
-      expect(find.byTooltip('Local'), findsOneWidget);
+      expect(findTooltip('Local'), findsOneWidget);
       expect(tester.getSemantics(find.text('Home')).label, contains('Local'));
     });
     await unmount(tester);

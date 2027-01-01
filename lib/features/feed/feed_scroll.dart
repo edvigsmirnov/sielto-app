@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart' show Drag;
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:material_ui/material_ui.dart';
 import 'package:sielto/domain/value/calendar_date.dart';
 import 'package:sielto/features/feed/feed_model.dart';
 

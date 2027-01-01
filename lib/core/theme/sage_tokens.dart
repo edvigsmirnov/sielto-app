@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Sage design tokens. Dark values are derived by role, not inverted.
 /// Invariants are checked in test/core/theme/sage_theme_test.dart.

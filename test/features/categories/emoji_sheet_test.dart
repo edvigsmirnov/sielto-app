@@ -1,10 +1,13 @@
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
-import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sielto/core/l10n/app_locales.dart';
 import 'package:sielto/features/categories/emoji_sheet.dart';
 
+import '../../support/test_app.dart';
+
 void main() {
+  setUpAll(initializeTestApp);
+
   test('a typed icon is offered only when it is all emoji', () {
     for (final String s in <String>[
       '☕',
@@ -21,40 +24,46 @@ void main() {
     }
   });
 
-  group('the search', () {
-    const Emoji cat = Emoji('🐈', 'Cat | pet | animal');
-    const Emoji catFace = Emoji('🐱', 'Cat Face | pet | face');
-    const Emoji dog = Emoji('🐕', 'Dog | pet | animal');
-    const List<CategoryEmoji> groups = <CategoryEmoji>[
-      CategoryEmoji(Category.SMILEYS, <Emoji>[catFace]),
-      CategoryEmoji(Category.ANIMALS, <Emoji>[cat, dog]),
-    ];
+  for (final (Locale locale, String query, String emoji)
+      in <(Locale, String, String)>[
+        (AppLocales.en, 'kitten', '🐈'),
+        (AppLocales.en, 'KITTEN', '🐈'),
+        (AppLocales.en, 'andorra', '🇦🇩'),
+        (AppLocales.ru, 'питомец кот', '🐈'),
+        (AppLocales.de, 'miau', '🐈'),
+      ]) {
+    testWidgets(
+      'in "$locale", "$query" finds $emoji once, and a tap picks it',
+      (WidgetTester tester) async {
+        await freshSettings();
+        String? picked;
+        await tester.runAsync(() async {
+          await tester.pumpWidget(
+            testApp(
+              locale: locale,
+              home: Scaffold(
+                body: Builder(
+                  builder: (BuildContext context) => TextButton(
+                    onPressed: () async => picked = await pickEmoji(context),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          );
+        });
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
 
-    for (final (String query, List<Emoji> expected) in <(String, List<Emoji>)>[
-      ('cat', <Emoji>[catFace, cat]),
-      ('CAT', <Emoji>[catFace, cat]),
-      ('pet an', <Emoji>[cat, dog]),
-      ('at', <Emoji>[]),
-      ('  ', <Emoji>[]),
-    ]) {
-      test('"$query" matches the starts of keywords', () {
-        expect(findEmoji(groups, query), expected);
-      });
-    }
+        await tester.enterText(find.byType(TextField), query);
+        await tester.pumpAndSettle();
+        expect(find.text(emoji), findsOneWidget);
 
-    test('finds each emoji once, in the language of the given set', () {
-      List<String> found(String language, String query) => <String>[
-        for (final Emoji e in findEmoji(
-          getDefaultEmojiLocale(Locale(language)),
-          query,
-        ))
-          e.emoji,
-      ];
-
-      final List<String> english = found('en', 'cat');
-      expect(english, contains('🐈'));
-      expect(english.toSet(), hasLength(english.length));
-      expect(found('ru', 'кот'), contains('🐈'));
-    });
-  });
+        await tester.tap(find.text(emoji));
+        await tester.pumpAndSettle();
+        expect(picked, emoji);
+      },
+    );
+  }
 }

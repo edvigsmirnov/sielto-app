@@ -18,7 +18,7 @@ dependencies:
   # Localization: JSON dictionaries read directly, no .arb conversion step.
   easy_localization: ^3.0.8
   # Category icons: any emoji, grouped and searchable.
-  emoji_picker_flutter: ^4.5.4
+  emoji_picker_flutter: ^5.0.1
   # Memory for the Win32 call that reads the Windows region format.
   ffi: ^2.2.0
   # Opens a .finbackup everywhere; saves one on desktop. GTK dialogs on Linux,
@@ -44,6 +44,8 @@ dependencies:
   intl: ^0.20.3
   # Biometric unlock on Android and Windows. Linux has no backend: PIN only.
   local_auth: ^3.0.2
+  # The Material widgets, themes and their translated labels.
+  material_ui: ^1.14.0
   # Annotations only. lib/domain uses it and must stay Flutter-free.
   meta: ^1.19.0
   # The version and build number on the About page.

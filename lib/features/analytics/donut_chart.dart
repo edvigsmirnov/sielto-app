@@ -1,6 +1,6 @@
 import 'dart:math' show pi;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sielto/core/theme/sage_tokens.dart';
 
 @immutable
